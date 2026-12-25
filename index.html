@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="APEX GYM">
     <link rel="icon" type="image/svg+xml" href="./icon.svg">
-    <link rel="apple-touch-icon" href="./icon.svg">
+    <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png">
     <title>APEX GYM — Complete Master Edition</title>
 </head>
 <body class="min-h-screen pb-28">
@@ -53,6 +53,15 @@
 
         <!-- TAB 1: HOME -->
         <section id="tab-home" class="tab-content px-4 pt-4 space-y-4">
+            <!-- Android / Desktop PWA 1-Klick-Install-Banner -->
+            <button type="button" id="pwa-install-banner" onclick="triggerPwaInstall()" class="hidden w-full p-3.5 rounded-[24px] bg-emerald-600 text-white flex items-center justify-between gap-2 shadow-lg active:scale-[0.98] transition text-left">
+                <div>
+                    <div class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-100">Als echte App nutzen</div>
+                    <div class="text-xs font-black">📲 APEX GYM auf dem Handy installieren</div>
+                </div>
+                <span class="px-3 py-1 rounded-full bg-white text-emerald-900 text-[11px] font-black shrink-0">Installieren</span>
+            </button>
+
             <!-- 60s Onboarding CTA (wird ausgeblendet nach Abschluss) -->
             <button type="button" id="onboarding-cta-card" onclick="openOnboardingModal()" class="hidden w-full p-4 rounded-[28px] bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-500 text-white flex items-center justify-between gap-3 shadow-lg border border-white/20 active:scale-[0.98] transition text-left">
                 <div>

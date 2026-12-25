@@ -222,6 +222,7 @@ import {
 
 let currentTab = 'home';
 let currentTrainingSubTab = 'workouts';
+let deferredInstallPrompt = null;
 let globalTimerPreset = 90;
 let globalTimerSec = 90;
 let globalTimerInt = null;
@@ -277,6 +278,22 @@ function showToast(msg, undoAction = null) {
     c.appendChild(d);
     setTimeout(() => d.remove(), 2600);
   }
+}
+
+async function triggerPwaInstall() {
+  if (!deferredInstallPrompt) {
+    showToast('Öffne das Browser-Menü (⋮) → „App installieren“.');
+    return;
+  }
+  try {
+    deferredInstallPrompt.prompt();
+    const res = await deferredInstallPrompt.userChoice;
+    if (res?.outcome === 'accepted') {
+      showToast('📲 APEX GYM wird installiert!');
+    }
+  } catch {}
+  deferredInstallPrompt = null;
+  document.getElementById('pwa-install-banner')?.classList.add('hidden');
 }
 
 function toggleDarkMode() {
@@ -776,6 +793,7 @@ function renderAll() {
 // Globale Handler für HTML onclick / oninput / onchange / onkeydown
 Object.assign(window, {
   showToast,
+  triggerPwaInstall,
   toggleDarkMode,
   switchTab,
   updateReadiness,
@@ -1018,6 +1036,16 @@ function boot() {
 }
 
 window.addEventListener('DOMContentLoaded', boot);
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  document.getElementById('pwa-install-banner')?.classList.remove('hidden');
+});
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  document.getElementById('pwa-install-banner')?.classList.add('hidden');
+  showToast('✅ APEX GYM wurde als App installiert!');
+});
 window.addEventListener('online', () => {
   updateOfflineBadge();
   showToast('🌐 Wieder online!');
