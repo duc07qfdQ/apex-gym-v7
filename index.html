@@ -1,0 +1,1392 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0F0B1E">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="APEX GYM">
+    <link rel="icon" type="image/svg+xml" href="./icon.svg">
+    <link rel="apple-touch-icon" href="./icon.svg">
+    <title>APEX GYM — Complete Master Edition</title>
+</head>
+<body class="min-h-screen pb-28">
+
+    <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-[120] flex flex-col gap-2 pointer-events-none w-[90vw] max-w-sm items-center"></div>
+
+    <div class="max-w-md mx-auto min-h-screen relative flex flex-col">
+
+        <!-- TOP HEADER -->
+        <header class="top-bar sticky top-0 z-30 px-4 py-3 backdrop-blur-xl bg-white/85 border-b border-slate-200/70 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-2xl accent-bg font-black text-xs flex items-center justify-center shadow-sm tracking-wider shrink-0">AG</div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-sm font-black tracking-tight leading-none">APEX GYM</span>
+                        <span id="offline-pill" class="hidden px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-500 text-[9px] font-extrabold">Offline</span>
+                    </div>
+                    <div class="text-[10px] text-muted font-semibold mt-0.5 truncate">🔥 <span id="header-streak">1</span> Tage • <span id="header-workouts">0</span> Workouts</div>
+                </div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+                <button type="button" onclick="openTimerModal()" aria-label="Pausen-Timer öffnen" class="px-2.5 py-1.5 rounded-full surface-card border text-[11px] font-mono font-bold shadow-sm active:scale-95 transition flex items-center gap-1">
+                    ⏱️ <span id="header-timer-badge">01:30</span>
+                </button>
+                <button type="button" onclick="openArcadeGame()" aria-label="IRON RUSH Arcade öffnen" class="px-2.5 py-1.5 rounded-full accent-bg text-[11px] font-bold shadow-sm active:scale-95 transition">Rush</button>
+                <button type="button" onclick="openSettingsModal()" aria-label="Einstellungen, Cloud-Sync & KI-Coach öffnen" class="w-8 h-8 rounded-full surface-card border flex items-center justify-center active:scale-95 transition" title="Einstellungen">
+                    <i data-lucide="settings" class="w-4 h-4"></i>
+                </button>
+                <button type="button" onclick="toggleDarkMode()" aria-label="Farbschema wechseln" class="w-8 h-8 rounded-full surface-card border flex items-center justify-center active:scale-95 transition" title="Dark Mode">
+                    <i data-lucide="moon" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- GLOBALES AKTIVES WORKOUT BANNER -->
+        <div id="global-active-banner" class="hidden sticky top-[61px] z-20 px-4 pt-2">
+            <button type="button" onclick="switchTab('training')" class="w-full px-4 py-2.5 rounded-2xl accent-bg flex items-center justify-between text-xs font-extrabold shadow-lg active:scale-[0.98] transition">
+                <span class="truncate">🔥 Aktiv: <span id="gab-title">Workout</span></span>
+                <span class="font-mono shrink-0 ml-2"><span id="gab-time">0 Min</span> • Zurück →</span>
+            </button>
+        </div>
+
+        <!-- TAB 1: HOME -->
+        <section id="tab-home" class="tab-content px-4 pt-4 space-y-4">
+            <!-- 60s Onboarding CTA (wird ausgeblendet nach Abschluss) -->
+            <button type="button" id="onboarding-cta-card" onclick="openOnboardingModal()" class="hidden w-full p-4 rounded-[28px] bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-500 text-white flex items-center justify-between gap-3 shadow-lg border border-white/20 active:scale-[0.98] transition text-left">
+                <div>
+                    <div class="text-[10px] font-extrabold uppercase tracking-[0.18em] text-amber-200">In 60 Sekunden fertig</div>
+                    <div class="text-sm font-black mt-0.5">✨ Profil, Ziele & Plan einrichten</div>
+                    <div class="text-[11px] opacity-90">Automatisch Kalorien, Split & 3D-Modell anpassen</div>
+                </div>
+                <span class="px-3 py-1.5 rounded-full bg-white text-slate-950 text-[11px] font-black shrink-0">Start →</span>
+            </button>
+
+            <!-- Pro Tages-Dashboard: 4 Fortschrittsringe + Wochen-Streak -->
+            <div class="surface-card p-4 rounded-[28px] border space-y-3">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-muted">Heute im Überblick</div>
+                        <h2 class="text-sm font-black">Tagesziele & Wochen-Streak</h2>
+                    </div>
+                    <button type="button" onclick="openNutritionGoalsModal()" aria-label="Ziele anpassen" class="text-[10px] font-bold accent-text">Anpassen</button>
+                </div>
+                <div id="home-rings-grid" class="grid grid-cols-4 gap-1"></div>
+                <div id="home-week-streak" class="grid grid-cols-7 gap-1 pt-1 border-t border-black/5"></div>
+            </div>
+
+            <!-- Readiness Check-in -->
+            <div class="surface-card p-4 rounded-[28px] border space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-muted">Readiness Check-in</div>
+                        <h2 class="text-sm font-black">Wie fit bist du heute?</h2>
+                    </div>
+                    <span id="readiness-score-badge" class="px-3 py-1 rounded-full accent-bg text-xs font-mono font-black">80%</span>
+                </div>
+                <div class="grid grid-cols-3 gap-2 text-[10px] font-bold text-muted">
+                    <label>Schlaf (<span id="rd-sleep-val">8</span>)<input type="range" id="rd-sleep" min="1" max="10" value="8" oninput="updateReadiness()" class="w-full accent-indigo-500 mt-1"></label>
+                    <label>Energie (<span id="rd-energy-val">8</span>)<input type="range" id="rd-energy" min="1" max="10" value="8" oninput="updateReadiness()" class="w-full accent-indigo-500 mt-1"></label>
+                    <label>Frische (<span id="rd-fresh-val">8</span>)<input type="range" id="rd-fresh" min="1" max="10" value="8" oninput="updateReadiness()" class="w-full accent-indigo-500 mt-1"></label>
+                </div>
+                <div id="readiness-advice" class="text-[11px] font-semibold text-muted">Top-Form heute – perfekter Tag für einen neuen PR!</div>
+            </div>
+
+            <!-- Schnellzugriff -->
+            <div class="grid grid-cols-2 gap-3">
+                <button type="button" onclick="switchTab('training')" class="surface-card p-4 rounded-[28px] border text-left space-y-1 active:scale-95 transition">
+                    <div class="text-lg">🏋️</div>
+                    <div class="text-xs font-extrabold">Training & Heatmap</div>
+                    <div class="text-[11px] text-muted"><span id="home-volume-total">0 kg</span> Volumen →</div>
+                </button>
+                <button type="button" onclick="switchTab('nutrition')" class="surface-card p-4 rounded-[28px] border text-left space-y-1 active:scale-95 transition">
+                    <div class="text-lg">🥗</div>
+                    <div class="text-xs font-extrabold">Ernährung & Fasten</div>
+                    <div class="text-[11px] text-muted"><span id="home-kcal-badge">0</span> kcal heute →</div>
+                </button>
+                <button type="button" onclick="switchTab('social')" class="surface-card p-4 rounded-[28px] border text-left space-y-1 active:scale-95 transition">
+                    <div class="text-lg">🤝</div>
+                    <div class="text-xs font-extrabold">Buddy & Gym-Date</div>
+                    <div class="text-[11px] text-muted">Swipe & Match →</div>
+                </button>
+                <button type="button" onclick="switchTab('audio')" class="surface-card p-4 rounded-[28px] border text-left space-y-1 active:scale-95 transition">
+                    <div class="text-lg">🎧</div>
+                    <div class="text-xs font-extrabold">Musik & Beats</div>
+                    <div class="text-[11px] text-muted">Spotify / Apple / MP3 →</div>
+                </button>
+            </div>
+
+            <!-- IRON RUSH Arcade Banner -->
+            <button type="button" onclick="openArcadeGame()" class="w-full p-4 rounded-[28px] bg-gradient-to-r from-indigo-600 via-violet-600 to-rose-500 text-white flex items-center justify-between shadow-lg active:scale-[0.98] transition border border-white/15">
+                <div class="text-left">
+                    <div class="text-[10px] font-extrabold uppercase tracking-[0.18em] text-cyan-200">High-Speed Arena Arcade</div>
+                    <div class="text-base font-black tracking-tight mt-0.5">IRON RUSH ⚡</div>
+                    <div class="text-[11px] opacity-90">Rekord: <span id="home-arcade-best" class="font-mono font-bold">0</span> • 🥤 <span id="home-shakes">0</span> Shakes • Schild-Orbs</div>
+                </div>
+                <div class="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center text-2xl shadow-inner">⚡</div>
+            </button>
+
+            <!-- Schnellstart Workouts -->
+            <div class="surface-card p-4 rounded-[28px] border space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <h3 class="text-sm font-black">Schnellstart Workouts</h3>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="openNewWorkoutModal()" class="px-2.5 py-1 rounded-full accent-bg text-[10px] font-extrabold">+ Eigenes</button>
+                        <button type="button" onclick="switchTab('training')" class="text-[11px] font-bold accent-text">Alle →</button>
+                    </div>
+                </div>
+                <div id="home-templates-list" class="space-y-2"></div>
+            </div>
+
+            <!-- Trophäen-Vitrine -->
+            <div class="surface-card p-4 rounded-[28px] border space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-black">🏆 Trophäen & Meilensteine</h3>
+                    <span id="trophy-count" class="text-[10px] font-mono font-bold accent-text">0/6</span>
+                </div>
+                <div id="trophy-grid" class="grid grid-cols-3 gap-2 text-center"></div>
+            </div>
+
+            <!-- Quests, XP & Level-System -->
+            <div id="quests-card" class="surface-card p-4 rounded-[28px] border space-y-3"></div>
+
+            <!-- Backup Export / Import + CSV / PDF -->
+            <div class="surface-card p-4 rounded-[28px] border space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <div>
+                        <div class="text-xs font-black">Daten-Backup & Exporte</div>
+                        <div class="text-[10px] text-muted">JSON-Backup, CSV-Tabellen & PDF-Report</div>
+                    </div>
+                    <div class="flex gap-1.5">
+                        <button type="button" onclick="exportBackup()" class="px-3 py-1.5 rounded-full surface-soft text-[11px] font-bold">Export</button>
+                        <label class="cursor-pointer px-3 py-1.5 rounded-full accent-bg text-[11px] font-bold">Import<input type="file" accept=".json" class="hidden" onchange="importBackup(event)"></label>
+                    </div>
+                </div>
+                <div class="grid grid-cols-3 gap-1.5 text-[10px] font-extrabold">
+                    <button type="button" onclick="exportWorkoutsCsv()" class="py-1.5 rounded-full surface-soft">📊 Training CSV</button>
+                    <button type="button" onclick="exportNutritionCsv()" class="py-1.5 rounded-full surface-soft">🥗 Food CSV</button>
+                    <button type="button" onclick="openPrintableReport()" class="py-1.5 rounded-full surface-soft accent-text">📄 PDF-Report</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 2: TRAINING -->
+        <section id="tab-training" class="tab-content hidden px-4 pt-4 space-y-4">
+            <!-- Aufgeräumte Sub-Tabs -->
+            <div class="grid grid-cols-3 gap-1 p-1 rounded-full surface-soft text-[11px] font-extrabold">
+                <button type="button" id="tsub-btn-workouts" onclick="switchTrainingSubTab('workouts')" class="py-1.5 rounded-full accent-bg">🏋️ Workouts</button>
+                <button type="button" id="tsub-btn-analytics" onclick="switchTrainingSubTab('analytics')" class="py-1.5 rounded-full text-muted">🧬 3D & Analyse</button>
+                <button type="button" id="tsub-btn-body" onclick="switchTrainingSubTab('body')" class="py-1.5 rounded-full text-muted">📏 Körper</button>
+            </div>
+
+            <!-- SUB-TAB 1: WORKOUTS & LOGBUCH -->
+            <div id="train-sub-workouts" class="space-y-4">
+            <div id="training-launcher" class="space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <h2 class="text-base font-black">Trainingspläne</h2>
+                    <div class="flex gap-1">
+                        <button type="button" onclick="openNewWorkoutModal()" class="px-2.5 py-1.5 rounded-full accent-bg text-[10px] font-extrabold">+ Neu</button>
+                        <button type="button" onclick="openTemplatesModal()" class="px-2.5 py-1.5 rounded-full surface-soft text-[10px] font-extrabold accent-text">📋 Vorlagen</button>
+                        <button type="button" onclick="openPlanImportModal()" class="px-2.5 py-1.5 rounded-full surface-soft text-[10px] font-extrabold" title="Plan-Code importieren">📥 Code</button>
+                        <button type="button" onclick="openMobilityFlow()" aria-label="5-Minuten Mobility Flow starten" class="px-2 py-1.5 rounded-full surface-soft text-[10px] font-extrabold accent-text" title="5-Min Mobility Flow">🏃</button>
+                    </div>
+                </div>
+                <div id="training-templates-list" class="space-y-2.5"></div>
+            </div>
+
+            <!-- Aktives Workout -->
+            <div id="training-active" class="hidden space-y-3">
+                <div class="surface-card p-4 rounded-[28px] border flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <div class="text-[10px] font-bold uppercase text-muted">Aktive Session</div>
+                        <h3 id="active-wo-title" class="text-sm font-black truncate">Workout</h3>
+                    </div>
+                    <div class="flex gap-1.5 shrink-0">
+                        <button type="button" onclick="openFocusMode()" class="px-3 py-2 rounded-full surface-soft text-xs font-extrabold accent-text">🎯 Fokus</button>
+                        <button type="button" onclick="finishActiveWorkout()" class="px-3.5 py-2 rounded-full accent-bg text-xs font-extrabold">Beenden</button>
+                    </div>
+                </div>
+                <div class="p-4 rounded-[28px] accent-bg space-y-2 shadow-md">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <div class="text-[10px] font-bold uppercase tracking-wider opacity-85">🔥 Live verbrannt</div>
+                            <div class="text-2xl font-mono font-black leading-tight"><span id="active-kcal-burned">0</span> <span class="text-xs font-sans font-bold opacity-85">/ <span id="active-kcal-total">0</span> kcal</span></div>
+                        </div>
+                        <div class="text-right text-[10px] font-semibold opacity-95">
+                            <div id="active-kcal-status">Jeder Satz zählt!</div>
+                            <div class="font-mono font-bold mt-0.5"><span id="active-sets-done">0</span>/<span id="active-sets-total">0</span> Sätze</div>
+                        </div>
+                    </div>
+                    <div class="w-full h-2 rounded-full bg-white/25 overflow-hidden">
+                        <div id="active-kcal-bar" class="h-full bg-white transition-all duration-300" style="width:0%"></div>
+                    </div>
+                </div>
+                <div id="active-wo-exercises" class="space-y-2.5"></div>
+            </div>
+
+            <!-- Workout-Historie / Logbuch (direkt im Workouts-Sub-Tab) -->
+            <div class="surface-card p-4 rounded-[28px] border space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-muted">Logbuch & PRs</div>
+                        <h3 class="text-sm font-black">Workout-Historie</h3>
+                    </div>
+                    <span id="workout-history-count" class="px-2.5 py-1 rounded-full surface-soft text-[10px] font-mono font-bold accent-text">0 Sessions</span>
+                </div>
+                <div id="workout-history-list" class="space-y-2"></div>
+            </div>
+            </div><!-- /train-sub-workouts -->
+
+            <!-- SUB-TAB 2: 3D HEATMAP & ANALYSE -->
+            <div id="train-sub-analytics" class="hidden space-y-4">
+            <!-- Anatomische 3D- & 2D-Muskel-Heatmap -->
+            <div class="surface-card p-4 rounded-[28px] border space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <div>
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-muted">Anatomie • 72h Regeneration</div>
+                        <h3 class="text-sm font-black">3D Muskel-Heatmap</h3>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <div class="p-0.5 rounded-full surface-soft flex text-[10px] font-extrabold">
+                            <button type="button" id="hm-btn-3d" onclick="switchHeatmapView('3d')" class="px-2.5 py-1 rounded-full accent-bg">3D</button>
+                            <button type="button" id="hm-btn-2d" onclick="switchHeatmapView('2d')" class="px-2.5 py-1 rounded-full text-muted">2D</button>
+                        </div>
+                        <button type="button" onclick="loadHeatmapDemo()" class="text-[10px] font-bold accent-text px-1.5" title="72h-Thermo-Beispiel anzeigen">Demo</button>
+                        <button type="button" onclick="resetHeatmap()" class="text-[10px] font-bold text-muted px-1">Reset</button>
+                    </div>
+                </div>
+
+                <!-- 3D Studio Viewport -->
+                <div id="hm-3d-wrapper" class="relative rounded-3xl overflow-hidden border border-slate-700/50 bg-[radial-gradient(circle_at_50%_20%,#1E293B_0%,#0B1120_62%,#04070F_100%)] h-[420px] w-full shadow-inner">
+                    <canvas id="hm-3d-canvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+                    <div class="absolute top-2.5 left-2.5 flex items-center gap-1 z-10 flex-wrap max-w-[75%]">
+                        <button type="button" onclick="setHeatmap3DView('front')" class="px-2 py-1 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-[10px] font-bold text-white hover:bg-white/15 transition">Vorne</button>
+                        <button type="button" onclick="setHeatmap3DView('side')" class="px-2 py-1 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-[10px] font-bold text-white hover:bg-white/15 transition">Seite</button>
+                        <button type="button" onclick="setHeatmap3DView('back')" class="px-2 py-1 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-[10px] font-bold text-white hover:bg-white/15 transition">Hinten</button>
+                        <button type="button" id="hm-spin-btn" onclick="toggleHeatmap3DSpin()" class="px-2 py-1 rounded-full bg-orange-500/30 backdrop-blur-md border border-orange-400/50 text-[10px] font-bold text-orange-100 transition">↻ Auto</button>
+                        <div class="flex items-center rounded-full bg-black/55 backdrop-blur-md border border-white/15 p-0.5">
+                            <button type="button" id="hm-body-m" onclick="setHeatmapBodyType('m')" aria-label="Männliche 3D-Anatomie" class="px-2 py-1 rounded-full bg-indigo-500/80 text-white text-[10px] font-black transition">♂</button>
+                            <button type="button" id="hm-body-f" onclick="setHeatmapBodyType('f')" aria-label="Weibliche 3D-Anatomie" class="px-2 py-1 rounded-full text-white/70 hover:text-white text-[10px] font-bold transition">♀</button>
+                        </div>
+                    </div>
+                    <div class="absolute top-2.5 right-2.5 flex flex-col items-end gap-1 z-10 pointer-events-none">
+                        <div class="px-2.5 py-1 rounded-full bg-black/55 backdrop-blur-md border border-white/10 text-[9px] font-mono font-bold text-slate-200">
+                            <span id="hm-total-sets-hud">0</span> eff. Sätze
+                        </div>
+                        <div id="hm-model-badge" class="px-2 py-0.5 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-[9px] font-bold text-slate-200">
+                            Lade HD-Anatomie...
+                        </div>
+                    </div>
+                    <div id="hm-hover-pill" class="hidden absolute top-11 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-black/75 backdrop-blur-md border border-cyan-400/40 text-[10px] font-bold text-cyan-200 pointer-events-none whitespace-nowrap z-10"></div>
+                    <div class="absolute bottom-2.5 right-2.5 flex items-center gap-1 z-10">
+                        <label class="cursor-pointer w-7 h-7 rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-[11px] text-white flex items-center justify-center" title="Eigenes .glb Modell laden">📂<input type="file" accept=".glb,.gltf" class="hidden" onchange="handleCustomGlbUpload(event)"></label>
+                        <button type="button" onclick="resetHeatmapCamera()" aria-label="Kamera zurücksetzen" title="Ganzkörper-Ansicht" class="w-7 h-7 rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-xs font-bold text-white flex items-center justify-center">↺</button>
+                        <button type="button" onclick="zoomHeatmap3D(-0.4)" aria-label="3D Modell heranzoomen" class="w-7 h-7 rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-xs font-mono font-bold text-white flex items-center justify-center">+</button>
+                        <button type="button" onclick="zoomHeatmap3D(0.4)" aria-label="3D Modell herauszoomen" class="w-7 h-7 rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-xs font-mono font-bold text-white flex items-center justify-center">−</button>
+                    </div>
+                    <div class="absolute bottom-2.5 left-3 pointer-events-none text-[9px] font-semibold text-slate-300/75">
+                        360° Ziehen • Muskel antippen
+                    </div>
+                </div>
+
+                <!-- Konturierte 2D-Anatomie -->
+                <div id="hm-2d-wrapper" class="hidden grid grid-cols-2 gap-3 text-center">
+                    <div class="surface-soft rounded-3xl p-2">
+                        <div class="text-[10px] font-bold text-muted mb-1">Vorderseite</div>
+                        <svg viewBox="0 0 120 225" class="w-full h-48 mx-auto">
+                            <ellipse cx="60" cy="18" rx="10" ry="12.5" fill="#475569" opacity="0.4"/>
+                            <path d="M54,29 L66,29 L67,38 L53,38 Z" fill="#475569" opacity="0.35"/>
+                            <path class="hm-muscle" data-m="Trapez" onclick="selectMuscleInfo('Trapez')" d="M53,32 Q45,38 36,44 L47,46 L59,39 Z M67,32 Q75,38 84,44 L73,46 L61,39 Z" fill="#475569"/>
+                            <path class="hm-muscle" data-m="Vordere Schulter" onclick="selectMuscleInfo('Vordere Schulter')" d="M36,45 Q26,48 24,59 Q31,64 38,56 Q41,49 36,45 Z M84,45 Q94,48 96,59 Q89,64 82,56 Q79,49 84,45 Z" fill="#475569"/>
+                            <path class="hm-muscle" data-m="Brust" onclick="selectMuscleInfo('Brust')" d="M40,46 Q50,43 59,48 L59,70 Q47,73 39,65 Q37,54 40,46 Z M80,46 Q70,43 61,48 L61,70 Q73,73 81,65 Q83,54 80,46 Z" fill="#475569"/>
+                            <path class="hm-muscle" data-m="Bizeps" onclick="selectMuscleInfo('Bizeps')" d="M25,62 Q20,76 23,90 Q29,92 33,86 Q34,72 32,62 Z M95,62 Q100,76 97,90 Q91,92 87,86 Q86,72 88,62 Z" fill="#475569"/>
+                            <path class="hm-muscle" data-m="Unterarme" onclick="selectMuscleInfo('Unterarme')" d="M21,92 Q15,108 17,122 L23,122 Q28,108 29,93 Z M99,92 Q105,108 103,122 L97,122 Q92,108 91,93 Z" fill="#475569"/>
+                            <path class="hm-muscle" data-m="Core / Bauch" onclick="selectMuscleInfo('Core / Bauch')" d="M49,73 Q54,72 59,73 L59,83 L49,83 Z M61,73 Q66,72 71,73 L71,83 L61,83 Z M49,85 L59,85 L59,95 L49,95 Z M61,85 L71,85 L71,95 L61,95 Z M50,97 L59,97 L59,109 Q52,110 50,104 Z M61,97 L70,97 L70,104 Q68,110 61,109 Z" fill="#475569"/>
+                            <path class="hm-muscle" data-m="Obliques" onclick="selectMuscleInfo('Obliques')" d="M39,69 Q46,72 47,78 L47,108 Q41,105 39,98 Q40,83 39,69 Z M81,69 Q74,72 73,78 L73,108 Q79,105 81,98 Q80,83 81,69 Z" fill="#475569"/>
+                            <path class="hm-muscle" data-m="Quadrizeps" onclick="selectMuscleInfo('Quadrizeps')" d="M39,112 Q49,113 58,120 Q59,144 54,162 Q47,166 42,160 Q35,136 39,112 Z M81,112 Q71,113 62,120 Q61,144 66,162 Q73,166 78,160 Q85,136 81,112 Z" fill="#475569"/>
+                            <path class="hm-muscle" data-m="Waden" onclick="selectMuscleInfo('Waden')" d="M43,168 Q49,165 54,170 Q56,187 51,206 L46,206 Q40,187 43,168 Z M77,168 Q71,165 66,170 Q64,187 69,206 L74,206 Q80,187 77,168 Z" fill="#475569"/>
+                        </svg>
+                    </div>
+                    <div class="surface-soft rounded-3xl p-2">
+                        <div class="text-[10px] font-bold text-muted mb-1">Rückseite</div>
+                        <svg viewBox="0 0 120 225" class="w-full h-48 mx-auto">
+                            <ellipse cx="60" cy="18" rx="10" ry="12.5" fill="#475569" opacity="0.4"/>
+                            <path class="hm-muscle" data-m="Trapez" onclick="selectMuscleInfo('Trapez')" d="M52,31 Q60,33 68,31 L82,45 Q69,56 60,72 Q51,56 38,45 Z" fill="#475569"/>
+                            <path class="hm-muscle" data-m="Hintere Schulter" onclick="selectMuscleInfo('Hintere Schulter')" d="M36,45 Q26,48 24,59 Q31,64 38,56 Q41,49 36,45 Z M84,45 Q94,48 96,59 Q89,64 82,56 Q79,49 84,45 Z" fill="#475569"/>
+                            <path class="hm-muscle" data-m="Lat / Rücken" onclick="selectMuscleInfo('Lat / Rücken')" d="M38,56 L58,72 L53,96 Q43,88 39,74 Z M82,56 L62,72 L67,96 Q77,88 81,74 Z" fill="#475569"/>
+                            <path class="hm-muscle" data-m="Unterer Rücken" onclick="selectMuscleInfo('Unterer Rücken')" d="M52,79 L59,79 L59,108 L51,106 Z M61,79 L68,79 L69,106 L61,108 Z" fill="#475569"/>
+                            <path class="hm-muscle" data-m="Trizeps" onclick="selectMuscleInfo('Trizeps')" d="M25,62 Q19,76 23,90 Q29,92 33,86 Q34,72 32,62 Z M95,62 Q101,76 97,90 Q91,92 87,86 Q86,72 88,62 Z" fill="#475569"/>
+                            <path class="hm-muscle" data-m="Unterarme" onclick="selectMuscleInfo('Unterarme')" d="M21,92 Q15,108 17,122 L23,122 Q28,108 29,93 Z M99,92 Q105,108 103,122 L97,122 Q92,108 91,93 Z" fill="#475569"/>
+                            <path class="hm-muscle" data-m="Glutes / Po" onclick="selectMuscleInfo('Glutes / Po')" d="M40,108 Q50,104 59,112 Q59,129 48,133 Q38,128 40,108 Z M80,108 Q70,104 61,112 Q61,129 72,133 Q82,128 80,108 Z" fill="#475569"/>
+                            <path class="hm-muscle" data-m="Hamstrings" onclick="selectMuscleInfo('Hamstrings')" d="M40,134 Q49,136 58,134 L55,163 Q47,166 42,160 Q38,148 40,134 Z M80,134 Q71,136 62,134 L65,163 Q73,166 78,160 Q82,148 80,134 Z" fill="#475569"/>
+                            <path class="hm-muscle" data-m="Waden" onclick="selectMuscleInfo('Waden')" d="M42,168 Q49,165 54,170 Q56,184 51,206 L46,206 Q39,184 42,168 Z M78,168 Q71,165 66,170 Q64,184 69,206 L74,206 Q81,184 78,168 Z" fill="#475569"/>
+                        </svg>
+                    </div>
+                </div>
+                <div class="space-y-1">
+                    <div class="h-2 w-full rounded-full bg-gradient-to-r from-slate-300 via-amber-400 via-orange-500 to-red-600"></div>
+                    <div class="flex items-center justify-between text-[9px] font-bold text-muted px-0.5">
+                        <span>Frisch</span>
+                        <span>Leicht</span>
+                        <span>Aktiv</span>
+                        <span class="text-red-500">Max (72h Abbau)</span>
+                    </div>
+                    <div class="text-[9px] text-muted/80 text-center">3D-Anatomie: BodyParts3D © DBCLS (CC BY-SA 2.1 JP)</div>
+                </div>
+                <div class="surface-soft rounded-2xl px-3 py-2.5 flex items-center justify-between gap-2">
+                    <div id="hm-info-box" class="text-[11px] font-semibold truncate">Tippe einen 3D-Muskel an für Anatomie & Regeneration.</div>
+                    <div id="hm-quick-actions" class="hidden items-center gap-1 shrink-0">
+                        <button type="button" onclick="adjustSelectedMuscle(-1)" aria-label="Belastung verringern" class="w-6 h-6 rounded-full surface-card border text-xs font-black">−</button>
+                        <button type="button" onclick="adjustSelectedMuscle(1)" aria-label="Belastung erhöhen" class="w-6 h-6 rounded-full accent-bg text-xs font-black">+</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Trainings-Analytics: 12-Wochen-Kalender & Muskel-Balance -->
+            <div id="training-analytics-card" class="surface-card p-4 rounded-[28px] border space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <div>
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-muted">Konstanz & Balance</div>
+                        <h3 class="text-sm font-black">Trainingskalender & Wochen-Balance</h3>
+                    </div>
+                    <span id="cal-active-days" class="px-2.5 py-1 rounded-full surface-soft text-[10px] font-mono font-bold accent-text">0 Tage aktiv</span>
+                </div>
+                <div id="training-calendar-heatmap" class="surface-soft rounded-2xl p-2.5"></div>
+                <div id="muscle-balance-box" class="space-y-2"></div>
+            </div>
+
+            <!-- Leistungssteigerung & Volumen -->
+            <div class="surface-card p-4 rounded-[28px] border space-y-3">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-muted">Statistik</div>
+                        <h3 class="text-sm font-black">Leistungssteigerung & Volumen</h3>
+                    </div>
+                    <span id="perf-growth-badge" class="px-2.5 py-1 rounded-full accent-bg text-[11px] font-mono font-black">+0%</span>
+                </div>
+                <div id="strength-chart-box" class="w-full h-32 rounded-2xl surface-soft p-3 flex items-end justify-between gap-2"></div>
+                <div class="grid grid-cols-3 gap-2 text-center">
+                    <div class="surface-soft p-2 rounded-2xl"><div class="text-[10px] text-muted">Volumen</div><div id="perf-vol-val" class="text-xs font-mono font-black">0 kg</div></div>
+                    <div class="surface-soft p-2 rounded-2xl"><div class="text-[10px] text-muted">Workouts</div><div id="perf-wo-val" class="text-xs font-mono font-black">0</div></div>
+                    <div class="surface-soft p-2 rounded-2xl"><div class="text-[10px] text-muted">Steigerung</div><div id="perf-inc-val" class="text-xs font-mono font-black">+0%</div></div>
+                </div>
+            </div>
+
+            <!-- Übungs-Fortschritt (e1RM) & PR-Wall -->
+            <div class="surface-card p-4 rounded-[28px] border space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <div>
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-muted">Kraftentwicklung</div>
+                        <h3 class="text-sm font-black">Übungs-Progress & PR-Wall</h3>
+                    </div>
+                </div>
+                <select id="ex-progress-select" aria-label="Übung für Fortschritt wählen" onchange="selectProgressExercise(this.value)" class="input-field w-full rounded-full px-3.5 py-2 text-xs font-bold border"></select>
+                <div id="ex-progress-chart" class="surface-soft rounded-2xl p-2 flex items-center justify-center min-h-[96px]"></div>
+                <div id="pr-wall-list" class="grid grid-cols-2 gap-2"></div>
+            </div>
+            </div><!-- /train-sub-analytics -->
+
+            <!-- SUB-TAB 3: KÖRPER & TOOLS -->
+            <div id="train-sub-body" class="hidden space-y-4">
+            <!-- Gewichtsverlauf -->
+            <div class="surface-card p-4 rounded-[28px] border space-y-3">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-muted">Körpergewicht</div>
+                        <h3 class="text-sm font-black">Gewichtsverlauf</h3>
+                    </div>
+                    <span id="weight-delta-badge" class="px-2.5 py-1 rounded-full surface-soft text-[11px] font-mono font-bold accent-text">0.0 kg</span>
+                </div>
+                <div id="weight-chart-box" class="w-full h-28 rounded-2xl surface-soft p-2 flex items-center justify-center"></div>
+                <div class="flex items-center gap-2">
+                    <input type="number" step="0.1" id="weight-entry-input" placeholder="Aktuelles Gewicht (kg)" aria-label="Aktuelles Körpergewicht in kg" class="input-field flex-1 rounded-full px-4 py-2 text-xs font-mono font-bold border">
+                    <button type="button" onclick="logWeightEntry()" class="px-4 py-2 rounded-full accent-bg text-xs font-extrabold shrink-0">Speichern</button>
+                </div>
+            </div>
+
+            <!-- Körpermaße & US-Navy KFA-Rechner -->
+            <div class="surface-card p-4 rounded-[28px] border space-y-3">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-muted">US-Navy Methode</div>
+                        <h3 class="text-sm font-black">Körpermaße & KFA-Rechner</h3>
+                    </div>
+                    <span id="kfa-result-badge" class="px-2.5 py-1 rounded-full accent-bg text-xs font-mono font-black">— %</span>
+                </div>
+                <div class="grid grid-cols-3 gap-2 text-[10px] font-bold text-muted">
+                    <label>Größe (cm)<input type="number" id="bm-height" value="180" class="input-field w-full mt-0.5 rounded-full px-3 py-1.5 text-xs font-mono font-bold border"></label>
+                    <label>Hals (cm)<input type="number" id="bm-neck" value="39" class="input-field w-full mt-0.5 rounded-full px-3 py-1.5 text-xs font-mono font-bold border"></label>
+                    <label>Taille (cm)<input type="number" id="bm-waist" value="84" class="input-field w-full mt-0.5 rounded-full px-3 py-1.5 text-xs font-mono font-bold border"></label>
+                    <label>Bizeps (cm)<input type="number" id="bm-bicep" value="36" class="input-field w-full mt-0.5 rounded-full px-3 py-1.5 text-xs font-mono font-bold border"></label>
+                    <label>Brust (cm)<input type="number" id="bm-chest" value="100" class="input-field w-full mt-0.5 rounded-full px-3 py-1.5 text-xs font-mono font-bold border"></label>
+                    <label>Hüfte (cm)<input type="number" id="bm-hip" value="96" class="input-field w-full mt-0.5 rounded-full px-3 py-1.5 text-xs font-mono font-bold border"></label>
+                </div>
+                <div class="flex items-center justify-between gap-2">
+                    <select id="bm-gender" aria-label="Geschlecht" class="input-field rounded-full px-3 py-1.5 text-xs font-bold border">
+                        <option value="m">Männlich</option>
+                        <option value="f">Weiblich</option>
+                    </select>
+                    <button type="button" onclick="calcBodyFat()" class="flex-1 py-2 rounded-full accent-bg text-xs font-extrabold">KFA berechnen & speichern</button>
+                </div>
+                <div id="kfa-details" class="text-[11px] font-semibold text-muted text-center"></div>
+                <div class="pt-2 border-t border-black/5 space-y-2">
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="text-[10px] font-bold uppercase text-muted">Verlauf</span>
+                        <div class="flex gap-1">
+                            <button type="button" id="bh-btn-kfa" onclick="setBodyHistoryMetric('kfa')" class="px-2 py-0.5 rounded-full accent-bg text-[9px] font-black">KFA %</button>
+                            <button type="button" id="bh-btn-waist" onclick="setBodyHistoryMetric('waist')" class="px-2 py-0.5 rounded-full surface-soft text-[9px] font-bold text-muted">Taille</button>
+                            <button type="button" id="bh-btn-chest" onclick="setBodyHistoryMetric('chest')" class="px-2 py-0.5 rounded-full surface-soft text-[9px] font-bold text-muted">Brust</button>
+                            <button type="button" id="bh-btn-bicep" onclick="setBodyHistoryMetric('bicep')" class="px-2 py-0.5 rounded-full surface-soft text-[9px] font-bold text-muted">Bizeps</button>
+                        </div>
+                    </div>
+                    <div id="body-history-chart" class="surface-soft rounded-2xl p-2 min-h-[76px] flex items-center justify-center"></div>
+                </div>
+            </div>
+
+            <!-- 1RM, Aufwärm- & Hantelscheiben-Rechner -->
+            <div class="surface-card p-4 rounded-[28px] border space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <h3 class="text-sm font-black">1RM- & Aufwärmrechner</h3>
+                    <button type="button" onclick="openPlateModal()" class="px-3 py-1 rounded-full surface-soft text-[10px] font-extrabold accent-text">🏋️ Scheiben</button>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <input type="number" id="rm-weight" value="80" oninput="calc1RM()" placeholder="kg" aria-label="Trainingsgewicht in kg" class="input-field rounded-full px-3 py-1.5 text-xs font-mono font-bold border text-center">
+                    <input type="number" id="rm-reps" value="6" oninput="calc1RM()" placeholder="Wdh" aria-label="Wiederholungen" class="input-field rounded-full px-3 py-1.5 text-xs font-mono font-bold border text-center">
+                    <div id="rm-out" class="surface-soft rounded-full px-3 py-1.5 text-xs font-mono font-black flex items-center justify-center">96 kg</div>
+                </div>
+                <div id="rm-warmup" class="text-[10px] font-mono text-muted text-center">Aufwärmsätze: 48 kg × 8 • 67 kg × 4</div>
+            </div>
+            </div><!-- /train-sub-body -->
+        </section>
+
+        <!-- TAB 3: FOOD -->
+        <section id="tab-nutrition" class="tab-content hidden px-4 pt-4 space-y-4">
+            <div class="surface-card px-3 py-2 rounded-full border flex items-center justify-between gap-2">
+                <button type="button" onclick="shiftNutritionDay(-1)" aria-label="Vorheriger Tag" class="w-8 h-8 rounded-full surface-soft text-xs font-black flex items-center justify-center active:scale-95">‹</button>
+                <div class="flex items-center gap-2">
+                    <span id="nutri-date-label" class="text-xs font-black">Heute</span>
+                    <button type="button" id="nutri-today-btn" onclick="jumpNutritionToday()" class="hidden px-2 py-0.5 rounded-full accent-bg text-[10px] font-bold">Heute</button>
+                </div>
+                <button type="button" id="nutri-next-day-btn" onclick="shiftNutritionDay(1)" aria-label="Nächster Tag" class="w-8 h-8 rounded-full surface-soft text-xs font-black flex items-center justify-center active:scale-95 disabled:opacity-35">›</button>
+            </div>
+
+            <div class="surface-card p-4 rounded-[28px] border space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <div>
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="text-[10px] font-bold uppercase text-muted">Tagesbilanz</span>
+                            <span id="nutri-daytype-badge" class="hidden px-2 py-0.5 rounded-full surface-soft text-muted text-[9px] font-extrabold"></span>
+                            <span id="nutri-bonus-badge" class="hidden px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-500 text-[9px] font-extrabold">+0 Training</span>
+                        </div>
+                        <div class="text-xl font-black font-mono"><span id="nutri-kcal">0</span> <span class="text-xs text-muted font-sans">/ <span id="nutri-kcal-goal">2400</span> kcal</span></div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <div class="text-right text-[11px] font-mono font-bold">
+                            <div class="accent-text">Noch <span id="nutri-left">2400</span> kcal</div>
+                            <div class="text-muted text-[10px]">Ballaststoffe: <span id="nutri-f">0</span>g</div>
+                        </div>
+                        <button type="button" onclick="openNutritionGoalsModal()" aria-label="Makro- und Kalorienziele anpassen" class="w-8 h-8 rounded-full surface-soft flex items-center justify-center text-xs font-bold shrink-0" title="Ziele anpassen">⚙️</button>
+                    </div>
+                </div>
+                <div class="w-full h-2.5 rounded-full surface-soft overflow-hidden"><div id="nutri-bar" class="h-full accent-bg transition-all" style="width:0%"></div></div>
+                <div class="grid grid-cols-3 gap-2 pt-0.5 text-[10px] font-bold">
+                    <div class="surface-soft p-2 rounded-2xl space-y-1">
+                        <div class="flex justify-between"><span>Protein</span><span class="font-mono"><span id="nutri-p">0</span>/<span id="nutri-p-goal">160</span>g</span></div>
+                        <div class="h-1.5 rounded-full bg-black/10 overflow-hidden"><div id="bar-p" class="h-full bg-emerald-500 transition-all" style="width:0%"></div></div>
+                    </div>
+                    <div class="surface-soft p-2 rounded-2xl space-y-1">
+                        <div class="flex justify-between"><span>Carbs</span><span class="font-mono"><span id="nutri-c">0</span>/<span id="nutri-c-goal">260</span>g</span></div>
+                        <div class="h-1.5 rounded-full bg-black/10 overflow-hidden"><div id="bar-c" class="h-full bg-indigo-500 transition-all" style="width:0%"></div></div>
+                    </div>
+                    <div class="surface-soft p-2 rounded-2xl space-y-1">
+                        <div class="flex justify-between"><span>Fett</span><span class="font-mono"><span id="nutri-fat">0</span>/<span id="nutri-fat-goal">75</span>g</span></div>
+                        <div class="h-1.5 rounded-full bg-black/10 overflow-hidden"><div id="bar-fat" class="h-full bg-amber-500 transition-all" style="width:0%"></div></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="surface-card p-4 rounded-[28px] border space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <div>
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-muted">7-Tage-Wochenübersicht</div>
+                        <div class="text-xs font-black"><span id="nutrition-weekly-avg" class="font-mono accent-text">Ø 0 kcal</span></div>
+                    </div>
+                    <div class="p-0.5 rounded-full surface-soft flex text-[10px] font-extrabold">
+                        <button type="button" id="nw-btn-kcal" onclick="setWeeklyChartMetric('kcal')" class="px-2.5 py-1 rounded-full accent-bg">kcal</button>
+                        <button type="button" id="nw-btn-p" onclick="setWeeklyChartMetric('p')" class="px-2.5 py-1 rounded-full text-muted">Protein</button>
+                    </div>
+                </div>
+                <div id="nutrition-weekly-chart" class="surface-soft rounded-2xl p-3"></div>
+            </div>
+
+            <div class="surface-card p-3.5 rounded-[26px] border flex items-center justify-between gap-2">
+                <div>
+                    <div class="text-[10px] font-bold uppercase text-muted">💧 Wasser (<span id="water-day-hint">heute</span>)</div>
+                    <div class="text-sm font-mono font-black"><span id="water-ml-val">0</span> <span class="text-xs font-sans text-muted">/ <span id="water-ml-goal">2500</span> ml</span></div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button type="button" onclick="addWater(-250)" aria-label="250 ml abziehen" class="w-8 h-8 rounded-full surface-soft text-xs font-black">−</button>
+                    <button type="button" onclick="addWater(250)" class="px-3 py-1.5 rounded-full accent-bg text-[11px] font-extrabold">+250 ml</button>
+                    <button type="button" onclick="addWater(500)" class="px-2.5 py-1.5 rounded-full surface-soft text-[11px] font-extrabold">+0,5L</button>
+                </div>
+            </div>
+
+            <div class="surface-card p-4 rounded-[28px] border space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <div class="text-[10px] font-bold uppercase text-muted">Intervallfasten</div>
+                        <h3 class="text-sm font-black">16:8 Fasten-Timer</h3>
+                    </div>
+                    <span id="fasting-clock" class="font-mono text-xs font-black accent-text">Bereit</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" onclick="toggleFasting(16)" class="py-2 rounded-full accent-bg text-xs font-extrabold">16:8 Start / Stopp</button>
+                    <button type="button" onclick="toggleFasting(18)" class="py-2 rounded-full surface-soft text-xs font-extrabold">18:6 starten</button>
+                </div>
+            </div>
+
+            <div class="surface-card p-4 rounded-[28px] border space-y-2">
+                <div class="text-sm font-black">💊 Supplements</div>
+                <div class="grid grid-cols-3 gap-2 text-[11px] font-bold">
+                    <button type="button" id="sup-creatin" onclick="toggleSupplement('creatin')" class="py-2 rounded-2xl surface-soft">Kreatin 5g</button>
+                    <button type="button" id="sup-omega" onclick="toggleSupplement('omega')" class="py-2 rounded-2xl surface-soft">Omega-3</button>
+                    <button type="button" id="sup-vitd" onclick="toggleSupplement('vitd')" class="py-2 rounded-2xl surface-soft">Vitamin D3</button>
+                </div>
+            </div>
+
+            <!-- Lebensmittel-Suche (280+ Einträge) -->
+            <div class="surface-card p-4 rounded-[28px] border space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <h3 class="text-sm font-black">Lebensmittel & Scanner</h3>
+                        <span id="food-online-status" class="text-[10px] font-bold text-muted">310+ Lokal + Favoriten + Online</span>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button type="button" onclick="openCustomFoodModal()" class="px-2 py-1.5 rounded-full surface-soft text-[10px] font-extrabold accent-text">+ Rezept</button>
+                        <button type="button" onclick="openFoodPhotoModal()" class="px-2 py-1.5 rounded-full surface-soft border text-[10px] font-extrabold" title="KI Foto-Scanner">📸 Foto</button>
+                        <button type="button" onclick="openBarcodeScanner()" class="px-2.5 py-1.5 rounded-full accent-bg text-[10px] font-extrabold flex items-center gap-1">📷 Scan</button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-4 gap-1 p-1 rounded-full surface-soft text-[10px] font-extrabold">
+                    <button type="button" id="meal-btn-Frühstück" onclick="selectMealSlot('Frühstück')" class="py-1.5 rounded-full accent-bg">Frühstück</button>
+                    <button type="button" id="meal-btn-Mittag" onclick="selectMealSlot('Mittag')" class="py-1.5 rounded-full text-muted">Mittag</button>
+                    <button type="button" id="meal-btn-Abend" onclick="selectMealSlot('Abend')" class="py-1.5 rounded-full text-muted">Abend</button>
+                    <button type="button" id="meal-btn-Snack" onclick="selectMealSlot('Snack')" class="py-1.5 rounded-full text-muted">Snack</button>
+                </div>
+
+                <div id="food-cat-chips" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5 text-[10px] font-bold"></div>
+
+                <div class="flex gap-1.5">
+                    <input type="text" id="food-search" oninput="renderFoodList()" onkeydown="if(event.key==='Enter') searchFoodOnline()" placeholder="Harzer, Poke Bowl, Eiweißbrot, Hafer..." aria-label="Lebensmittel suchen" class="input-field flex-1 rounded-full px-4 py-2 text-xs border">
+                    <button type="button" onclick="searchFoodOnline()" class="px-3.5 py-2 rounded-full accent-bg text-[11px] font-extrabold shrink-0">Online</button>
+                </div>
+                <div id="food-results" class="space-y-1.5 max-h-56 overflow-y-auto"></div>
+                <div class="surface-soft p-3.5 rounded-[22px] space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span id="calc-name" class="text-xs font-extrabold truncate">Vollmilch (3,5%)</span>
+                        <div class="flex items-center gap-1">
+                            <input type="number" id="calc-grams" value="250" oninput="updateFoodCalc()" aria-label="Menge in Gramm oder Milliliter" class="input-field w-20 rounded-full px-2.5 py-1 text-center font-mono text-xs font-bold border">
+                            <span class="text-[10px] font-bold text-muted">g/ml</span>
+                        </div>
+                    </div>
+                    <!-- Natürliche Portionen (dynamisch je Lebensmittel) -->
+                    <div id="calc-portions" class="grid grid-cols-4 gap-1 text-[10px] font-bold"></div>
+                    <div id="calc-preview" class="grid grid-cols-5 gap-1 text-center text-[10px] font-mono font-bold"></div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button type="button" onclick="logSelectedFood()" class="col-span-2 py-2 rounded-full accent-bg text-xs font-extrabold">+ Als <span id="calc-meal-label">Frühstück</span></button>
+                        <button type="button" onclick="addSelectedToShoppingList()" class="py-2 rounded-full surface-card border text-xs font-extrabold">🛒 Liste</button>
+                    </div>
+                    <button type="button" id="calc-recipe-shop-btn" onclick="addRecipeToShoppingList()" class="hidden w-full py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-500 text-[11px] font-extrabold">🛒 Alle Rezept-Zutaten auf Einkaufsliste</button>
+                </div>
+            </div>
+
+            <div class="surface-card p-4 rounded-[28px] border space-y-2">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-black">🛒 Einkaufsliste</h3>
+                    <button type="button" onclick="clearShoppingList()" class="text-[10px] font-bold text-muted">Leeren</button>
+                </div>
+                <div id="shopping-list-box" class="space-y-1.5 text-xs"></div>
+            </div>
+
+            <!-- Lieblings-Mahlzeiten (1-Klick-Re-Log) -->
+            <div id="saved-meals-card" class="surface-card p-4 rounded-[28px] border space-y-2">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-black">⭐ Lieblings-Mahlzeiten</h3>
+                    <span class="text-[10px] font-bold text-muted">1-Klick-Log</span>
+                </div>
+                <div id="saved-meals-list" class="space-y-1.5 text-xs"></div>
+            </div>
+
+            <!-- Gruppiertes Tagebuch + Gestern kopieren -->
+            <div class="surface-card p-4 rounded-[28px] border space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <h3 class="text-xs font-black uppercase text-muted">Gegessen (<span id="diary-day-title">Heute</span>)</h3>
+                    <button type="button" onclick="copyYesterdayMeals()" class="px-2.5 py-1 rounded-full surface-soft text-[10px] font-extrabold accent-text">📋 Gestern kopieren</button>
+                </div>
+                <div id="food-diary-list" class="space-y-2.5 text-xs"></div>
+            </div>
+        </section>
+
+        <!-- TAB 4: BUDDIES -->
+        <section id="tab-social" class="tab-content hidden px-4 pt-4 space-y-4">
+            <div class="grid grid-cols-2 gap-2 p-1 rounded-full surface-soft">
+                <button type="button" id="bmode-buddy" onclick="switchBuddyMode('buddy')" class="py-2 rounded-full text-xs font-extrabold accent-bg">🤝 Gym-Buddy</button>
+                <button type="button" id="bmode-date" onclick="switchBuddyMode('date')" class="py-2 rounded-full text-xs font-extrabold text-muted">❤️ Gym-Date</button>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5 p-1 rounded-full surface-soft">
+                <button type="button" id="social-btn-swipe" onclick="switchSocialTab('swipe')" class="py-1.5 rounded-full text-[11px] font-extrabold bg-white text-zinc-950 shadow-sm">Swipe</button>
+                <button type="button" id="social-btn-matches" onclick="switchSocialTab('matches')" class="py-1.5 rounded-full text-[11px] font-extrabold text-muted">Matches (<span id="matches-count">0</span>)</button>
+                <button type="button" id="social-btn-league" onclick="switchSocialTab('league')" class="py-1.5 rounded-full text-[11px] font-extrabold text-muted">Liga</button>
+            </div>
+
+            <div id="social-panel-swipe" class="space-y-3">
+                <div class="relative overflow-hidden rounded-[32px]">
+                    <div id="buddy-card" class="swipe-card relative rounded-[32px] p-4 min-h-[410px] flex flex-col justify-between gap-2 text-white shadow-xl bg-gradient-to-br from-slate-900 via-indigo-950 to-purple-950 border border-white/15 cursor-grab active:cursor-grabbing"></div>
+                </div>
+                <div class="text-[10px] text-center text-muted font-semibold">Tippen für Details • ← Skip • Match →</div>
+                <div class="grid grid-cols-2 gap-3">
+                    <button type="button" onclick="triggerBuddySwipe(false)" class="py-3.5 rounded-full surface-card border border-red-500/40 text-red-500 text-xs font-black">✕ Skip</button>
+                    <button type="button" onclick="triggerBuddySwipe(true)" class="py-3.5 rounded-full accent-bg text-xs font-black">✓ Match</button>
+                </div>
+            </div>
+            <div id="social-panel-matches" class="hidden space-y-2.5">
+                <div id="matches-list" class="space-y-2"></div>
+                <div id="match-chat-box" class="hidden surface-card rounded-[28px] border overflow-hidden">
+                    <div class="p-3 accent-bg flex justify-between items-center text-xs font-extrabold"><span id="match-chat-title">Chat</span><button type="button" onclick="closeMatchChat()" aria-label="Chat schließen">✕</button></div>
+                    <div id="match-chat-messages" class="p-3 h-40 overflow-y-auto space-y-2 text-xs"></div>
+                    <div class="p-2 flex gap-1.5 border-t border-black/10">
+                        <input type="text" id="match-chat-input" onkeydown="if(event.key==='Enter') sendMatchChat()" placeholder="Nachricht..." aria-label="Chat-Nachricht" class="input-field flex-1 rounded-full px-3 py-1.5 text-xs border">
+                        <button type="button" onclick="sendMatchChat()" class="px-3.5 py-1.5 rounded-full accent-bg text-xs font-bold">OK</button>
+                    </div>
+                </div>
+            </div>
+            <div id="social-panel-league" class="hidden surface-card p-4 rounded-[28px] border space-y-3">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-muted">Saison-Ranking</div>
+                        <div class="text-sm font-black">🏆 Freundesliga Podium</div>
+                    </div>
+                    <span id="league-source-badge" class="px-2.5 py-0.5 rounded-full surface-soft text-[10px] font-bold accent-text">Saison-Liga</span>
+                </div>
+                <div id="league-podium" class="surface-soft rounded-3xl p-2 pt-3 overflow-hidden"></div>
+                <div id="league-gap-banner"></div>
+                <div id="league-list" class="space-y-1.5"></div>
+            </div>
+        </section>
+
+        <!-- TAB 5: MUSIK -->
+        <section id="tab-audio" class="tab-content hidden px-4 pt-4 space-y-4">
+            <div class="grid grid-cols-3 gap-1.5 p-1 rounded-full surface-soft">
+                <button type="button" id="amode-spotify" onclick="switchAudioMode('spotify')" class="py-2 rounded-full text-[11px] font-extrabold bg-white text-zinc-950 shadow-sm">Spotify</button>
+                <button type="button" id="amode-apple" onclick="switchAudioMode('apple')" class="py-2 rounded-full text-[11px] font-extrabold text-muted">Apple Music</button>
+                <button type="button" id="amode-mp3" onclick="switchAudioMode('mp3')" class="py-2 rounded-full text-[11px] font-extrabold text-muted">MP3</button>
+            </div>
+            <div id="audio-panel-spotify" class="surface-card p-4 rounded-[28px] border space-y-3">
+                <div class="flex gap-1.5">
+                    <input type="text" id="spotify-url-input" placeholder="Spotify Playlist-Link..." aria-label="Spotify Playlist-Link" class="input-field flex-1 rounded-full px-3.5 py-2 text-xs border">
+                    <button type="button" onclick="loadCustomSpotify()" class="px-4 py-2 rounded-full accent-bg text-[11px] font-extrabold">Laden</button>
+                </div>
+                <iframe id="spotify-iframe" title="Spotify Player" class="w-full h-56 rounded-2xl border" src="https://open.spotify.com/embed/playlist/37i9dQZF1DX76Wlfdnj7AP?utm_source=generator" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
+            </div>
+            <div id="audio-panel-apple" class="hidden surface-card p-4 rounded-[28px] border space-y-3">
+                <div class="flex gap-1.5">
+                    <input type="text" id="apple-url-input" placeholder="Apple Music Link..." aria-label="Apple Music Link" class="input-field flex-1 rounded-full px-3.5 py-2 text-xs border">
+                    <button type="button" onclick="loadCustomApple()" class="px-4 py-2 rounded-full accent-bg text-[11px] font-extrabold">Laden</button>
+                </div>
+                <iframe id="apple-iframe" title="Apple Music Player" class="w-full h-56 rounded-2xl border" src="https://embed.music.apple.com/de/playlist/pure-workout/pl.72c56e83559946be97c66770a0f98290" allow="autoplay *; encrypted-media *; fullscreen *" loading="lazy"></iframe>
+            </div>
+            <div id="audio-panel-mp3" class="hidden surface-card p-4 rounded-[28px] border space-y-3">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-black">Eigene MP3s</span>
+                    <label class="cursor-pointer px-3 py-1.5 rounded-full accent-bg text-[11px] font-extrabold">+ MP3<input type="file" accept="audio/*" multiple class="hidden" onchange="handleMp3Upload(event)"></label>
+                </div>
+                <div id="mp3-list" class="space-y-1.5 text-xs"></div>
+            </div>
+        </section>
+
+        <!-- FLOATING SMART KI-COACH -->
+        <button type="button" onclick="document.getElementById('coach-popup').classList.toggle('hidden')" aria-label="KI-Coach öffnen oder schließen" class="fixed bottom-20 right-4 z-40 w-12 h-12 rounded-full accent-bg shadow-xl flex items-center justify-center text-xl">🤖</button>
+        <div id="coach-popup" role="dialog" aria-label="APEX Smart-Coach" class="hidden fixed bottom-36 right-4 z-50 w-80 max-w-[92vw] surface-card rounded-[28px] border shadow-2xl overflow-hidden">
+            <div class="p-3 accent-bg flex justify-between items-center text-xs font-extrabold gap-2">
+                <span class="flex items-center gap-1.5">🤖 APEX Coach <span id="coach-mode-badge" class="px-1.5 py-0.5 rounded-full bg-white/20 text-[9px] font-bold">Smart Offline</span></span>
+                <button type="button" onclick="document.getElementById('coach-popup').classList.add('hidden')" aria-label="Coach schließen">✕</button>
+            </div>
+            <div id="coach-messages" class="p-3 h-48 overflow-y-auto space-y-2 text-xs">
+                <div class="surface-soft px-3 py-2 rounded-2xl">Hey! Ich kenne deine Readiness, 72h-Heatmap, PRs & Makros. Optional kannst du in ⚙️ deinen Gemini API-Key für den Live-Modus hinterlegen.</div>
+            </div>
+            <div class="px-2.5 pb-1.5 flex gap-1 overflow-x-auto no-scrollbar text-[10px] font-bold">
+                <button type="button" onclick="generatePlanInCoach()" class="px-2.5 py-1 rounded-full accent-bg shrink-0">✨ Plan</button>
+                <button type="button" onclick="askCoachPreset('Was soll ich heute trainieren?')" class="px-2.5 py-1 rounded-full surface-soft shrink-0">🏋️ Training?</button>
+                <button type="button" onclick="askCoachPreset('Wie sehen meine Makros heute aus?')" class="px-2.5 py-1 rounded-full surface-soft shrink-0">🥗 Makros</button>
+                <button type="button" onclick="askCoachPreset('Wie sind meine aktuellen PRs?')" class="px-2.5 py-1 rounded-full surface-soft shrink-0">🏆 PRs</button>
+                <button type="button" onclick="askCoachPreset('Wie ist meine Readiness & Regeneration?')" class="px-2.5 py-1 rounded-full surface-soft shrink-0">🔋 Erholung</button>
+            </div>
+            <div class="p-2 flex gap-1.5 border-t border-black/10">
+                <input type="text" id="coach-input" onkeydown="if(event.key==='Enter') sendCoachMsg()" placeholder="Frage stellen..." aria-label="Frage an KI-Coach" class="input-field flex-1 rounded-full px-3 py-1.5 text-xs border">
+                <button type="button" onclick="sendCoachMsg()" class="px-3 py-1.5 rounded-full accent-bg text-xs font-bold">OK</button>
+            </div>
+        </div>
+
+        <!-- BOTTOM NAV -->
+        <nav aria-label="Hauptnavigation" class="bottom-nav fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-[420px] z-30 backdrop-blur-xl bg-white/88 border border-slate-200/80 shadow-2xl rounded-[28px] px-2 py-2 grid grid-cols-5 gap-1">
+            <button type="button" id="nav-home" onclick="switchTab('home')" class="nav-btn active-nav flex flex-col items-center py-1.5 rounded-2xl text-[10px] font-bold transition"><i data-lucide="home" class="w-4 h-4"></i><span>Home</span></button>
+            <button type="button" id="nav-training" onclick="switchTab('training')" class="nav-btn text-muted flex flex-col items-center py-1.5 rounded-2xl text-[10px] font-bold transition"><i data-lucide="dumbbell" class="w-4 h-4"></i><span>Training</span></button>
+            <button type="button" id="nav-nutrition" onclick="switchTab('nutrition')" class="nav-btn text-muted flex flex-col items-center py-1.5 rounded-2xl text-[10px] font-bold transition"><i data-lucide="apple" class="w-4 h-4"></i><span>Food</span></button>
+            <button type="button" id="nav-social" onclick="switchTab('social')" class="nav-btn text-muted flex flex-col items-center py-1.5 rounded-2xl text-[10px] font-bold transition"><i data-lucide="users" class="w-4 h-4"></i><span>Buddies</span></button>
+            <button type="button" id="nav-audio" onclick="switchTab('audio')" class="nav-btn text-muted flex flex-col items-center py-1.5 rounded-2xl text-[10px] font-bold transition"><i data-lucide="music" class="w-4 h-4"></i><span>Musik</span></button>
+        </nav>
+    </div>
+
+    <!-- MODAL: POST-WORKOUT SUMMARY -->
+    <div id="workout-summary-modal" data-modal role="dialog" aria-modal="true" aria-label="Workout-Zusammenfassung" class="hidden fixed inset-0 z-[104] bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="surface-card w-full max-w-sm rounded-[32px] border p-5 space-y-4 shadow-2xl text-center">
+            <div class="text-4xl">🏆</div>
+            <div>
+                <div class="text-[10px] font-extrabold uppercase tracking-[0.2em] accent-text">Session abgeschlossen</div>
+                <h3 id="ws-title" class="text-lg font-black mt-0.5">Workout</h3>
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-center font-mono">
+                <div class="surface-soft p-3 rounded-2xl"><div class="text-[10px] font-sans text-muted">Dauer</div><div id="ws-duration" class="text-base font-black">—</div></div>
+                <div class="surface-soft p-3 rounded-2xl"><div class="text-[10px] font-sans text-muted">Volumen</div><div id="ws-volume" class="text-base font-black">—</div></div>
+                <div class="surface-soft p-3 rounded-2xl"><div class="text-[10px] font-sans text-muted">Verbrannt</div><div id="ws-kcal" class="text-base font-black">—</div></div>
+                <div class="surface-soft p-3 rounded-2xl"><div class="text-[10px] font-sans text-muted">Rekorde</div><div id="ws-prs" class="text-base font-black text-amber-500">—</div></div>
+            </div>
+            <div id="ws-muscles" class="flex flex-wrap justify-center gap-1.5"></div>
+            <img id="ws-share-preview" alt="Workout Share-Card Vorschau" class="hidden w-full max-h-56 object-contain rounded-2xl border mx-auto bg-slate-950">
+            <button type="button" onclick="generateWorkoutShareCard()" class="w-full py-2.5 rounded-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 text-white text-xs font-black shadow-md">🖼️ Share-Card (PNG) erstellen & teilen</button>
+            <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="copyWorkoutSummary()" class="py-2.5 rounded-full surface-soft text-xs font-extrabold">📋 Kopieren</button>
+                <button type="button" onclick="closeModal('workout-summary-modal')" class="py-2.5 rounded-full accent-bg text-xs font-extrabold">Fertig</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: EINSTELLUNGEN -->
+    <div id="settings-modal" data-modal role="dialog" aria-modal="true" aria-label="Einstellungen" class="hidden fixed inset-0 z-[105] bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="surface-card w-full max-w-sm rounded-[32px] border p-5 space-y-4 shadow-2xl max-h-[88vh] overflow-y-auto">
+            <div class="flex items-center justify-between">
+                <h3 class="text-sm font-black">⚙️ Einstellungen & Integrationen</h3>
+                <button type="button" onclick="closeSettingsModal()" aria-label="Einstellungen schließen" class="w-7 h-7 rounded-full surface-soft text-xs font-bold">✕</button>
+            </div>
+
+            <div class="surface-soft p-3.5 rounded-2xl space-y-2.5 text-xs">
+                <div class="text-[10px] font-bold uppercase text-muted">Gym-Komfort & Wochenziel</div>
+                <label class="flex items-center justify-between gap-2 font-bold">
+                    <span>Haptisches Feedback (Vibration)</span>
+                    <input type="checkbox" id="set-haptics" class="accent-indigo-500 w-4 h-4">
+                </label>
+                <label class="flex items-center justify-between gap-2 font-bold">
+                    <span>Display im Fokus-Modus wach halten</span>
+                    <input type="checkbox" id="set-wakelock" class="accent-indigo-500 w-4 h-4">
+                </label>
+                <label class="flex items-center justify-between gap-2 font-bold">
+                    <span>Standard-Langhantel</span>
+                    <select id="set-barbell" class="input-field rounded-full px-3 py-1 text-xs font-mono font-bold border">
+                        <option value="20">20 kg</option>
+                        <option value="15">15 kg</option>
+                        <option value="10">10 kg</option>
+                    </select>
+                </label>
+                <label class="flex items-center justify-between gap-2 font-bold">
+                    <span>Wochenziel (Workouts)</span>
+                    <input type="number" id="set-weekly-goal" min="1" max="7" value="4" class="input-field w-16 rounded-full px-2.5 py-1 text-xs font-mono font-bold text-center border">
+                </label>
+                <label class="flex items-center justify-between gap-2 font-bold">
+                    <span>Gewichtseinheit</span>
+                    <select id="set-weight-unit" class="input-field rounded-full px-3 py-1 text-xs font-bold border">
+                        <option value="kg">Kilogramm (kg)</option>
+                        <option value="lb">Pfund (lb)</option>
+                    </select>
+                </label>
+                <button type="button" onclick="saveAppPreferences()" class="w-full py-2 rounded-full accent-bg text-xs font-extrabold">Optionen speichern</button>
+                <button type="button" onclick="closeSettingsModal();openOnboardingModal()" class="w-full py-2 rounded-full surface-card border text-xs font-extrabold accent-text">👤 Profil & Onboarding-Assistent</button>
+            </div>
+
+            <div class="surface-soft p-3.5 rounded-2xl space-y-2.5 text-xs">
+                <div class="text-[10px] font-bold uppercase text-muted">🔔 Erinnerungen (PWA Notifications)</div>
+                <label class="flex items-center justify-between gap-2 font-bold">
+                    <span>Erinnerungen aktivieren</span>
+                    <input type="checkbox" id="rem-enabled" class="accent-indigo-500 w-4 h-4">
+                </label>
+                <div class="grid grid-cols-3 gap-1.5 text-[10px] font-bold text-muted">
+                    <label>Wasser (Min)<input type="number" id="rem-water-min" min="30" max="360" value="120" class="input-field w-full mt-0.5 rounded-full px-2 py-1 text-xs font-mono border"></label>
+                    <label>Kreatin<input type="time" id="rem-creatine-time" value="09:00" class="input-field w-full mt-0.5 rounded-full px-2 py-1 text-[10px] font-mono border"></label>
+                    <label>Streak-Info<input type="time" id="rem-streak-time" value="19:00" class="input-field w-full mt-0.5 rounded-full px-2 py-1 text-[10px] font-mono border"></label>
+                </div>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button type="button" onclick="saveReminderSettings()" class="py-1.5 rounded-full accent-bg text-[10px] font-extrabold">Speichern</button>
+                    <button type="button" onclick="sendTestReminder()" class="py-1.5 rounded-full surface-card border text-[10px] font-bold">Test-Hinweis</button>
+                </div>
+            </div>
+
+            <div class="surface-soft p-3.5 rounded-2xl space-y-2 text-xs">
+                <div class="text-[10px] font-bold uppercase text-muted">✨ Gemini KI-Coach (optional)</div>
+                <p class="text-[10px] text-muted">Key wird nur lokal gespeichert und niemals in Backups exportiert. Ohne Key arbeitet der Smart Offline-Coach.</p>
+                <input type="password" id="ai-api-key" placeholder="Gemini API Key (AIza...)" class="input-field w-full rounded-full px-3 py-1.5 text-xs font-mono border">
+                <select id="ai-model" aria-label="Gemini Modell" class="input-field w-full rounded-full px-3 py-1.5 text-xs font-bold border">
+                    <option value="gemini-2.0-flash">gemini-2.0-flash (schnell)</option>
+                    <option value="gemini-1.5-flash">gemini-1.5-flash</option>
+                </select>
+                <button type="button" onclick="handleSaveAiConfig()" class="w-full py-2 rounded-full surface-card border text-xs font-extrabold accent-text">KI-Key speichern</button>
+            </div>
+
+            <div class="surface-soft p-3.5 rounded-2xl space-y-2 text-xs">
+                <div class="flex items-center justify-between">
+                    <span class="text-[10px] font-bold uppercase text-muted">☁️ Supabase Cloud-Sync</span>
+                    <span id="cloud-status-badge" class="px-2 py-0.5 rounded-full surface-card text-[10px] font-extrabold text-muted">Lokal</span>
+                </div>
+                <div id="cloud-status-text" class="text-[10px] text-muted">Läuft 100 % lokal.</div>
+                <input type="url" id="cloud-url" placeholder="Supabase URL (https://xxx.supabase.co)" class="input-field w-full rounded-full px-3 py-1.5 text-xs border">
+                <input type="password" id="cloud-anon-key" placeholder="Supabase Anon Public Key" class="input-field w-full rounded-full px-3 py-1.5 text-xs font-mono border">
+                <div class="grid grid-cols-2 gap-1.5">
+                    <input type="text" id="cloud-display-name" placeholder="Dein Name (Liga)" class="input-field rounded-full px-3 py-1.5 text-xs border">
+                    <input type="text" id="cloud-gym" placeholder="Dein Gym" class="input-field rounded-full px-3 py-1.5 text-xs border">
+                </div>
+                <label class="flex items-center gap-2 text-[10px] font-bold">
+                    <input type="checkbox" id="cloud-autosync" class="accent-indigo-500">
+                    <span>Auto-Sync bei Änderungen</span>
+                </label>
+                <button type="button" onclick="handleSaveCloudConfig()" class="w-full py-2 rounded-full surface-card border text-xs font-extrabold">Cloud-Config speichern</button>
+                <div class="grid grid-cols-2 gap-1.5 pt-1">
+                    <input type="email" id="cloud-email" placeholder="E-Mail" class="input-field rounded-full px-3 py-1.5 text-xs border">
+                    <input type="password" id="cloud-password" placeholder="Passwort" class="input-field rounded-full px-3 py-1.5 text-xs border">
+                </div>
+                <div class="grid grid-cols-3 gap-1.5">
+                    <button type="button" onclick="handleCloudSignIn()" class="py-1.5 rounded-full accent-bg text-[10px] font-extrabold">Login</button>
+                    <button type="button" onclick="handleCloudSignUp()" class="py-1.5 rounded-full surface-card border text-[10px] font-extrabold">Signup</button>
+                    <button type="button" onclick="signOutCloud()" class="py-1.5 rounded-full surface-card border text-[10px] font-bold text-rose-400">Logout</button>
+                </div>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button type="button" onclick="handleCloudPush()" class="py-1.5 rounded-full surface-card border text-[10px] font-extrabold">↑ Upload</button>
+                    <button type="button" onclick="handleCloudPull()" class="py-1.5 rounded-full surface-card border text-[10px] font-extrabold">↓ Download</button>
+                </div>
+                <details class="pt-1">
+                    <summary class="text-[10px] font-bold accent-text cursor-pointer">SQL-Setup für Supabase anzeigen</summary>
+                    <pre id="supabase-sql-box" class="mt-2 p-2 rounded-xl bg-slate-950 text-slate-200 text-[9px] font-mono overflow-x-auto max-h-36"></pre>
+                    <button type="button" onclick="copySupabaseSql()" class="mt-1.5 w-full py-1.5 rounded-full surface-card border text-[10px] font-bold">📋 SQL kopieren</button>
+                </details>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: HANTELSCHEIBEN-RECHNER -->
+    <div id="plate-modal" data-modal role="dialog" aria-modal="true" aria-label="Hantelscheiben-Rechner" class="hidden fixed inset-0 z-[102] bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="surface-card w-full max-w-sm rounded-[32px] border p-5 space-y-3 shadow-2xl">
+            <div class="flex items-center justify-between">
+                <div>
+                    <div class="text-[10px] font-bold uppercase text-muted">Plate Loader</div>
+                    <h3 class="text-sm font-black">🏋️ Hantelscheiben-Rechner</h3>
+                </div>
+                <button type="button" onclick="closeModal('plate-modal')" aria-label="Schließen" class="w-7 h-7 rounded-full surface-soft text-xs font-bold">✕</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-[10px] font-bold text-muted">
+                <label>Zielgewicht (kg)<input type="number" id="plate-target-weight" step="2.5" value="80" oninput="renderPlateCalculation()" class="input-field w-full mt-0.5 rounded-full px-3 py-2 text-sm font-mono font-bold border"></label>
+                <label>Stange (kg)
+                    <select id="plate-bar-weight" onchange="renderPlateCalculation()" class="input-field w-full mt-0.5 rounded-full px-3 py-2 text-sm font-mono font-bold border">
+                        <option value="20">20 kg</option>
+                        <option value="15">15 kg</option>
+                        <option value="10">10 kg</option>
+                    </select>
+                </label>
+            </div>
+            <div id="plate-summary" class="text-xs font-bold text-center accent-text"></div>
+            <div class="surface-soft rounded-2xl p-2 overflow-x-auto">
+                <div id="plate-visual" class="plate-bar-visual"></div>
+            </div>
+            <div id="plate-list" class="flex flex-wrap justify-center gap-1.5"></div>
+        </div>
+    </div>
+
+    <!-- MODAL: EIGENES LEBENSMITTEL / REZEPT -->
+    <div id="custom-food-modal" data-modal role="dialog" aria-modal="true" aria-label="Eigenes Lebensmittel oder Rezept" class="hidden fixed inset-0 z-[101] bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="surface-card w-full max-w-sm rounded-[32px] border p-5 space-y-3 shadow-2xl max-h-[88vh] overflow-y-auto">
+            <div class="flex items-center justify-between">
+                <h3 class="text-sm font-black">🥣 Eigenes Lebensmittel / Rezept</h3>
+                <button type="button" onclick="closeCustomFoodModal()" aria-label="Schließen" class="w-7 h-7 rounded-full surface-soft text-xs font-bold">✕</button>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5 p-1 rounded-full surface-soft text-[11px] font-extrabold">
+                <button type="button" id="cf-tab-food" onclick="switchCustomFoodTab('food')" class="py-1.5 rounded-full accent-bg">Lebensmittel</button>
+                <button type="button" id="cf-tab-recipe" onclick="switchCustomFoodTab('recipe')" class="py-1.5 rounded-full text-muted">Kombi-Rezept</button>
+            </div>
+
+            <div id="cf-panel-food" class="space-y-2">
+                <input type="text" id="cf-name" placeholder="Name (z.B. Mein Protein-Riegel)" class="input-field w-full rounded-full px-3.5 py-2 text-xs font-bold border">
+                <div class="text-[10px] font-bold uppercase text-muted">Werte pro 100g / 100ml</div>
+                <div class="grid grid-cols-2 gap-2 text-[10px] font-bold text-muted">
+                    <label>kcal<input type="number" id="cf-kcal" placeholder="0" class="input-field w-full mt-0.5 rounded-full px-3 py-1.5 text-xs font-mono border"></label>
+                    <label>Protein (g)<input type="number" step="0.1" id="cf-p" placeholder="0" class="input-field w-full mt-0.5 rounded-full px-3 py-1.5 text-xs font-mono border"></label>
+                    <label>Carbs (g)<input type="number" step="0.1" id="cf-c" placeholder="0" class="input-field w-full mt-0.5 rounded-full px-3 py-1.5 text-xs font-mono border"></label>
+                    <label>Fett (g)<input type="number" step="0.1" id="cf-fat" placeholder="0" class="input-field w-full mt-0.5 rounded-full px-3 py-1.5 text-xs font-mono border"></label>
+                    <label class="col-span-2">Ballaststoffe (g)<input type="number" step="0.1" id="cf-f" placeholder="0" class="input-field w-full mt-0.5 rounded-full px-3 py-1.5 text-xs font-mono border"></label>
+                </div>
+                <button type="button" onclick="saveSingleCustomFood()" class="w-full py-2.5 rounded-full accent-bg text-xs font-extrabold">Lebensmittel speichern</button>
+            </div>
+
+            <div id="cf-panel-recipe" class="hidden space-y-2.5">
+                <input type="text" id="rc-name" placeholder="Rezeptname (z.B. Frühstücks-Shake)" class="input-field w-full rounded-full px-3.5 py-2 text-xs font-bold border">
+                <div class="flex gap-1.5">
+                    <input type="text" id="rc-search" oninput="renderRecipeSuggestions()" placeholder="Zutat suchen..." class="input-field flex-1 rounded-full px-3 py-1.5 text-xs border">
+                    <input type="number" id="rc-grams" value="100" aria-label="Zutat Gramm" class="input-field w-20 rounded-full px-2.5 py-1.5 text-xs font-mono font-bold text-center border">
+                </div>
+                <div id="rc-suggestions" class="flex flex-wrap gap-1 max-h-24 overflow-y-auto"></div>
+                <div id="rc-summary" class="text-[10px] font-mono font-bold accent-text text-center">0 g • 0 kcal • P:0g</div>
+                <div id="rc-draft-list" class="space-y-1 max-h-32 overflow-y-auto"></div>
+                <button type="button" onclick="saveRecipe()" class="w-full py-2.5 rounded-full accent-bg text-xs font-extrabold">Rezept speichern</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: ERNÄHRUNGSZIELE -->
+    <div id="nutrition-goals-modal" data-modal role="dialog" aria-modal="true" aria-label="Ernährungsziele anpassen" class="hidden fixed inset-0 z-[97] bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="surface-card w-full max-w-sm rounded-[32px] border p-5 space-y-3 shadow-2xl max-h-[88vh] overflow-y-auto">
+            <div class="flex items-center justify-between">
+                <h3 class="text-sm font-black">⚙️ Kalorien- & Makroziele</h3>
+                <button type="button" onclick="closeNutritionGoalsModal()" aria-label="Schließen" class="w-7 h-7 rounded-full surface-soft text-xs font-bold">✕</button>
+            </div>
+            <div class="surface-soft p-3 rounded-2xl space-y-2">
+                <div class="text-[10px] font-bold uppercase text-muted">Auto-Rechner (Gewicht & KFA)</div>
+                <div class="grid grid-cols-2 gap-2 text-[10px] font-bold">
+                    <label>Ziel
+                        <select id="ng-goal-mode" class="input-field w-full mt-0.5 rounded-full px-2.5 py-1.5 text-xs font-bold border">
+                            <option value="cut">Abnehmen (−400)</option>
+                            <option value="maintain">Halten</option>
+                            <option value="bulk">Aufbau (+300)</option>
+                        </select>
+                    </label>
+                    <label>Aktivität
+                        <select id="ng-activity" class="input-field w-full mt-0.5 rounded-full px-2.5 py-1.5 text-xs font-bold border">
+                            <option value="1.35">Wenig aktiv</option>
+                            <option value="1.55">Moderat (3–4×)</option>
+                            <option value="1.75">Aktiv (5–6×)</option>
+                            <option value="1.9">Sehr aktiv</option>
+                        </select>
+                    </label>
+                </div>
+                <button type="button" onclick="autoCalculateNutritionGoals()" class="w-full py-2 rounded-full surface-card border text-xs font-extrabold accent-text">✨ Automatisch berechnen</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-[10px] font-bold text-muted">
+                <label>Kalorien (kcal)<input type="number" id="ng-kcal" min="1000" max="6000" class="input-field w-full mt-0.5 rounded-full px-3 py-1.5 text-xs font-mono font-bold border"></label>
+                <label>Wasser (ml)<input type="number" id="ng-water" min="1000" max="6000" step="100" class="input-field w-full mt-0.5 rounded-full px-3 py-1.5 text-xs font-mono font-bold border"></label>
+                <label>Protein (g)<input type="number" id="ng-p" min="40" max="400" class="input-field w-full mt-0.5 rounded-full px-3 py-1.5 text-xs font-mono font-bold border"></label>
+                <label>Carbs (g)<input type="number" id="ng-c" min="20" max="700" class="input-field w-full mt-0.5 rounded-full px-3 py-1.5 text-xs font-mono font-bold border"></label>
+                <label class="col-span-2">Fett (g)<input type="number" id="ng-fat" min="20" max="200" class="input-field w-full mt-0.5 rounded-full px-3 py-1.5 text-xs font-mono font-bold border"></label>
+            </div>
+            <label class="flex items-center justify-between gap-2 text-xs font-bold surface-soft px-3 py-2 rounded-2xl">
+                <span>Verbrannte Trainings-kcal addieren</span>
+                <input type="checkbox" id="ng-include-burned" class="accent-indigo-500 w-4 h-4">
+            </label>
+            <div class="surface-soft p-3 rounded-2xl space-y-2">
+                <label class="flex items-center justify-between gap-2 text-xs font-bold">
+                    <span>⚡ Carb Cycling (Training vs. Ruhetag)</span>
+                    <input type="checkbox" id="ng-carb-cycling" class="accent-amber-500 w-4 h-4">
+                </label>
+                <div class="grid grid-cols-2 gap-2 text-[10px] font-bold text-muted">
+                    <label>Bonus kcal<input type="number" id="ng-cc-kcal" min="0" max="1200" value="250" class="input-field w-full mt-0.5 rounded-full px-3 py-1.5 text-xs font-mono font-bold border"></label>
+                    <label>Bonus Carbs (g)<input type="number" id="ng-cc-carbs" min="0" max="250" value="55" class="input-field w-full mt-0.5 rounded-full px-3 py-1.5 text-xs font-mono font-bold border"></label>
+                </div>
+            </div>
+            <button type="button" onclick="saveNutritionGoals()" class="w-full py-2.5 rounded-full accent-bg text-xs font-extrabold">Ziele speichern</button>
+        </div>
+    </div>
+
+    <!-- MODAL: EIGENES WORKOUT ERSTELLEN / BEARBEITEN -->
+    <div id="new-workout-modal" data-modal role="dialog" aria-modal="true" aria-label="Workout planen oder bearbeiten" class="hidden fixed inset-0 z-[97] bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="surface-card w-full max-w-sm rounded-[32px] border p-5 space-y-3 shadow-2xl max-h-[88vh] overflow-y-auto">
+            <div class="flex items-center justify-between">
+                <h3 id="nw-modal-title" class="text-sm font-black">➕ Eigenes Workout planen</h3>
+                <button type="button" onclick="closeNewWorkoutModal()" aria-label="Schließen" class="w-7 h-7 rounded-full surface-soft text-xs font-bold">✕</button>
+            </div>
+            <input type="text" id="nw-name" placeholder="Workout-Name (z.B. Oberkörper Power)" class="input-field w-full rounded-full px-4 py-2 text-xs font-bold border">
+            <div class="space-y-1.5">
+                <input type="text" id="nw-ex-name" oninput="renderNwExerciseSuggestions()" placeholder="Übung suchen (z.B. B für Bankdrücken, Y für Yoga...)" class="input-field w-full rounded-full px-3.5 py-2 text-xs font-semibold border">
+                <div id="nw-ex-suggestions" class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto"></div>
+            </div>
+            <div class="surface-soft p-3.5 rounded-[22px] space-y-2">
+                <div class="flex items-center justify-between text-xs font-bold">
+                    <span>Gewicht</span>
+                    <span class="font-mono"><span id="nw-weight-val">40</span> kg</span>
+                </div>
+                <input type="range" id="nw-weight-range" min="0" max="200" step="2.5" value="40" oninput="setNwWeight(this.value)" class="w-full accent-purple-500">
+                <div class="grid grid-cols-5 gap-1">
+                    <button type="button" onclick="setNwWeight(20)" class="py-1 rounded-full surface-card border text-[10px] font-mono font-bold">20</button>
+                    <button type="button" onclick="setNwWeight(40)" class="py-1 rounded-full surface-card border text-[10px] font-mono font-bold">40</button>
+                    <button type="button" onclick="setNwWeight(60)" class="py-1 rounded-full surface-card border text-[10px] font-mono font-bold">60</button>
+                    <button type="button" onclick="setNwWeight(80)" class="py-1 rounded-full surface-card border text-[10px] font-mono font-bold">80</button>
+                    <button type="button" onclick="setNwWeight(100)" class="py-1 rounded-full surface-card border text-[10px] font-mono font-bold">100</button>
+                </div>
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                    <label class="text-[10px] text-muted font-bold">Sätze<input type="number" id="nw-sets" value="3" min="1" max="10" class="input-field w-full mt-0.5 rounded-full px-3 py-1 text-xs font-mono font-bold border"></label>
+                    <label class="text-[10px] text-muted font-bold">Wdh<input type="number" id="nw-reps" value="10" min="1" max="50" class="input-field w-full mt-0.5 rounded-full px-3 py-1 text-xs font-mono font-bold border"></label>
+                </div>
+                <button type="button" onclick="addExToDraft()" class="w-full py-2 rounded-full accent-bg text-xs font-extrabold">+ Übung hinzufügen</button>
+            </div>
+            <div id="nw-draft-list" class="space-y-1.5 text-xs"></div>
+            <button type="button" id="nw-save-btn" onclick="saveCustomWorkout()" class="w-full py-2.5 rounded-full accent-bg text-xs font-extrabold">Workout speichern</button>
+        </div>
+    </div>
+
+    <!-- MODAL: VOLLBILD WORKOUT FOKUSMODUS -->
+    <div id="focus-mode-modal" data-modal role="dialog" aria-modal="true" aria-label="Workout Fokus-Modus" class="hidden fixed inset-0 z-[95] bg-[#0B0814] text-white flex flex-col justify-between p-5">
+        <div class="max-w-md w-full mx-auto flex items-center justify-between gap-2">
+            <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                    <span class="text-[10px] font-bold uppercase tracking-widest text-purple-300">Fokus-Modus</span>
+                    <span id="fm-wakelock-badge" class="hidden px-1.5 py-0.5 rounded-full bg-amber-400/20 text-amber-200 text-[9px] font-bold">🔆 Display aktiv</span>
+                </div>
+                <div id="fm-wo-title" class="text-sm font-black truncate">Workout</div>
+            </div>
+            <div class="flex gap-1.5 shrink-0">
+                <button type="button" onclick="openExerciseInfoModal()" aria-label="Technik-Tipps" class="px-2.5 py-1.5 rounded-full bg-white/10 text-[11px] font-bold" title="Technik">ℹ️</button>
+                <button type="button" onclick="openPlateModalFromFocus()" aria-label="Hantelscheiben-Rechner" class="px-2.5 py-1.5 rounded-full bg-white/10 text-[11px] font-bold" title="Scheiben">🏋️</button>
+                <button type="button" onclick="swapCurrentExercise()" aria-label="Übung tauschen" class="px-2.5 py-1.5 rounded-full bg-white/10 text-[11px] font-bold">🔄</button>
+                <button type="button" onclick="closeFocusMode()" class="px-3 py-1.5 rounded-full bg-white/10 text-[11px] font-bold">Liste</button>
+            </div>
+        </div>
+        <div class="max-w-md w-full mx-auto text-center space-y-4 my-auto">
+            <div class="flex items-center justify-center gap-2 flex-wrap">
+                <div id="fm-progress" class="text-xs font-bold uppercase text-purple-300">Übung 1 • Satz 1</div>
+                <button type="button" id="fm-set-type-btn" onclick="cycleFocusSetType()" aria-label="Satztyp wechseln" class="px-2.5 py-0.5 rounded-full border border-purple-400/50 bg-purple-500/20 text-[11px] font-mono font-black">#1</button>
+                <button type="button" id="fm-rpe-btn" onclick="cycleFocusSetRPE()" aria-label="RPE einstellen" class="px-2.5 py-0.5 rounded-full border border-violet-400/40 bg-violet-500/15 text-[11px] font-mono font-bold">RPE —</button>
+            </div>
+            <div>
+                <div id="fm-superset-badge" class="hidden inline-block mb-1 px-2.5 py-0.5 rounded-full bg-violet-500/25 border border-violet-400/45 text-violet-200 text-[10px] font-extrabold"></div>
+                <h2 id="fm-ex-name" class="text-3xl font-black leading-tight">Bankdrücken</h2>
+                <div id="fm-last-perf" class="text-xs font-mono text-purple-200/80 mt-1"></div>
+                <button type="button" id="fm-progression-btn" onclick="applyProgressionInFocus()" class="hidden mt-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/45 text-emerald-300 text-[10px] font-extrabold"></button>
+                <div id="fm-ex-note" class="hidden text-[11px] text-amber-200/90 mt-1"></div>
+            </div>
+            <div class="grid grid-cols-2 gap-3 max-w-xs mx-auto">
+                <label class="bg-white/10 rounded-2xl p-3 text-left"><span id="fm-weight-label" class="text-[10px] text-white/60 block">Gewicht (kg)</span><input type="number" id="fm-weight" class="w-full bg-transparent font-mono text-2xl font-black outline-none"></label>
+                <label class="bg-white/10 rounded-2xl p-3 text-left"><span id="fm-reps-label" class="text-[10px] text-white/60 block">Wdh</span><input type="number" id="fm-reps" class="w-full bg-transparent font-mono text-2xl font-black outline-none"></label>
+            </div>
+            <div class="bg-purple-500/10 border border-purple-500/35 rounded-[26px] p-4 space-y-1">
+                <div class="flex items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-purple-300 flex-wrap">
+                    <span id="fm-rest-status">Pausen-Stoppuhr bereit</span>
+                    <button type="button" id="fm-rest-target-btn" onclick="cycleFocusRestPreset()" class="px-2 py-0.5 rounded-full bg-white/10 text-cyan-200 font-mono text-[9px] font-bold">⏱️ Ziel 90s</button>
+                    <span class="px-2 py-0.5 rounded-full bg-pink-500/25 text-pink-200 font-mono">🔥 <span id="fm-kcal-burned">0</span> kcal</span>
+                </div>
+                <div id="fm-rest-clock" class="font-mono text-5xl font-black tabular-nums">00:00</div>
+            </div>
+            <button type="button" onclick="completeFocusSet()" class="w-full py-4 rounded-full accent-bg text-sm font-black shadow-xl">✓ Satz beenden & Pause starten</button>
+        </div>
+        <div class="max-w-md w-full mx-auto grid grid-cols-2 gap-2">
+            <button type="button" onclick="resetFocusRest()" class="py-3 rounded-full bg-white/10 text-xs font-bold">Pause reset</button>
+            <button type="button" onclick="finishActiveWorkout()" class="py-3 rounded-full bg-white/15 text-xs font-bold">Workout beenden</button>
+        </div>
+    </div>
+
+    <!-- MODAL: TRAININGSPLAN-VORLAGEN -->
+    <div id="templates-modal" data-modal role="dialog" aria-modal="true" aria-label="Trainingsplan-Vorlagen" class="hidden fixed inset-0 z-[96] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="surface-card w-full max-w-sm rounded-[32px] border p-5 space-y-3">
+            <div class="flex justify-between items-center"><h3 class="text-sm font-black">📋 Trainingsplan-Vorlagen</h3><button type="button" onclick="closeModal('templates-modal')" aria-label="Schließen" class="text-xs font-bold">✕</button></div>
+            <div id="templates-modal-list" class="space-y-2 text-xs"></div>
+        </div>
+    </div>
+
+    <!-- MODAL: 5-MIN MOBILITY FLOW -->
+    <div id="mobility-modal" data-modal role="dialog" aria-modal="true" aria-label="5-Minuten Mobility Flow" class="hidden fixed inset-0 z-[96] bg-[#0B0814] text-white flex flex-col justify-between p-6 text-center">
+        <div class="flex justify-between items-center max-w-md w-full mx-auto"><span class="text-xs font-bold text-purple-300">5-Min Mobility Flow</span><button type="button" onclick="closeMobilityFlow()" aria-label="Mobility Flow beenden" class="w-8 h-8 rounded-full bg-white/10 text-xs">✕</button></div>
+        <div class="my-auto space-y-4">
+            <div id="mob-step-name" class="text-2xl font-black">1/5: Brust & Schultern öffnen</div>
+            <div id="mob-clock" class="font-mono text-6xl font-black">01:00</div>
+            <div id="mob-step-desc" class="text-xs text-white/70">Arme weit nach hinten, tief ein- & ausatmen.</div>
+        </div>
+        <button type="button" onclick="nextMobilityStep()" class="max-w-md w-full mx-auto py-3.5 rounded-full accent-bg text-sm font-black">Nächste Dehnung →</button>
+    </div>
+
+    <!-- MODAL: TIMER -->
+    <div id="timer-modal" data-modal role="dialog" aria-modal="true" aria-label="Pausen-Timer" class="hidden fixed inset-0 z-[96] bg-black/80 flex items-center justify-center p-4">
+        <div class="surface-card w-full max-w-xs rounded-[32px] border p-5 text-center space-y-4">
+            <div class="flex justify-between items-center"><span class="text-sm font-black">Pausen-Timer</span><button type="button" onclick="closeModal('timer-modal')" aria-label="Timer schließen">✕</button></div>
+            <div id="timer-display" class="font-mono text-5xl font-black">01:30</div>
+            <div class="grid grid-cols-3 gap-2">
+                <button type="button" onclick="setGlobalTimer(60)" class="py-1.5 rounded-full surface-soft text-xs font-mono font-bold">60s</button>
+                <button type="button" onclick="setGlobalTimer(90)" class="py-1.5 rounded-full surface-soft text-xs font-mono font-bold">90s</button>
+                <button type="button" onclick="setGlobalTimer(120)" class="py-1.5 rounded-full surface-soft text-xs font-mono font-bold">120s</button>
+            </div>
+            <button type="button" onclick="toggleGlobalTimer()" id="global-timer-btn" class="w-full py-3 rounded-full accent-bg text-xs font-black">Start</button>
+        </div>
+    </div>
+
+    <!-- MODAL: IRON RUSH (HIGH-SPEED 2.5D ARCADE) -->
+    <div id="arcade-modal" data-modal role="dialog" aria-modal="true" aria-label="IRON RUSH Arcade" class="hidden fixed inset-0 z-[98] bg-black/90 backdrop-blur-sm flex items-center justify-center p-3">
+        <div class="w-full max-w-[380px] rounded-[32px] bg-[#0B0F1E] text-white border border-indigo-400/40 overflow-hidden shadow-[0_24px_80px_rgba(79,70,229,0.45)]">
+            <div class="px-3 py-2.5 bg-gradient-to-r from-indigo-950/95 via-slate-950/95 to-rose-950/95 flex items-center justify-between gap-2 border-b border-white/10">
+                <div class="min-w-0 shrink-0">
+                    <div class="text-[8px] font-extrabold uppercase tracking-[0.16em] text-cyan-300 leading-none">Arena Arcade</div>
+                    <div class="text-[13px] font-black tracking-tight whitespace-nowrap mt-0.5">IRON RUSH ⚡</div>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                    <span class="px-1.5 py-1 rounded-full bg-white/10 font-mono text-[10px] font-black text-cyan-300 whitespace-nowrap" id="arcade-speed-ui">1.0×</span>
+                    <span class="px-1.5 py-1 rounded-full bg-white/10 font-mono text-[10px] font-black whitespace-nowrap">🥤<span id="arcade-shakes-ui">0</span></span>
+                    <span class="px-2 py-1 rounded-full bg-indigo-500/30 border border-indigo-400/40 font-mono text-[11px] font-black whitespace-nowrap"><span id="arcade-score">0</span></span>
+                    <button type="button" id="arcade-shop-btn" onclick="toggleArcadeShop()" aria-label="Shake-Shop öffnen" title="Shake-Shop" class="w-7 h-7 rounded-full bg-amber-500/25 border border-amber-400/40 text-xs flex items-center justify-center shrink-0">🛍️</button>
+                    <button type="button" id="arcade-mute-btn" onclick="toggleArcadeMute()" aria-label="Ton an/aus" class="w-7 h-7 rounded-full bg-white/10 text-xs flex items-center justify-center shrink-0">🔊</button>
+                    <button type="button" id="arcade-pause-btn" onclick="toggleArcadePause()" aria-label="Pause" class="w-7 h-7 rounded-full bg-white/10 text-xs flex items-center justify-center shrink-0">⏸️</button>
+                    <button type="button" onclick="closeArcadeGame()" aria-label="Spiel schließen" class="w-7 h-7 rounded-full bg-white/10 text-xs flex items-center justify-center shrink-0">✕</button>
+                </div>
+            </div>
+            <div class="relative bg-[#0B0E22]">
+                <canvas id="arcade-canvas" class="w-full h-[440px] block cursor-pointer select-none touch-none" onclick="boostArcadeHero()" ontouchstart="event.preventDefault(); boostArcadeHero();"></canvas>
+                <div id="arcade-overlay" class="absolute inset-0 flex flex-col items-center justify-center text-center p-4 pointer-events-none"></div>
+                <div id="arcade-shop-panel" class="hidden absolute inset-0 bg-slate-950/95 backdrop-blur-md p-3.5 overflow-y-auto z-20">
+                    <div id="arcade-shop-content"></div>
+                </div>
+            </div>
+            <div class="px-3.5 py-2.5 flex items-center justify-between bg-slate-950/95 border-t border-white/10">
+                <span class="text-[11px] text-slate-300">Rekord: <b id="arcade-best-ui" class="font-mono text-amber-300">0</b></span>
+                <button type="button" onclick="resetArcadeGame()" class="px-4 py-1.5 rounded-full accent-bg text-xs font-black">Neu starten</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: CROSS-BROWSER BARCODE SCANNER -->
+    <div id="barcode-modal" data-modal role="dialog" aria-modal="true" aria-label="Barcode-Scanner" class="hidden fixed inset-0 z-[99] bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="surface-card w-full max-w-sm rounded-[32px] border p-5 space-y-3 shadow-2xl">
+            <div class="flex items-center justify-between">
+                <div>
+                    <div class="text-[10px] font-bold uppercase text-muted">iOS / Android / Desktop</div>
+                    <h3 class="text-sm font-black">📷 Barcode-Scanner</h3>
+                </div>
+                <button type="button" onclick="closeBarcodeScanner()" aria-label="Scanner schließen" class="w-8 h-8 rounded-full surface-soft text-xs font-bold">✕</button>
+            </div>
+            <div class="relative rounded-2xl overflow-hidden bg-slate-950 min-h-[176px] border border-indigo-400/30 flex flex-col items-center justify-center p-1">
+                <div id="barcode-reader"></div>
+                <div id="barcode-cam-msg" class="text-center text-[10px] font-bold text-white/85 py-1.5 px-2">Kamera wird gestartet...</div>
+            </div>
+            <div class="space-y-1.5">
+                <div class="text-[10px] font-bold uppercase text-muted">Oder Barcode-Nummer (EAN) eingeben:</div>
+                <div class="flex gap-1.5">
+                    <input type="text" id="barcode-ean-input" onkeydown="if(event.key==='Enter') lookupBarcode(this.value)" placeholder="z.B. 3017620422003 (Nutella)" aria-label="EAN-Barcode" class="input-field flex-1 rounded-full px-3.5 py-2 text-xs font-mono border">
+                    <button type="button" onclick="lookupBarcode(document.getElementById('barcode-ean-input').value)" class="px-4 py-2 rounded-full accent-bg text-xs font-extrabold">Suchen</button>
+                </div>
+                <div class="flex flex-wrap gap-1 pt-1">
+                    <button type="button" onclick="lookupBarcode('4008400404127')" class="px-2.5 py-1 rounded-full surface-soft text-[10px] font-bold">Milka</button>
+                    <button type="button" onclick="lookupBarcode('3017620422003')" class="px-2.5 py-1 rounded-full surface-soft text-[10px] font-bold">Nutella</button>
+                    <button type="button" onclick="lookupBarcode('4001724819806')" class="px-2.5 py-1 rounded-full surface-soft text-[10px] font-bold">Pizza</button>
+                    <button type="button" onclick="lookupBarcode('4311501641590')" class="px-2.5 py-1 rounded-full surface-soft text-[10px] font-bold">Skyr</button>
+                </div>
+            </div>
+            <div id="barcode-result-box" class="hidden surface-soft p-3 rounded-2xl text-xs space-y-1.5"></div>
+        </div>
+    </div>
+
+    <!-- MODAL: ÜBUNGS-TECHNIK-GUIDE -->
+    <div id="exercise-info-modal" data-modal role="dialog" aria-modal="true" aria-label="Übungstechnik und Tipps" class="hidden fixed inset-0 z-[106] bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="surface-card w-full max-w-sm rounded-[32px] border p-5 space-y-3 shadow-2xl">
+            <div class="flex items-start justify-between gap-2">
+                <div>
+                    <div id="ex-info-group" class="text-[10px] font-bold uppercase tracking-wider accent-text">Muskelgruppe</div>
+                    <h3 id="ex-info-title" class="text-base font-black leading-tight">Übung</h3>
+                </div>
+                <button type="button" onclick="closeModal('exercise-info-modal')" aria-label="Schließen" class="w-7 h-7 rounded-full surface-soft text-xs font-bold shrink-0">✕</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-[10px]">
+                <div class="surface-soft p-2.5 rounded-2xl"><div class="text-muted font-bold">Primär</div><div id="ex-info-primary" class="font-extrabold mt-0.5"></div></div>
+                <div class="surface-soft p-2.5 rounded-2xl"><div class="text-muted font-bold">Sekundär</div><div id="ex-info-secondary" class="font-extrabold mt-0.5"></div></div>
+            </div>
+            <div class="space-y-1.5">
+                <div class="text-[10px] font-bold uppercase text-muted">3 Technik-Cues</div>
+                <ul id="ex-info-cues" class="space-y-2"></ul>
+            </div>
+            <button type="button" onclick="closeModal('exercise-info-modal')" class="w-full py-2.5 rounded-full accent-bg text-xs font-extrabold">Verstanden</button>
+        </div>
+    </div>
+
+    <!-- MODAL: KI FOTO-SCANNER -->
+    <div id="food-photo-modal" data-modal role="dialog" aria-modal="true" aria-label="KI Mahlzeit-Foto-Scanner" class="hidden fixed inset-0 z-[106] bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="surface-card w-full max-w-sm rounded-[32px] border p-5 space-y-3 shadow-2xl max-h-[88vh] overflow-y-auto">
+            <div class="flex items-center justify-between">
+                <div>
+                    <div class="text-[10px] font-bold uppercase text-muted">Gemini Vision</div>
+                    <h3 class="text-sm font-black">📸 Mahlzeit-Foto-Scanner</h3>
+                </div>
+                <button type="button" onclick="closeModal('food-photo-modal')" aria-label="Schließen" class="w-7 h-7 rounded-full surface-soft text-xs font-bold">✕</button>
+            </div>
+            <div id="fp-no-key-hint" class="hidden p-3 rounded-2xl bg-amber-500/15 border border-amber-400/40 text-[11px] space-y-2">
+                <div class="font-bold text-amber-500">🔑 Gemini API-Key benötigt</div>
+                <p class="text-muted text-[10px]">Trage deinen kostenlosen Gemini API-Key lokal in den Einstellungen ein, um Mahlzeiten per Foto zu erkennen.</p>
+                <button type="button" onclick="closeModal('food-photo-modal');openSettingsModal()" class="w-full py-1.5 rounded-full accent-bg text-[10px] font-extrabold">Einstellungen öffnen</button>
+            </div>
+            <label class="cursor-pointer block w-full py-3 rounded-2xl accent-bg text-center text-xs font-extrabold">
+                📷 Foto aufnehmen / hochladen
+                <input type="file" id="fp-file-input" accept="image/*" capture="environment" class="hidden" onchange="handleFoodPhotoFile(event)">
+            </label>
+            <img id="fp-preview" alt="Mahlzeit Vorschau" class="hidden w-full max-h-48 object-cover rounded-2xl border">
+            <div id="fp-status" class="text-[11px] font-semibold text-muted text-center"></div>
+            <div id="fp-result-box" class="hidden surface-soft p-3.5 rounded-2xl space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                    <div id="fp-res-name" class="text-sm font-black truncate"></div>
+                    <span id="fp-res-grams" class="px-2 py-0.5 rounded-full surface-card text-[10px] font-mono font-bold shrink-0"></span>
+                </div>
+                <div id="fp-res-macros" class="text-xs font-mono font-bold accent-text"></div>
+                <div id="fp-res-items" class="text-[10px] text-muted"></div>
+                <button type="button" onclick="logScannedPhotoFood()" class="w-full py-2.5 rounded-full accent-bg text-xs font-extrabold">+ Ins Tagebuch loggen</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: BUDDY PROFIL DETAILS -->
+    <div id="buddy-detail-modal" data-modal role="dialog" aria-modal="true" aria-label="Athleten-Profil" class="hidden fixed inset-0 z-[106] bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="surface-card w-full max-w-sm rounded-[32px] border overflow-hidden shadow-2xl">
+            <div class="relative h-52 w-full">
+                <div id="bd-artwork" class="w-full h-full"></div>
+                <button type="button" onclick="closeModal('buddy-detail-modal')" aria-label="Schließen" class="absolute top-3 right-3 w-8 h-8 rounded-full bg-slate-950/65 backdrop-blur-md text-white text-xs font-bold border border-white/20">✕</button>
+                <div id="bd-match" class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black"></div>
+                <div class="absolute inset-x-0 bottom-0 p-4 bg-gradient-to-t from-slate-950/90 to-transparent text-white">
+                    <h3 id="bd-name" class="text-2xl font-black"></h3>
+                    <div id="bd-gym" class="text-xs font-bold opacity-90"></div>
+                </div>
+            </div>
+            <div class="p-4 space-y-3">
+                <div class="grid grid-cols-2 gap-2 text-[10px]">
+                    <div class="surface-soft p-2.5 rounded-2xl"><div class="text-muted font-bold">Trainingsziel</div><div id="bd-goal" class="font-extrabold mt-0.5"></div></div>
+                    <div class="surface-soft p-2.5 rounded-2xl"><div class="text-muted font-bold">Zeiten</div><div id="bd-schedule" class="font-extrabold mt-0.5"></div></div>
+                    <div class="col-span-2 surface-soft p-2.5 rounded-2xl"><div class="text-muted font-bold">🏆 Highlight / PR</div><div id="bd-pr" class="font-extrabold mt-0.5 accent-text"></div></div>
+                </div>
+                <p id="bd-bio" class="text-xs text-muted leading-relaxed"></p>
+                <div id="bd-tags" class="flex flex-wrap gap-1.5"></div>
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                    <button type="button" onclick="triggerBuddySwipeFromDetail(false)" class="py-3 rounded-full surface-soft border border-red-500/40 text-red-500 text-xs font-black">✕ Skip</button>
+                    <button type="button" onclick="triggerBuddySwipeFromDetail(true)" class="py-3 rounded-full accent-bg text-xs font-black">✓ Match</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: MATCH CELEBRATION POPUP -->
+    <div id="match-popup-modal" data-modal role="dialog" aria-modal="true" aria-label="Neues Match" class="hidden fixed inset-0 z-[107] bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="match-pop w-full max-w-xs rounded-[36px] bg-gradient-to-br from-indigo-600 via-purple-600 to-pink-600 text-white p-6 text-center space-y-4 shadow-[0_24px_80px_rgba(236,72,153,0.5)] border border-white/25">
+            <div class="text-xs font-black uppercase tracking-[0.25em] text-amber-200">It’s a Match!</div>
+            <div class="flex items-center justify-center -space-x-4">
+                <div id="mp-avatar-me" class="w-20 h-20 rounded-full overflow-hidden ring-4 ring-white shadow-xl"></div>
+                <div class="w-9 h-9 rounded-full bg-white text-pink-600 flex items-center justify-center text-lg font-black z-10 shadow-lg">⚡</div>
+                <div id="mp-avatar-them" class="w-20 h-20 rounded-full overflow-hidden ring-4 ring-amber-300 shadow-xl"></div>
+            </div>
+            <div id="mp-subtitle" class="text-sm font-bold text-white/95"></div>
+            <div class="space-y-2">
+                <button type="button" onclick="openChatFromMatchPopup()" class="w-full py-3 rounded-full bg-white text-slate-950 text-xs font-black shadow-lg">💬 Direkt schreiben</button>
+                <button type="button" onclick="closeModal('match-popup-modal')" class="w-full py-2 rounded-full bg-white/15 text-xs font-bold">Weiter swipen</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: 60-SEKUNDEN ONBOARDING WIZARD -->
+    <div id="onboarding-modal" data-modal role="dialog" aria-modal="true" aria-label="Profil-Onboarding" class="hidden fixed inset-0 z-[108] bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="surface-card w-full max-w-sm rounded-[32px] border p-5 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between gap-2">
+                <div>
+                    <div class="text-[10px] font-bold uppercase tracking-wider accent-text">60-Sekunden-Setup</div>
+                    <h3 class="text-base font-black">Willkommen bei APEX GYM</h3>
+                </div>
+                <button type="button" onclick="skipOnboarding()" class="text-[11px] font-bold text-muted">Später</button>
+            </div>
+            <div class="flex gap-1.5">
+                <div id="ob-dot-1" class="h-1.5 flex-1 rounded-full accent-bg"></div>
+                <div id="ob-dot-2" class="h-1.5 flex-1 rounded-full surface-soft"></div>
+                <div id="ob-dot-3" class="h-1.5 flex-1 rounded-full surface-soft"></div>
+            </div>
+
+            <div id="ob-step-1" class="space-y-3 text-xs">
+                <label class="block font-bold text-muted">Dein Name (für Liga & Share-Cards)
+                    <input type="text" id="ob-name" placeholder="z.B. Alex" class="input-field w-full mt-1 rounded-full px-4 py-2 text-xs font-bold border">
+                </label>
+                <div class="grid grid-cols-2 gap-2">
+                    <label class="font-bold text-muted">3D-Anatomie / KFA
+                        <select id="ob-gender" onchange="updateOnboardingPreview()" class="input-field w-full mt-1 rounded-full px-3 py-2 text-xs font-bold border">
+                            <option value="m">♂ Männlich</option>
+                            <option value="f">♀ Weiblich</option>
+                        </select>
+                    </label>
+                    <label class="font-bold text-muted">Hauptziel
+                        <select id="ob-goal" onchange="updateOnboardingPreview()" class="input-field w-full mt-1 rounded-full px-3 py-2 text-xs font-bold border">
+                            <option value="cut">Abnehmen</option>
+                            <option value="maintain">Halten / Fit</option>
+                            <option value="bulk">Muskelaufbau</option>
+                        </select>
+                    </label>
+                </div>
+                <button type="button" onclick="onboardingStepTo(2)" class="w-full py-2.5 rounded-full accent-bg text-xs font-extrabold">Weiter →</button>
+            </div>
+
+            <div id="ob-step-2" class="hidden space-y-3 text-xs">
+                <div class="grid grid-cols-2 gap-2">
+                    <label class="font-bold text-muted">Gewicht (kg)
+                        <input type="number" id="ob-weight" step="0.5" value="78" oninput="updateOnboardingPreview()" class="input-field w-full mt-1 rounded-full px-3 py-2 text-xs font-mono font-bold border">
+                    </label>
+                    <label class="font-bold text-muted">Größe (cm)
+                        <input type="number" id="ob-height" value="180" oninput="updateOnboardingPreview()" class="input-field w-full mt-1 rounded-full px-3 py-2 text-xs font-mono font-bold border">
+                    </label>
+                    <label class="font-bold text-muted">Trainingstage / Woche
+                        <select id="ob-days" onchange="updateOnboardingPreview()" class="input-field w-full mt-1 rounded-full px-3 py-2 text-xs font-bold border">
+                            <option value="2">2× / Woche</option>
+                            <option value="3">3× / Woche</option>
+                            <option value="4" selected>4× / Woche</option>
+                            <option value="5">5× / Woche</option>
+                            <option value="6">6× / Woche</option>
+                        </select>
+                    </label>
+                    <label class="font-bold text-muted">Erfahrung
+                        <select id="ob-level" class="input-field w-full mt-1 rounded-full px-3 py-2 text-xs font-bold border">
+                            <option value="beginner">Einsteiger</option>
+                            <option value="intermediate" selected>Fortgeschritten</option>
+                            <option value="advanced">Profi</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" onclick="onboardingStepTo(1)" class="py-2.5 rounded-full surface-soft text-xs font-bold">← Zurück</button>
+                    <button type="button" onclick="onboardingStepTo(3)" class="py-2.5 rounded-full accent-bg text-xs font-extrabold">Vorschau →</button>
+                </div>
+            </div>
+
+            <div id="ob-step-3" class="hidden space-y-3 text-xs">
+                <div id="ob-preview-box" class="surface-soft p-3 rounded-2xl space-y-2"></div>
+                <label class="flex items-center justify-between gap-2 font-bold surface-soft px-3 py-2 rounded-2xl">
+                    <span>Passenden Starter-Trainingsplan anlegen</span>
+                    <input type="checkbox" id="ob-add-plan" checked class="accent-indigo-500 w-4 h-4">
+                </label>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" onclick="onboardingStepTo(2)" class="py-2.5 rounded-full surface-soft text-xs font-bold">← Zurück</button>
+                    <button type="button" onclick="completeOnboarding()" class="py-2.5 rounded-full accent-bg text-xs font-extrabold">Los geht’s! 🚀</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: TRAININGSPLAN TEILEN / IMPORTIEREN -->
+    <div id="plan-share-modal" data-modal role="dialog" aria-modal="true" aria-label="Trainingsplan teilen oder importieren" class="hidden fixed inset-0 z-[106] bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="surface-card w-full max-w-sm rounded-[32px] border p-5 space-y-3.5 shadow-2xl">
+            <div class="flex items-center justify-between">
+                <div>
+                    <div class="text-[10px] font-bold uppercase text-muted">Plan-Sharing</div>
+                    <h3 class="text-sm font-black">🔗 Plan teilen / importieren</h3>
+                </div>
+                <button type="button" onclick="closeModal('plan-share-modal')" aria-label="Schließen" class="w-7 h-7 rounded-full surface-soft text-xs font-bold">✕</button>
+            </div>
+
+            <div id="ps-export-section" class="surface-soft p-3 rounded-2xl space-y-2 text-xs">
+                <div class="font-extrabold truncate">Plan: <span id="ps-plan-name" class="accent-text"></span></div>
+                <div class="flex gap-1.5">
+                    <input type="text" id="ps-code-out" readonly aria-label="Plan-Code" class="input-field flex-1 rounded-full px-3 py-1.5 text-[10px] font-mono border">
+                    <button type="button" onclick="copySharedPlanCode()" class="px-3 py-1.5 rounded-full accent-bg text-[10px] font-extrabold shrink-0">Code</button>
+                </div>
+                <div class="flex gap-1.5">
+                    <input type="text" id="ps-link-out" readonly aria-label="Share-Link" class="input-field flex-1 rounded-full px-3 py-1.5 text-[10px] font-mono border">
+                    <button type="button" onclick="copySharedPlanLink()" class="px-3 py-1.5 rounded-full surface-card border text-[10px] font-extrabold shrink-0">Link</button>
+                </div>
+            </div>
+
+            <div class="surface-soft p-3 rounded-2xl space-y-2 text-xs">
+                <div class="text-[10px] font-bold uppercase text-muted">Plan-Code oder Link einfügen</div>
+                <input type="text" id="ps-import-input" placeholder="APEX1:... oder Share-Link" class="input-field w-full rounded-full px-3 py-2 text-[11px] font-mono border">
+                <button type="button" onclick="importSharedPlanFromInput()" class="w-full py-2 rounded-full accent-bg text-xs font-extrabold">📥 Plan importieren</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+</body>
+</html>

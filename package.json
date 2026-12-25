@@ -1,0 +1,24 @@
+{
+  "name": "apex-gym",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "description": "APEX GYM — Modular Offline-First Fitness, Training, Nutrition & 3D Muscle Heatmap PWA",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.1",
+    "html5-qrcode": "^2.3.8",
+    "lucide": "^0.475.0",
+    "three": "^0.172.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.9",
+    "tailwindcss": "^4.0.9",
+    "vite": "^6.1.0",
+    "vite-plugin-pwa": "^0.21.1"
+  }
+}

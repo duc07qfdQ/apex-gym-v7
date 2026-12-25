@@ -1,0 +1,1033 @@
+import './styles/main.css';
+import { Apple, Dumbbell, Home, Moon, Music, Settings, Users, createIcons } from 'lucide';
+import { registerSW } from 'virtual:pwa-register';
+
+const APP_ICONS = { Apple, Dumbbell, Home, Moon, Music, Settings, Users };
+
+import {
+  ensureDayLog,
+  exportBackupString,
+  getDayTotals,
+  getTotalDiaryEntries,
+  importBackupObject,
+  integrations,
+  loadState,
+  onStateChange,
+  persistStateOnly,
+  saveIntegrations,
+  saveState,
+  state
+} from './state/store.js';
+import {
+  escapeHtml,
+  formatLocalDateKey,
+  formatVolume,
+  getTodayKey,
+  playBeep,
+  vibrate
+} from './utils/helpers.js';
+import { closeModal, initModals, openModal } from './modules/modals.js';
+import {
+  addExToDraft,
+  addExerciseToActiveSession,
+  addExerciseToActiveSessionByIdx,
+  addPresetPlan,
+  addSetToActiveEx,
+  applyProgressionInFocus,
+  applyProgressionToActiveEx,
+  calc1RM,
+  calcBodyFat,
+  closeFocusMode,
+  closeMobilityFlow,
+  closeNewWorkoutModal,
+  completeFocusSet,
+  configureTraining,
+  copySharedPlanCode,
+  copySharedPlanLink,
+  copyWorkoutSummary,
+  cycleActiveSetRPE,
+  cycleActiveSetType,
+  cycleExerciseMode,
+  cycleExerciseRest,
+  cycleFocusRestPreset,
+  cycleFocusSetRPE,
+  cycleFocusSetType,
+  deleteTemplateByIdx,
+  finishActiveWorkout,
+  generateWarmupSets,
+  getActiveSessionMeta,
+  importSharedPlanFromInput,
+  importSharedPlanFromUrl,
+  logWeightEntry,
+  moveDraftEx,
+  nextMobilityStep,
+  openEditWorkoutModal,
+  openExerciseInfoModal,
+  openFocusMode,
+  openMobilityFlow,
+  openNewWorkoutModal,
+  openPlanImportModal,
+  openPlanShareModal,
+  openPlateModal,
+  openPlateModalFromFocus,
+  openTemplatesModal,
+  removeDraftEx,
+  removeSetFromActiveEx,
+  renderActiveExSuggestions,
+  renderBodyHistoryChart,
+  renderExerciseProgress,
+  renderNwExerciseSuggestions,
+  renderPlateCalculation,
+  renderTemplates,
+  renderTrainingAnalytics,
+  renderWeightChart,
+  renderWorkoutHistory,
+  resetFocusRest,
+  saveCustomWorkout,
+  selectNwSuggestionByIdx,
+  selectProgressExercise,
+  setBodyHistoryMetric,
+  setNwWeight,
+  startWorkout,
+  startWorkoutByIdx,
+  swapCurrentExercise,
+  swapExerciseAt,
+  syncBodyStatsInputs,
+  toggleActiveAddExercise,
+  toggleActiveSet,
+  toggleActiveSuperset,
+  toggleDraftSuperset,
+  toggleHistoryItem,
+  updateActiveSetVal,
+  updateExerciseNote
+} from './modules/training.js';
+import {
+  addRecipeIngredientByIdx,
+  addRecipeToShoppingList,
+  addSelectedToShoppingList,
+  addWater,
+  autoCalculateNutritionGoals,
+  checkDayRollover,
+  clearShoppingList,
+  closeBarcodeScanner,
+  closeCustomFoodModal,
+  closeNutritionGoalsModal,
+  configureNutrition,
+  copyYesterdayMeals,
+  deleteCustomFoodDisplayed,
+  deleteSavedMeal,
+  handleFoodPhotoFile,
+  jumpNutritionToday,
+  logSavedMeal,
+  logScannedPhotoFood,
+  logSelectedFood,
+  lookupBarcode,
+  openBarcodeScanner,
+  openCustomFoodModal,
+  openFoodPhotoModal,
+  openNutritionGoalsModal,
+  removeDiaryItem,
+  removeRecipeIngredient,
+  renderDiaryAndShopping,
+  renderFoodCategories,
+  renderFoodList,
+  renderPortionChips,
+  renderRecipeSuggestions,
+  renderSavedMeals,
+  renderSupplements,
+  renderWeeklyNutritionChart,
+  saveMealSlotAsFavorite,
+  saveNutritionGoals,
+  saveRecipe,
+  saveSingleCustomFood,
+  searchFoodOnline,
+  selectDisplayedFood,
+  selectMealSlot,
+  setCalcGrams,
+  setFoodCategoryByIdx,
+  setWeeklyChartMetric,
+  shiftNutritionDay,
+  switchCustomFoodTab,
+  toggleFasting,
+  toggleFavoriteDisplayedFood,
+  toggleShoppingItem,
+  toggleSupplement,
+  updateFastingUI,
+  updateFoodCalc
+} from './modules/nutrition.js';
+import {
+  closeMatchChat,
+  configureSocial,
+  initBuddySwipeGestures,
+  openBuddyDetailModal,
+  openChatFromMatchPopup,
+  openMatchChatByIdx,
+  refreshCloudSocial,
+  renderBuddyCard,
+  renderLeague,
+  renderMatches,
+  sendMatchChat,
+  switchBuddyMode,
+  switchSocialTab,
+  triggerBuddySwipe,
+  triggerBuddySwipeFromDetail
+} from './modules/social.js';
+import {
+  SUPABASE_SQL_SETUP,
+  configureCloud,
+  fetchSocialData,
+  initCloud,
+  isConnected,
+  pullCloudState,
+  pushCloudState,
+  saveCloudConfig,
+  signInCloud,
+  signOutCloud,
+  signUpCloud
+} from './modules/cloud.js';
+import {
+  askCoachPreset,
+  configureCoach,
+  generatePlanInCoach,
+  saveLastGeneratedPlan,
+  sendCoachMsg,
+  updateCoachModeBadge
+} from './modules/coach.js';
+import {
+  handleMp3Upload,
+  loadCustomApple,
+  loadCustomSpotify,
+  playMp3Track,
+  switchAudioMode
+} from './modules/audio.js';
+import {
+  checkReminders,
+  claimQuestReward,
+  completeOnboarding,
+  configureEngagement,
+  exportNutritionCsv,
+  exportWorkoutsCsv,
+  generateWorkoutShareCard,
+  onboardingStepTo,
+  openOnboardingModal,
+  openPrintableReport,
+  renderOnboardingBanner,
+  renderQuestsCard,
+  saveReminderSettings,
+  sendTestReminder,
+  skipOnboarding,
+  syncReminderInputs,
+  updateOnboardingPreview
+} from './modules/engagement.js';
+
+let currentTab = 'home';
+let currentTrainingSubTab = 'workouts';
+let globalTimerPreset = 90;
+let globalTimerSec = 90;
+let globalTimerInt = null;
+
+// Lazy-loaded heavy modules (Three.js + GLB & IRON RUSH)
+let heatmapModPromise = null;
+let heatmapModCache = null;
+function getHeatmapMod() {
+  if (!heatmapModPromise) {
+    heatmapModPromise = import('./modules/heatmap3d.js').then((mod) => {
+      heatmapModCache = mod;
+      mod.configureHeatmap({
+        isTrainingTab: () => currentTab === 'training' && currentTrainingSubTab === 'analytics',
+        showToast
+      });
+      return mod;
+    });
+  }
+  return heatmapModPromise;
+}
+
+let arcadeModPromise = null;
+function getArcadeMod() {
+  if (!arcadeModPromise) {
+    arcadeModPromise = import('./modules/arcade.js');
+  }
+  return arcadeModPromise;
+}
+
+function showToast(msg, undoAction = null) {
+  const c = document.getElementById('toast-container');
+  if (!c) return;
+  const d = document.createElement('div');
+  if (typeof undoAction === 'function') {
+    d.className = 'pointer-events-auto px-3.5 py-2 rounded-full bg-zinc-950 text-white border border-purple-500/50 text-xs font-bold shadow-xl flex items-center gap-2.5';
+    const txt = document.createElement('span');
+    txt.textContent = msg;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black shrink-0';
+    btn.textContent = '↩ Rückgängig';
+    btn.onclick = () => {
+      d.remove();
+      try { undoAction(); } catch {}
+    };
+    d.appendChild(txt);
+    d.appendChild(btn);
+    c.appendChild(d);
+    setTimeout(() => d.remove(), 5200);
+  } else {
+    d.className = 'px-4 py-2 rounded-full bg-zinc-950 text-white border border-purple-500/40 text-xs font-bold shadow-xl';
+    d.textContent = msg;
+    c.appendChild(d);
+    setTimeout(() => d.remove(), 2600);
+  }
+}
+
+function toggleDarkMode() {
+  state.darkMode = !state.darkMode;
+  document.documentElement.classList.toggle('dark-mode', state.darkMode);
+  saveState();
+}
+
+function switchTrainingSubTab(sub = 'workouts') {
+  currentTrainingSubTab = ['workouts', 'analytics', 'body'].includes(sub) ? sub : 'workouts';
+  ['workouts', 'analytics', 'body'].forEach((k) => {
+    document.getElementById(`train-sub-${k}`)?.classList.toggle('hidden', k !== currentTrainingSubTab);
+    const btn = document.getElementById(`tsub-btn-${k}`);
+    if (btn) {
+      btn.className = k === currentTrainingSubTab
+        ? 'py-1.5 rounded-full accent-bg'
+        : 'py-1.5 rounded-full text-muted';
+    }
+  });
+  if (currentTab === 'training' && currentTrainingSubTab === 'analytics') {
+    renderTrainingAnalytics();
+    renderWeightChart();
+    renderExerciseProgress();
+    setTimeout(async () => {
+      const hm = await getHeatmapMod();
+      hm.initHeatmap3D();
+      hm.renderHeatmap();
+      hm.resizeHeatmap3D();
+      hm.startHeatmap3DLoop();
+    }, 30);
+  } else {
+    heatmapModCache?.stopHeatmap3DLoop?.();
+    if (currentTrainingSubTab === 'body') {
+      renderWeightChart();
+      renderBodyHistoryChart();
+      calc1RM();
+    }
+  }
+}
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab-content').forEach((el) => el.classList.add('hidden'));
+  document.getElementById(`tab-${tab}`)?.classList.remove('hidden');
+  document.querySelectorAll('.nav-btn').forEach((b) => {
+    b.classList.remove('active-nav');
+    b.classList.add('text-muted');
+  });
+  const n = document.getElementById(`nav-${tab}`);
+  if (n) {
+    n.classList.add('active-nav');
+    n.classList.remove('text-muted');
+  }
+  updateActiveWorkoutBanner();
+  if (tab === 'training') {
+    renderWeightChart();
+    renderBodyHistoryChart();
+    renderTrainingAnalytics();
+    renderExerciseProgress();
+    renderWorkoutHistory();
+    switchTrainingSubTab(getActiveSessionMeta() ? 'workouts' : currentTrainingSubTab);
+  } else {
+    heatmapModCache?.stopHeatmap3DLoop?.();
+  }
+  if (tab === 'social') {
+    renderBuddyCard();
+    renderMatches();
+    renderLeague();
+    refreshCloudSocial();
+  }
+}
+
+// Globales „Aktives Workout“-Banner (sichtbar in allen Tabs außer Training)
+function updateActiveWorkoutBanner() {
+  const banner = document.getElementById('global-active-banner');
+  if (!banner) return;
+  const meta = getActiveSessionMeta();
+  if (!meta || currentTab === 'training') {
+    banner.classList.add('hidden');
+    return;
+  }
+  banner.classList.remove('hidden');
+  const title = document.getElementById('gab-title');
+  const time = document.getElementById('gab-time');
+  if (title) title.textContent = meta.name;
+  if (time) time.textContent = `${meta.elapsedMin} Min`;
+}
+
+// Home-Tab: 4 animierte SVG-Fortschrittsringe + Mo–So Wochen-Streak
+function getCurrentWeekDates() {
+  const now = new Date();
+  const day = now.getDay(); // 0 = So, 1 = Mo ... 6 = Sa
+  const diffToMon = day === 0 ? -6 : 1 - day;
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMon);
+  const labels = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+  return labels.map((label, idx) => {
+    const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + idx);
+    return { label, key: formatLocalDateKey(d) };
+  });
+}
+
+function renderSvgRing(pct, color, valueTxt, subTxt) {
+  const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+  const r = 22;
+  const circ = 2 * Math.PI * r;
+  const dash = circ - (clamped / 100) * circ;
+  return `<div class="flex flex-col items-center gap-1">
+    <div class="relative w-14 h-14 flex items-center justify-center">
+      <svg viewBox="0 0 56 56" class="w-14 h-14 -rotate-90">
+        <circle cx="28" cy="28" r="${r}" fill="none" stroke="currentColor" stroke-opacity="0.12" stroke-width="5.5"/>
+        <circle cx="28" cy="28" r="${r}" fill="none" stroke="${color}" stroke-width="5.5" stroke-linecap="round"
+          stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${dash.toFixed(1)}" style="transition:stroke-dashoffset 0.45s ease"/>
+      </svg>
+      <span class="absolute text-[10px] font-mono font-black">${escapeHtml(valueTxt)}</span>
+    </div>
+    <span class="text-[10px] font-bold text-muted">${escapeHtml(subTxt)}</span>
+  </div>`;
+}
+
+function renderHomeDashboard() {
+  const ringsBox = document.getElementById('home-rings-grid');
+  const weekBox = document.getElementById('home-week-streak');
+  const todayKey = getTodayKey();
+  const goals = state.nutritionGoals || { kcal: 2400, p: 160, water: 2500 };
+  const todayLog = ensureDayLog(todayKey);
+  const tot = getDayTotals(todayKey);
+
+  const weekDates = getCurrentWeekDates();
+  const trainedSet = new Set((state.workoutHistory || []).map((w) => w.date));
+  const weekWorkoutsCount = weekDates.filter((d) => trainedSet.has(d.key)).length;
+  const weekGoal = Math.max(1, Number(state.settings?.weeklyGoalWorkouts) || 4);
+
+  if (ringsBox) {
+    const kcalPct = (tot.kcal / Math.max(1, goals.kcal)) * 100;
+    const pPct = (tot.p / Math.max(1, goals.p)) * 100;
+    const wPct = ((todayLog.waterMl || 0) / Math.max(1, goals.water)) * 100;
+    const gPct = (weekWorkoutsCount / weekGoal) * 100;
+    ringsBox.innerHTML =
+      renderSvgRing(kcalPct, '#8B5CF6', `${Math.round(tot.kcal)}`, 'kcal') +
+      renderSvgRing(pPct, '#10B981', `${Math.round(tot.p)}g`, 'Protein') +
+      renderSvgRing(wPct, '#38BDF8', `${((todayLog.waterMl || 0) / 1000).toFixed(1)}L`, 'Wasser') +
+      renderSvgRing(gPct, '#F59E0B', `${weekWorkoutsCount}/${weekGoal}`, 'Woche');
+  }
+
+  if (weekBox) {
+    weekBox.innerHTML = weekDates
+      .map((d) => {
+        const done = trainedSet.has(d.key);
+        const isToday = d.key === todayKey;
+        const cls = done
+          ? 'accent-bg text-white shadow-sm'
+          : isToday
+            ? 'border border-indigo-400/60 accent-text surface-card'
+            : 'surface-soft text-muted';
+        return `<div class="flex flex-col items-center gap-0.5">
+          <div class="w-8 h-8 rounded-full flex items-center justify-center text-[10px] font-extrabold ${cls}">${done ? '✓' : d.label}</div>
+          <span class="text-[9px] font-semibold ${isToday ? 'accent-text' : 'text-muted'}">${d.label}</span>
+        </div>`;
+      })
+      .join('');
+  }
+}
+
+// Readiness & Trophäen
+function updateReadiness(fromLoad = false) {
+  const sEl = document.getElementById('rd-sleep');
+  const eEl = document.getElementById('rd-energy');
+  const fEl = document.getElementById('rd-fresh');
+  if (!sEl || !eEl || !fEl) return;
+  if (fromLoad && state.readiness) {
+    sEl.value = state.readiness.sleep ?? 8;
+    eEl.value = state.readiness.energy ?? 8;
+    fEl.value = state.readiness.fresh ?? 8;
+  }
+  const sleep = Number(sEl.value) || 8;
+  const energy = Number(eEl.value) || 8;
+  const fresh = Number(fEl.value) || 8;
+  state.readiness = { sleep, energy, fresh };
+  const setT = (id, v) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = v;
+  };
+  setT('rd-sleep-val', sleep);
+  setT('rd-energy-val', energy);
+  setT('rd-fresh-val', fresh);
+  const score = Math.round(((sleep + energy + fresh) / 30) * 100);
+  setT('readiness-score-badge', `${score}%`);
+  setT(
+    'readiness-advice',
+    score >= 75
+      ? 'Top-Form heute – perfekter Tag für schwere Sätze & PRs!'
+      : score >= 50
+        ? 'Solide Form – moderates Volumen & saubere Technik empfohlen.'
+        : 'Erholung priorisieren – leichtes Training oder Mobility-Flow!'
+  );
+  if (!fromLoad) persistStateOnly();
+}
+
+function renderTrophies() {
+  const grid = document.getElementById('trophy-grid');
+  const countEl = document.getElementById('trophy-count');
+  if (!grid) return;
+  const prCount = Object.keys(state.exercisePRs || {}).length;
+  const list = [
+    { icon: '🏋️', title: 'Erstes Eisen', ok: (state.totalWorkouts || 0) >= 1 },
+    { icon: '🔥', title: '3-Tage Streak', ok: (state.streak || 0) >= 3 },
+    { icon: '💪', title: '5.000 kg', ok: (state.totalVolume || 0) >= 5000 },
+    { icon: '🏆', title: 'Erster PR', ok: prCount >= 1 },
+    { icon: '⚡', title: '15 IRON RUSH', ok: (state.flappyHighScore || 0) >= 15 },
+    { icon: '🥗', title: 'Food-Tracker', ok: getTotalDiaryEntries() >= 3 }
+  ];
+  const unlocked = list.filter((t) => t.ok).length;
+  if (countEl) countEl.textContent = `${unlocked}/${list.length}`;
+  grid.innerHTML = list
+    .map(
+      (t) => `<div class="p-2.5 rounded-2xl border ${t.ok ? 'surface-card border-indigo-400/40' : 'surface-soft opacity-50'}">
+        <div class="text-lg">${t.icon}</div>
+        <div class="text-[10px] font-extrabold mt-0.5 truncate">${escapeHtml(t.title)}</div>
+      </div>`
+    )
+    .join('');
+}
+
+// Globaler Pausen-Timer
+function openTimerModal() {
+  openModal('timer-modal');
+}
+
+function setGlobalTimer(s) {
+  clearInterval(globalTimerInt);
+  globalTimerInt = null;
+  globalTimerPreset = s;
+  globalTimerSec = s;
+  const btn = document.getElementById('global-timer-btn');
+  if (btn) btn.textContent = 'Start';
+  updateGlobalTimerUI();
+}
+
+function toggleGlobalTimer() {
+  const btn = document.getElementById('global-timer-btn');
+  if (globalTimerInt) {
+    clearInterval(globalTimerInt);
+    globalTimerInt = null;
+    if (btn) btn.textContent = 'Start';
+    return;
+  }
+  if (globalTimerSec <= 0) globalTimerSec = globalTimerPreset || 90;
+  if (btn) btn.textContent = 'Pause';
+  updateGlobalTimerUI();
+  globalTimerInt = setInterval(() => {
+    globalTimerSec = Math.max(0, globalTimerSec - 1);
+    updateGlobalTimerUI();
+    if (globalTimerSec <= 0) {
+      clearInterval(globalTimerInt);
+      globalTimerInt = null;
+      if (btn) btn.textContent = 'Start';
+      playBeep(880, 0.3);
+      vibrate([80, 40, 80], state.settings?.haptics !== false);
+      showToast('⏱️ Pause vorbei – nächster Satz!');
+    }
+  }, 1000);
+}
+
+function updateGlobalTimerUI() {
+  const txt = `${String(Math.floor(globalTimerSec / 60)).padStart(2, '0')}:${String(globalTimerSec % 60).padStart(2, '0')}`;
+  const disp = document.getElementById('timer-display');
+  const badge = document.getElementById('header-timer-badge');
+  if (disp) disp.textContent = txt;
+  if (badge) badge.textContent = txt;
+}
+
+// Backup Export / Import
+function exportBackup() {
+  const blob = new Blob([exportBackupString()], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `apex_gym_backup_${getTodayKey()}.json`;
+  a.click();
+  showToast('Backup exportiert (ohne API-Keys).');
+}
+
+function importBackup(e) {
+  const f = e.target.files?.[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      importBackupObject(JSON.parse(r.result));
+      document.documentElement.classList.toggle('dark-mode', Boolean(state.darkMode));
+      updateReadiness(true);
+      syncBodyStatsInputs();
+      showToast('Backup erfolgreich geladen!');
+    } catch {
+      showToast('Ungültige Backup-Datei.');
+    }
+  };
+  r.readAsText(f);
+  e.target.value = '';
+}
+
+// Einstellungen Modal
+function openSettingsModal() {
+  const setV = (id, v) => {
+    const el = document.getElementById(id);
+    if (el) el.value = v ?? '';
+  };
+  const hapticsEl = document.getElementById('set-haptics');
+  if (hapticsEl) hapticsEl.checked = state.settings?.haptics !== false;
+  const wakeEl = document.getElementById('set-wakelock');
+  if (wakeEl) wakeEl.checked = state.settings?.wakeLock !== false;
+  setV('set-barbell', state.settings?.barbellWeight || 20);
+  setV('set-weekly-goal', state.settings?.weeklyGoalWorkouts || 4);
+  setV('set-weight-unit', state.settings?.weightUnit === 'lb' ? 'lb' : 'kg');
+
+  setV('cloud-url', integrations.cloud?.url || '');
+  setV('cloud-anon-key', integrations.cloud?.anonKey || '');
+  setV('cloud-display-name', integrations.cloud?.displayName || '');
+  setV('cloud-gym', integrations.cloud?.gym || '');
+  const autoEl = document.getElementById('cloud-autosync');
+  if (autoEl) autoEl.checked = Boolean(integrations.cloud?.autoSync);
+
+  setV('ai-api-key', integrations.ai?.apiKey || '');
+  setV('ai-model', integrations.ai?.model || 'gemini-2.0-flash');
+  syncReminderInputs();
+
+  const sqlEl = document.getElementById('supabase-sql-box');
+  if (sqlEl) sqlEl.textContent = SUPABASE_SQL_SETUP;
+
+  openModal('settings-modal');
+}
+
+function closeSettingsModal() {
+  closeModal('settings-modal');
+}
+
+function saveAppPreferences() {
+  state.settings = {
+    haptics: Boolean(document.getElementById('set-haptics')?.checked),
+    wakeLock: Boolean(document.getElementById('set-wakelock')?.checked),
+    barbellWeight: Number(document.getElementById('set-barbell')?.value) || 20,
+    weeklyGoalWorkouts: Math.max(1, Math.min(7, Number(document.getElementById('set-weekly-goal')?.value) || 4)),
+    bodyType: state.settings?.bodyType === 'f' ? 'f' : 'm',
+    weightUnit: document.getElementById('set-weight-unit')?.value === 'lb' ? 'lb' : 'kg'
+  };
+  saveState();
+  showToast('App-Einstellungen gespeichert.');
+}
+
+async function handleSaveCloudConfig() {
+  await saveCloudConfig({
+    url: document.getElementById('cloud-url')?.value,
+    anonKey: document.getElementById('cloud-anon-key')?.value,
+    autoSync: document.getElementById('cloud-autosync')?.checked,
+    displayName: document.getElementById('cloud-display-name')?.value,
+    gym: document.getElementById('cloud-gym')?.value
+  });
+}
+
+async function handleCloudSignUp() {
+  const email = document.getElementById('cloud-email')?.value || '';
+  const pw = document.getElementById('cloud-password')?.value || '';
+  if (!email || !pw) return showToast('Bitte E-Mail & Passwort eingeben.');
+  try {
+    await signUpCloud(email, pw);
+    showToast('Registrierung erfolgreich! Prüfe ggf. deine E-Mail.');
+  } catch (err) {
+    showToast(`Cloud-Fehler: ${err.message || err}`);
+  }
+}
+
+async function handleCloudSignIn() {
+  const email = document.getElementById('cloud-email')?.value || '';
+  const pw = document.getElementById('cloud-password')?.value || '';
+  if (!email || !pw) return showToast('Bitte E-Mail & Passwort eingeben.');
+  try {
+    await signInCloud(email, pw);
+    showToast('In Cloud angemeldet!');
+    await refreshCloudSocial();
+  } catch (err) {
+    showToast(`Login-Fehler: ${err.message || err}`);
+  }
+}
+
+async function handleCloudPush() {
+  try {
+    await pushCloudState();
+    showToast('☁️ Daten in die Cloud hochgeladen!');
+  } catch (err) {
+    showToast(`Upload-Fehler: ${err.message || err}`);
+  }
+}
+
+async function handleCloudPull() {
+  try {
+    const ok = await pullCloudState();
+    if (ok) {
+      document.documentElement.classList.toggle('dark-mode', Boolean(state.darkMode));
+      updateReadiness(true);
+      syncBodyStatsInputs();
+      showToast('☁️ Daten aus der Cloud geladen!');
+    } else {
+      showToast('Kein Cloud-Backup gefunden.');
+    }
+  } catch (err) {
+    showToast(`Download-Fehler: ${err.message || err}`);
+  }
+}
+
+async function copySupabaseSql() {
+  try {
+    await navigator.clipboard.writeText(SUPABASE_SQL_SETUP);
+    showToast('SQL-Schema kopiert!');
+  } catch {
+    showToast('Bitte SQL manuell markieren & kopieren.');
+  }
+}
+
+function handleSaveAiConfig() {
+  saveIntegrations({
+    ai: {
+      apiKey: String(document.getElementById('ai-api-key')?.value || '').trim(),
+      model: String(document.getElementById('ai-model')?.value || 'gemini-2.0-flash').trim()
+    }
+  });
+  updateCoachModeBadge();
+  showToast('KI-Coach-Konfiguration gespeichert.');
+}
+
+function renderCloudStatusUI(info) {
+  const pill = document.getElementById('cloud-status-badge');
+  const txt = document.getElementById('cloud-status-text');
+  if (pill) {
+    pill.textContent = info.connected ? 'Verbunden' : info.configured ? 'Bereit' : 'Lokal';
+    pill.className = info.connected
+      ? 'px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-500 text-[10px] font-extrabold'
+      : 'px-2 py-0.5 rounded-full surface-soft text-muted text-[10px] font-extrabold';
+  }
+  if (txt) {
+    if (info.connected) {
+      const syncTxt = info.lastSyncAt
+        ? ` • Letzter Sync: ${new Date(info.lastSyncAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}`
+        : '';
+      txt.textContent = `Angemeldet als ${info.email}${syncTxt}`;
+    } else if (info.configured) {
+      txt.textContent = 'Supabase konfiguriert – melde dich unten an.';
+    } else {
+      txt.textContent = 'Läuft 100 % lokal. Optional Supabase verbinden für Cloud-Sync & Live-Liga.';
+    }
+  }
+}
+
+function updateOfflineBadge() {
+  const pill = document.getElementById('offline-pill');
+  if (pill) pill.classList.toggle('hidden', navigator.onLine);
+}
+
+function renderAll() {
+  const setTxt = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  };
+  setTxt('header-streak', state.streak);
+  setTxt('header-workouts', state.totalWorkouts);
+  setTxt('home-volume-total', formatVolume(state.totalVolume || 0, state.settings?.weightUnit || 'kg'));
+  setTxt('home-arcade-best', state.flappyHighScore || 0);
+  setTxt('home-shakes', state.shakes || 0);
+
+  renderHomeDashboard();
+  renderOnboardingBanner();
+  renderTemplates();
+  renderTrophies();
+  renderQuestsCard();
+  renderWorkoutHistory();
+  renderTrainingAnalytics();
+  renderExerciseProgress();
+  renderFoodCategories();
+  renderFoodList();
+  renderPortionChips();
+  updateFoodCalc();
+  renderDiaryAndShopping();
+  renderSavedMeals();
+  renderWeeklyNutritionChart();
+  renderSupplements();
+  updateFastingUI();
+  renderWeightChart();
+  renderBodyHistoryChart();
+  heatmapModCache?.renderHeatmap?.();
+  renderMatches();
+  renderLeague();
+  calc1RM();
+  updateGlobalTimerUI();
+  updateCoachModeBadge();
+  updateActiveWorkoutBanner();
+  createIcons({ icons: APP_ICONS });
+}
+
+// Globale Handler für HTML onclick / oninput / onchange / onkeydown
+Object.assign(window, {
+  showToast,
+  toggleDarkMode,
+  switchTab,
+  updateReadiness,
+  openTimerModal,
+  setGlobalTimer,
+  toggleGlobalTimer,
+  exportBackup,
+  importBackup,
+  openSettingsModal,
+  closeSettingsModal,
+  saveAppPreferences,
+  handleSaveCloudConfig,
+  handleCloudSignUp,
+  handleCloudSignIn,
+  handleCloudPush,
+  handleCloudPull,
+  signOutCloud,
+  copySupabaseSql,
+  handleSaveAiConfig,
+  closeModal,
+  // Heatmap (Lazy-loaded)
+  switchHeatmapView: (m) => getHeatmapMod().then((h) => h.switchHeatmapView(m)),
+  setHeatmap3DView: (s) => getHeatmapMod().then((h) => h.setHeatmap3DView(s)),
+  setHeatmapBodyType: (t) => getHeatmapMod().then((h) => h.setHeatmapBodyType(t)),
+  toggleHeatmap3DSpin: () => getHeatmapMod().then((h) => h.toggleHeatmap3DSpin()),
+  zoomHeatmap3D: (d) => getHeatmapMod().then((h) => h.zoomHeatmap3D(d)),
+  resetHeatmapCamera: () => getHeatmapMod().then((h) => h.resetHeatmapCamera()),
+  handleCustomGlbUpload: (e) => getHeatmapMod().then((h) => h.handleCustomGlbUpload(e)),
+  selectMuscleInfo: (m) => getHeatmapMod().then((h) => h.selectMuscleInfo(m)),
+  adjustSelectedMuscle: (d) => getHeatmapMod().then((h) => h.adjustSelectedMuscle(d)),
+  loadHeatmapDemo: () => getHeatmapMod().then((h) => h.loadHeatmapDemo()),
+  resetHeatmap: () => getHeatmapMod().then((h) => h.resetHeatmap()),
+  // Training & Sub-Tabs & Plan Sharing
+  switchTrainingSubTab,
+  openPlanShareModal,
+  openPlanImportModal,
+  copySharedPlanCode,
+  copySharedPlanLink,
+  importSharedPlanFromInput,
+  openNewWorkoutModal,
+  openEditWorkoutModal,
+  closeNewWorkoutModal,
+  deleteTemplateByIdx,
+  openTemplatesModal,
+  addPresetPlan,
+  renderNwExerciseSuggestions,
+  selectNwSuggestionByIdx,
+  setNwWeight,
+  addExToDraft,
+  toggleDraftSuperset,
+  moveDraftEx,
+  removeDraftEx,
+  saveCustomWorkout,
+  startWorkout,
+  startWorkoutByIdx,
+  toggleActiveSet,
+  toggleActiveSuperset,
+  applyProgressionToActiveEx,
+  applyProgressionInFocus,
+  openExerciseInfoModal,
+  cycleActiveSetType,
+  cycleActiveSetRPE,
+  cycleExerciseMode,
+  cycleExerciseRest,
+  generateWarmupSets,
+  updateActiveSetVal,
+  swapExerciseAt,
+  updateExerciseNote,
+  addSetToActiveEx,
+  removeSetFromActiveEx,
+  toggleActiveAddExercise,
+  renderActiveExSuggestions,
+  addExerciseToActiveSession,
+  addExerciseToActiveSessionByIdx,
+  openFocusMode,
+  closeFocusMode,
+  cycleFocusSetType,
+  cycleFocusSetRPE,
+  cycleFocusRestPreset,
+  swapCurrentExercise,
+  openPlateModalFromFocus,
+  resetFocusRest,
+  completeFocusSet,
+  finishActiveWorkout,
+  copyWorkoutSummary,
+  selectProgressExercise,
+  toggleHistoryItem,
+  openPlateModal,
+  renderPlateCalculation,
+  openMobilityFlow,
+  closeMobilityFlow,
+  nextMobilityStep,
+  logWeightEntry,
+  calcBodyFat,
+  setBodyHistoryMetric,
+  calc1RM,
+  // Ernährung
+  shiftNutritionDay,
+  jumpNutritionToday,
+  openNutritionGoalsModal,
+  closeNutritionGoalsModal,
+  autoCalculateNutritionGoals,
+  saveNutritionGoals,
+  setFoodCategoryByIdx,
+  renderFoodList,
+  selectMealSlot,
+  addWater,
+  selectDisplayedFood,
+  toggleFavoriteDisplayedFood,
+  deleteCustomFoodDisplayed,
+  searchFoodOnline,
+  setCalcGrams,
+  updateFoodCalc,
+  logSelectedFood,
+  copyYesterdayMeals,
+  saveMealSlotAsFavorite,
+  logSavedMeal,
+  deleteSavedMeal,
+  removeDiaryItem,
+  addSelectedToShoppingList,
+  addRecipeToShoppingList,
+  openFoodPhotoModal,
+  handleFoodPhotoFile,
+  logScannedPhotoFood,
+  toggleShoppingItem,
+  clearShoppingList,
+  openCustomFoodModal,
+  closeCustomFoodModal,
+  switchCustomFoodTab,
+  saveSingleCustomFood,
+  renderRecipeSuggestions,
+  addRecipeIngredientByIdx,
+  removeRecipeIngredient,
+  saveRecipe,
+  openBarcodeScanner,
+  closeBarcodeScanner,
+  lookupBarcode,
+  setWeeklyChartMetric,
+  toggleFasting,
+  toggleSupplement,
+  // Social
+  switchBuddyMode,
+  switchSocialTab,
+  triggerBuddySwipe,
+  openBuddyDetailModal,
+  triggerBuddySwipeFromDetail,
+  openChatFromMatchPopup,
+  openMatchChatByIdx,
+  closeMatchChat,
+  sendMatchChat,
+  // Audio
+  switchAudioMode,
+  loadCustomSpotify,
+  loadCustomApple,
+  handleMp3Upload,
+  playMp3Track,
+  // Coach
+  askCoachPreset,
+  sendCoachMsg,
+  generatePlanInCoach,
+  saveLastGeneratedPlan,
+  // IRON RUSH Arcade (Lazy-loaded)
+  openArcadeGame: () => getArcadeMod().then((a) => a.openArcadeGame()),
+  closeArcadeGame: () => getArcadeMod().then((a) => a.closeArcadeGame()),
+  resetArcadeGame: () => getArcadeMod().then((a) => a.resetArcadeGame()),
+  boostArcadeHero: () => getArcadeMod().then((a) => a.boostArcadeHero()),
+  toggleArcadeMute: () => getArcadeMod().then((a) => a.toggleArcadeMute()),
+  toggleArcadePause: () => getArcadeMod().then((a) => a.toggleArcadePause()),
+  toggleArcadeShop: () => getArcadeMod().then((a) => a.toggleArcadeShop()),
+  buyOrEquipSkin: (id) => getArcadeMod().then((a) => a.buyOrEquipSkin(id)),
+  buyOrEquipArena: (id) => getArcadeMod().then((a) => a.buyOrEquipArena(id)),
+  // Engagement (Onboarding, Quests, Share-Card, Exports, Reminders)
+  openOnboardingModal,
+  onboardingStepTo,
+  updateOnboardingPreview,
+  completeOnboarding,
+  skipOnboarding,
+  claimQuestReward,
+  generateWorkoutShareCard,
+  exportWorkoutsCsv,
+  exportNutritionCsv,
+  openPrintableReport,
+  saveReminderSettings,
+  sendTestReminder
+});
+
+// App Bootstrap
+function boot() {
+  initModals();
+  configureTraining({
+    showToast,
+    switchTab: (tab) => {
+      if (tab === 'training') currentTrainingSubTab = 'workouts';
+      switchTab(tab);
+    },
+    onActiveSessionChange: () => updateActiveWorkoutBanner(),
+    onHeatmapChanged: () => heatmapModCache?.renderHeatmap?.()
+  });
+  configureNutrition({ showToast, hasActiveWorkout: () => Boolean(getActiveSessionMeta()) });
+  configureEngagement({
+    showToast,
+    onUpdate: () => renderAll(),
+    onBodyTypeChanged: (gender) => {
+      if (heatmapModCache) heatmapModCache.setHeatmapBodyType(gender);
+    }
+  });
+  configureCoach({ showToast });
+  configureCloud({ showToast, onStatusChange: renderCloudStatusUI });
+  configureSocial({ showToast, cloudProvider: { isConnected, fetchSocialData } });
+
+  loadState();
+  importSharedPlanFromUrl();
+  onStateChange(() => renderAll());
+
+  if (state.darkMode) document.documentElement.classList.add('dark-mode');
+  updateReadiness(true);
+  syncBodyStatsInputs();
+  initBuddySwipeGestures();
+  updateOfflineBadge();
+  renderAll();
+  initCloud().then(() => {
+    if (isConnected()) refreshCloudSocial();
+  });
+
+  try {
+    registerSW({
+      immediate: true,
+      onOfflineReady() {
+        showToast('✅ App ist jetzt komplett offline bereit!');
+      }
+    });
+  } catch {}
+
+  setInterval(() => {
+    updateFastingUI();
+    updateActiveWorkoutBanner();
+    checkReminders();
+    if (checkDayRollover()) renderAll();
+  }, 30000);
+}
+
+window.addEventListener('DOMContentLoaded', boot);
+window.addEventListener('online', () => {
+  updateOfflineBadge();
+  showToast('🌐 Wieder online!');
+  if (isConnected()) refreshCloudSocial();
+});
+window.addEventListener('offline', () => {
+  updateOfflineBadge();
+  showToast('📡 Offline-Modus aktiv');
+});
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && checkDayRollover()) renderAll();
+});
+window.addEventListener('resize', () => heatmapModCache?.resizeHeatmap3D?.());

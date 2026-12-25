@@ -1,0 +1,15 @@
+{
+  "appId": "de.apexgym.app",
+  "appName": "APEX GYM",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 900,
+      "backgroundColor": "#0F0B1E"
+    }
+  }
+}
