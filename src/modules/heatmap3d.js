@@ -423,7 +423,7 @@ export function initHeatmap3D() {
     hm3d.camera = new THREE.PerspectiveCamera(34, w / h, 0.1, 50);
     hm3d.camera.position.set(0, hm3d.camY, hm3d.camDist);
 
-    hm3d.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    hm3d.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
     hm3d.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     hm3d.renderer.setSize(w, h, false);
     hm3d.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -804,4 +804,123 @@ export function resetHeatmap() {
     act.classList.add('hidden');
     act.classList.remove('flex');
   }
+}
+
+export function captureHeatmap3DSnapshots({ mode = null } = {}) {
+  const targetMode = mode === 'fatigue' ? 'fatigue' : mode === 'strength' ? 'strength' : (hm3d.colorMode || 'strength');
+  const effMap = getEffectiveMuscleMap();
+  const realPRs = state.exercisePRs && typeof state.exercisePRs === 'object' ? state.exercisePRs : {};
+  const hasRealPRs = Object.keys(realPRs).length > 0;
+
+  if (!hm3d.initialized) {
+    try { initHeatmap3D(); } catch {}
+  }
+
+  if (!hm3d.initialized || !hm3d.renderer || !hm3d.scene || !hm3d.camera || !hm3d.bodyGroup) {
+    const prevDemoFallback = hm3d.demoStrengthActive;
+    if (targetMode === 'strength' && !hasRealPRs) hm3d.demoStrengthActive = true;
+    const strengthMap = getCurrentStrengthMap();
+    hm3d.demoStrengthActive = prevDemoFallback;
+    return {
+      frontDataUrl: null,
+      backDataUrl: null,
+      strengthMap,
+      effMap,
+      modelSource: hm3d.modelSource,
+      mode: targetMode,
+      isDemoData: targetMode === 'strength' && !hasRealPRs
+    };
+  }
+
+  // Aktuellen Live-Zustand sichern
+  const prevMode = hm3d.colorMode;
+  const prevDemo = hm3d.demoStrengthActive;
+  const prevRotY = hm3d.rotY;
+  const prevRotX = hm3d.rotX;
+  const prevCamDist = hm3d.camDist;
+  const prevCamY = hm3d.camY;
+  const prevSel = hm3d.selectedMuscle;
+  const prevHov = hm3d.hoveredMuscle;
+  const prevScanVis = hm3d.scanRing ? hm3d.scanRing.visible : true;
+  const prevAspect = hm3d.camera.aspect;
+  const prevPixelRatio = hm3d.renderer.getPixelRatio();
+  const prevSize = new THREE.Vector2();
+  hm3d.renderer.getSize(prevSize);
+
+  const isDemoData = targetMode === 'strength' && !hasRealPRs;
+  let frontDataUrl = null;
+  let backDataUrl = null;
+  let strengthMap = null;
+
+  try {
+    hm3d.colorMode = targetMode;
+    hm3d.demoStrengthActive = isDemoData ? true : prevDemo;
+    hm3d.selectedMuscle = null;
+    hm3d.hoveredMuscle = null;
+    if (hm3d.scanRing) hm3d.scanRing.visible = false;
+
+    strengthMap = getCurrentStrengthMap();
+    updateHeatmap3DColors();
+
+    // Hochauflösendes Studio-Portrait-Framing (540x820 pro Ansicht)
+    const capW = 540;
+    const capH = 820;
+    hm3d.renderer.setPixelRatio(1);
+    hm3d.renderer.setSize(capW, capH, false);
+    hm3d.camera.aspect = capW / capH;
+    hm3d.camera.position.set(0, 0.04, 6.2);
+    hm3d.camera.lookAt(0, 0.02, 0);
+    hm3d.camera.updateProjectionMatrix();
+
+    // Front 3/4 Studio-Ansicht
+    hm3d.bodyGroup.rotation.y = 0.14;
+    hm3d.bodyGroup.rotation.x = 0.02;
+    hm3d.renderer.render(hm3d.scene, hm3d.camera);
+    frontDataUrl = hm3d.renderer.domElement.toDataURL('image/png');
+
+    // Back 3/4 Studio-Ansicht
+    hm3d.bodyGroup.rotation.y = Math.PI - 0.14;
+    hm3d.bodyGroup.rotation.x = 0.02;
+    hm3d.renderer.render(hm3d.scene, hm3d.camera);
+    backDataUrl = hm3d.renderer.domElement.toDataURL('image/png');
+  } catch (err) {
+    console.warn('3D Snapshot Fehler:', err);
+  } finally {
+    // Live-Zustand exakt wiederherstellen
+    hm3d.colorMode = prevMode;
+    hm3d.demoStrengthActive = prevDemo;
+    hm3d.rotY = prevRotY;
+    hm3d.rotX = prevRotX;
+    hm3d.camDist = prevCamDist;
+    hm3d.camY = prevCamY;
+    hm3d.selectedMuscle = prevSel;
+    hm3d.hoveredMuscle = prevHov;
+    if (hm3d.scanRing) hm3d.scanRing.visible = prevScanVis;
+
+    hm3d.renderer.setPixelRatio(prevPixelRatio);
+    if (prevSize.x > 0 && prevSize.y > 0) {
+      hm3d.renderer.setSize(prevSize.x, prevSize.y, false);
+    }
+    hm3d.camera.aspect = prevAspect;
+    hm3d.camera.position.set(0, prevCamY, prevCamDist);
+    hm3d.camera.lookAt(0, prevCamY, 0);
+    hm3d.camera.updateProjectionMatrix();
+
+    if (hm3d.bodyGroup) {
+      hm3d.bodyGroup.rotation.y = prevRotY;
+      hm3d.bodyGroup.rotation.x = prevRotX;
+    }
+    updateHeatmap3DColors();
+    try { hm3d.renderer.render(hm3d.scene, hm3d.camera); } catch {}
+  }
+
+  return {
+    frontDataUrl,
+    backDataUrl,
+    strengthMap: strengthMap || getCurrentStrengthMap(),
+    effMap,
+    modelSource: hm3d.modelSource,
+    mode: targetMode,
+    isDemoData
+  };
 }

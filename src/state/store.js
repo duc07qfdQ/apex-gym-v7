@@ -105,6 +105,7 @@ export function createDefaultState() {
       uiMode: 'simple'
     },
     matches: [],
+    challenges: [],
     updatedAt: 0
   };
 }
@@ -197,6 +198,7 @@ export function migrateStateShape() {
   }
 
   if (!Array.isArray(state.matches)) state.matches = [];
+  if (!Array.isArray(state.challenges)) state.challenges = [];
   if (!Array.isArray(state.shoppingList)) state.shoppingList = [];
   if (!Array.isArray(state.savedMeals)) state.savedMeals = [];
   if (!Number.isFinite(Number(state.stepGoal)) || Number(state.stepGoal) < 1000) state.stepGoal = 8000;

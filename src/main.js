@@ -297,6 +297,48 @@ function getArcadeMod() {
   return arcadeModPromise;
 }
 
+// v12 Lazy-loaded Super-Feature Modules
+let storyCardModPromise = null;
+function getStoryCardMod() {
+  if (!storyCardModPromise) {
+    storyCardModPromise = import('./modules/storyCard3d.js').then((mod) => {
+      mod.configureStoryCard({ showToast, getHeatmapMod });
+      return mod;
+    });
+  }
+  return storyCardModPromise;
+}
+
+let autopilotModPromise = null;
+function getAutopilotMod() {
+  if (!autopilotModPromise) {
+    autopilotModPromise = import('./modules/autopilot.js').then((mod) => {
+      mod.configureAutopilot({ showToast, startWorkout, switchTab });
+      return mod;
+    });
+  }
+  return autopilotModPromise;
+}
+
+let challengesModPromise = null;
+let challengesModCache = null;
+function getChallengesMod() {
+  if (!challengesModPromise) {
+    challengesModPromise = import('./modules/challenges.js').then((mod) => {
+      challengesModCache = mod;
+      mod.configureChallenges({
+        showToast,
+        openDuelsTab: () => {
+          switchTab('social');
+          switchSocialTab('duels');
+        }
+      });
+      return mod;
+    });
+  }
+  return challengesModPromise;
+}
+
 function showToast(msg, undoAction = null) {
   const c = document.getElementById('toast-container');
   if (!c) return;
@@ -926,6 +968,7 @@ function renderAll() {
   heatmapModCache?.renderHeatmap?.();
   renderMatches();
   renderLeague();
+  challengesModCache?.renderChallengesPanel?.();
   calc1RM();
   updateGlobalTimerUI();
   updateCoachModeBadge();
@@ -1165,7 +1208,24 @@ Object.assign(window, {
   exportNutritionCsv,
   openPrintableReport,
   saveReminderSettings,
-  sendTestReminder
+  sendTestReminder,
+  // v12 Super-Features (Lazy-loaded)
+  openAnatomyStoryModal: () => getStoryCardMod().then((s) => s.openAnatomyStoryModal()),
+  setStoryCardTheme: (t) => getStoryCardMod().then((s) => s.setStoryCardTheme(t)),
+  setStoryCardMode: (m) => getStoryCardMod().then((s) => s.setStoryCardMode(m)),
+  shareAnatomyStoryCard: () => getStoryCardMod().then((s) => s.shareAnatomyStoryCard()),
+  copyStoryCardCaption: () => getStoryCardMod().then((s) => s.copyStoryCardCaption()),
+  openAutopilotModal: () => getAutopilotMod().then((a) => a.openAutopilotModal()),
+  setAutopilotOption: (k, v) => getAutopilotMod().then((a) => a.setAutopilotOption(k, v)),
+  rerollAutopilotExercise: (i) => getAutopilotMod().then((a) => a.rerollAutopilotExercise(i)),
+  saveAutopilotPlan: (s) => getAutopilotMod().then((a) => a.saveAutopilotPlan(s)),
+  selectChallengeMode: (m) => getChallengesMod().then((c) => c.selectChallengeMode(m)),
+  createChallenge: () => getChallengesMod().then((c) => c.createChallenge()),
+  createDemoRivalChallenge: () => getChallengesMod().then((c) => c.createDemoRivalChallenge()),
+  shareChallengeById: (id) => getChallengesMod().then((c) => c.shareChallengeById(id)),
+  copyChallengeCodeById: (id) => getChallengesMod().then((c) => c.copyChallengeCodeById(id)),
+  importChallengeFromInput: () => getChallengesMod().then((c) => c.importChallengeFromInput()),
+  deleteChallengeById: (id) => getChallengesMod().then((c) => c.deleteChallengeById(id))
 });
 
 // App Bootstrap
@@ -1190,12 +1250,19 @@ function boot() {
   });
   configureCoach({ showToast });
   configureCloud({ showToast, onStatusChange: renderCloudStatusUI });
-  configureSocial({ showToast, cloudProvider: { isConnected, fetchSocialData } });
+  configureSocial({
+    showToast,
+    cloudProvider: { isConnected, fetchSocialData },
+    onDuelsTabOpen: () => getChallengesMod().then((c) => c.renderChallengesPanel())
+  });
   configureFormCheck({ showToast });
 
   loadState();
   initFormCheck();
   importSharedPlanFromUrl();
+  if (typeof window !== 'undefined' && window.location?.search?.includes('challenge=')) {
+    getChallengesMod().then((c) => c.importChallengeFromUrl());
+  }
   onStateChange(() => renderAll());
 
   if (state.darkMode) document.documentElement.classList.add('dark-mode');

@@ -84,7 +84,10 @@
                     <h2 class="text-xl font-black tracking-tight leading-tight">Bereit fürs Training?</h2>
                     <div class="text-xs text-muted font-medium">Nächster Plan: <b id="home-next-wo-name" class="text-current">Push Day (Basis)</b></div>
                 </div>
-                <button type="button" onclick="startNextWorkout()" class="w-full py-3.5 rounded-full accent-bg text-sm font-black active:scale-[0.98] transition">🏋️ Workout starten</button>
+                <div class="space-y-2">
+                    <button type="button" onclick="startNextWorkout()" class="w-full py-3.5 rounded-full accent-bg text-sm font-black active:scale-[0.98] transition">🏋️ Workout starten</button>
+                    <button type="button" onclick="openAutopilotModal()" class="w-full py-2.5 rounded-full surface-soft border text-xs font-extrabold accent-text active:scale-[0.98] transition">🤖 Smart Session Autopilot</button>
+                </div>
             </div>
 
             <!-- 2) Einziger Tages-Überblick: Ringe + Wochen-Streak + Schritte -->
@@ -148,6 +151,7 @@
                 <div class="flex items-center justify-between gap-2">
                     <h2 class="text-base font-black">Trainingspläne</h2>
                     <div class="flex gap-1">
+                        <button type="button" onclick="openAutopilotModal()" class="px-2 py-1.5 rounded-full surface-soft border text-[10px] font-extrabold accent-text" title="Smart Session Autopilot">🤖 Auto</button>
                         <button type="button" onclick="openNewWorkoutModal()" class="px-2.5 py-1.5 rounded-full accent-bg text-[10px] font-extrabold">+ Neu</button>
                         <button type="button" onclick="openTemplatesModal()" class="px-2.5 py-1.5 rounded-full surface-soft text-[10px] font-extrabold accent-text">📋 Vorlagen</button>
                         <button type="button" onclick="openPlanImportModal()" class="px-2.5 py-1.5 rounded-full surface-soft text-[10px] font-extrabold" title="Plan-Code importieren">📥 Code</button>
@@ -327,6 +331,7 @@
                         <button type="button" onclick="adjustSelectedMuscle(1)" aria-label="Belastung erhöhen" class="w-6 h-6 rounded-full accent-bg text-xs font-black">+</button>
                     </div>
                 </div>
+                <button type="button" onclick="openAnatomyStoryModal()" class="w-full py-2.5 rounded-full accent-bg text-xs font-black active:scale-[0.98] transition">📸 3D Story-Card erstellen (9:16)</button>
             </div>
 
             <!-- Übertrainings-Radar & 1-Klick-Deload -->
@@ -642,10 +647,11 @@
                 <button type="button" id="bmode-buddy" onclick="switchBuddyMode('buddy')" class="py-2 rounded-full text-xs font-extrabold accent-bg">🤝 Gym-Buddy</button>
                 <button type="button" id="bmode-date" onclick="switchBuddyMode('date')" class="py-2 rounded-full text-xs font-extrabold text-muted">❤️ Gym-Date</button>
             </div>
-            <div class="grid grid-cols-3 gap-1.5 p-1 rounded-full surface-soft">
+            <div class="grid grid-cols-4 gap-1 p-1 rounded-full surface-soft">
                 <button type="button" id="social-btn-swipe" onclick="switchSocialTab('swipe')" class="py-1.5 rounded-full text-[11px] font-extrabold bg-white text-zinc-950 shadow-sm">Swipe</button>
                 <button type="button" id="social-btn-matches" onclick="switchSocialTab('matches')" class="py-1.5 rounded-full text-[11px] font-extrabold text-muted">Matches (<span id="matches-count">0</span>)</button>
                 <button type="button" id="social-btn-league" onclick="switchSocialTab('league')" class="py-1.5 rounded-full text-[11px] font-extrabold text-muted">Liga</button>
+                <button type="button" id="social-btn-duels" onclick="switchSocialTab('duels')" class="py-1.5 rounded-full text-[11px] font-extrabold text-muted">🥊 Duelle</button>
             </div>
 
             <div id="social-panel-swipe" class="space-y-3">
@@ -681,6 +687,7 @@
                 <div id="league-gap-banner"></div>
                 <div id="league-list" class="space-y-1.5"></div>
             </div>
+            <div id="social-panel-duels" class="hidden space-y-3"></div>
         </section>
 
         <!-- TAB 5: MUSIK -->
@@ -1584,6 +1591,80 @@
                     </div>
                 </div>
                 <a href="./landing.html" target="_blank" rel="noopener" class="block text-center text-[10px] font-bold text-muted underline">Produktseite &amp; Preise ansehen</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: 3D-ANATOMIE STORY-CARD STUDIO (1080x1920) -->
+    <div id="anatomy-story-modal" data-modal role="dialog" aria-modal="true" aria-label="3D-Anatomie Story-Card" class="hidden fixed inset-0 z-[108] bg-black/88 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="surface-card w-full max-w-sm rounded-[32px] border p-4 space-y-3 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between gap-2">
+                <div>
+                    <div class="text-[10px] font-bold uppercase tracking-wider accent-text">Story-Export • 1080×1920</div>
+                    <h3 class="text-sm font-black">📸 3D-Anatomie Story-Card</h3>
+                </div>
+                <button type="button" onclick="closeModal('anatomy-story-modal')" aria-label="Schließen" class="w-7 h-7 rounded-full surface-soft text-xs font-bold shrink-0">✕</button>
+            </div>
+            <div id="story3d-status" class="text-[10px] font-bold text-center text-muted">Vorbereitung…</div>
+            <img id="story3d-preview" alt="3D Story-Card Vorschau" class="hidden w-full max-h-[380px] object-contain rounded-2xl border bg-slate-950 mx-auto">
+            <div class="grid grid-cols-2 gap-1.5">
+                <button type="button" id="st-mode-strength" onclick="setStoryCardMode('strength')" class="py-1.5 rounded-full accent-bg text-[10px] font-extrabold">🏆 Kraft-Rang</button>
+                <button type="button" id="st-mode-fatigue" onclick="setStoryCardMode('fatigue')" class="py-1.5 rounded-full surface-soft text-[10px] font-bold text-muted">🔥 72h Thermal</button>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5">
+                <button type="button" id="st-theme-obsidian" onclick="setStoryCardTheme('obsidian')" class="py-1.5 rounded-full accent-bg text-[10px] font-extrabold">🌌 Obsidian</button>
+                <button type="button" id="st-theme-gold" onclick="setStoryCardTheme('gold')" class="py-1.5 rounded-full surface-soft text-[10px] font-bold text-muted">🏆 Gold</button>
+                <button type="button" id="st-theme-crimson" onclick="setStoryCardTheme('crimson')" class="py-1.5 rounded-full surface-soft text-[10px] font-bold text-muted">🔥 Thermal</button>
+            </div>
+            <button type="button" onclick="shareAnatomyStoryCard()" class="w-full py-2.5 rounded-full accent-bg text-xs font-black">📤 Story teilen / PNG laden</button>
+            <button type="button" onclick="copyStoryCardCaption()" class="w-full py-2 rounded-full surface-soft border text-[11px] font-extrabold">📋 Caption kopieren</button>
+        </div>
+    </div>
+
+    <!-- MODAL: SMART SESSION AUTOPILOT -->
+    <div id="autopilot-modal" data-modal role="dialog" aria-modal="true" aria-label="Smart Session Autopilot" class="hidden fixed inset-0 z-[108] bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="surface-card w-full max-w-sm rounded-[32px] border p-4 space-y-3 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between gap-2">
+                <div>
+                    <div class="text-[10px] font-bold uppercase tracking-wider accent-text">72h-Heatmap • Readiness • PRs</div>
+                    <h3 class="text-sm font-black">🤖 Smart Session Autopilot</h3>
+                </div>
+                <button type="button" onclick="closeModal('autopilot-modal')" aria-label="Schließen" class="w-7 h-7 rounded-full surface-soft text-xs font-bold shrink-0">✕</button>
+            </div>
+            <div class="space-y-2 text-[10px]">
+                <div class="font-bold uppercase text-muted">Zeitbudget</div>
+                <div class="grid grid-cols-4 gap-1">
+                    <button type="button" id="ap-dur-20" onclick="setAutopilotOption('durationMin', 20)" class="py-1.5 rounded-full surface-soft text-[10px] font-bold text-muted">20m</button>
+                    <button type="button" id="ap-dur-35" onclick="setAutopilotOption('durationMin', 35)" class="py-1.5 rounded-full accent-bg text-[10px] font-extrabold">35m</button>
+                    <button type="button" id="ap-dur-50" onclick="setAutopilotOption('durationMin', 50)" class="py-1.5 rounded-full surface-soft text-[10px] font-bold text-muted">50m</button>
+                    <button type="button" id="ap-dur-65" onclick="setAutopilotOption('durationMin', 65)" class="py-1.5 rounded-full surface-soft text-[10px] font-bold text-muted">65m</button>
+                </div>
+                <div class="font-bold uppercase text-muted">Equipment</div>
+                <div class="grid grid-cols-3 gap-1">
+                    <button type="button" id="ap-eq-gym" onclick="setAutopilotOption('equipment', 'gym')" class="py-1.5 rounded-full accent-bg text-[10px] font-extrabold">🏋️ Gym</button>
+                    <button type="button" id="ap-eq-dumbbells" onclick="setAutopilotOption('equipment', 'dumbbells')" class="py-1.5 rounded-full surface-soft text-[10px] font-bold text-muted">🔩 Kurzhanteln</button>
+                    <button type="button" id="ap-eq-bodyweight" onclick="setAutopilotOption('equipment', 'bodyweight')" class="py-1.5 rounded-full surface-soft text-[10px] font-bold text-muted">🤸 Bodyweight</button>
+                </div>
+                <div class="font-bold uppercase text-muted">Fokus</div>
+                <div class="grid grid-cols-5 gap-1">
+                    <button type="button" id="ap-foc-auto" onclick="setAutopilotOption('focus', 'auto')" class="py-1.5 rounded-full accent-bg text-[10px] font-extrabold">Auto</button>
+                    <button type="button" id="ap-foc-push" onclick="setAutopilotOption('focus', 'push')" class="py-1.5 rounded-full surface-soft text-[10px] font-bold text-muted">Push</button>
+                    <button type="button" id="ap-foc-pull" onclick="setAutopilotOption('focus', 'pull')" class="py-1.5 rounded-full surface-soft text-[10px] font-bold text-muted">Pull</button>
+                    <button type="button" id="ap-foc-legs" onclick="setAutopilotOption('focus', 'legs')" class="py-1.5 rounded-full surface-soft text-[10px] font-bold text-muted">Legs</button>
+                    <button type="button" id="ap-foc-fullbody" onclick="setAutopilotOption('focus', 'fullbody')" class="py-1.5 rounded-full surface-soft text-[10px] font-bold text-muted">GK</button>
+                </div>
+                <div class="font-bold uppercase text-muted">Gelenk-Schutz</div>
+                <div class="grid grid-cols-4 gap-1">
+                    <button type="button" id="ap-jnt-none" onclick="setAutopilotOption('avoidJoint', 'none')" class="py-1.5 rounded-full accent-bg text-[10px] font-extrabold">Keiner</button>
+                    <button type="button" id="ap-jnt-shoulder" onclick="setAutopilotOption('avoidJoint', 'shoulder')" class="py-1.5 rounded-full surface-soft text-[10px] font-bold text-muted">Schulter</button>
+                    <button type="button" id="ap-jnt-knee" onclick="setAutopilotOption('avoidJoint', 'knee')" class="py-1.5 rounded-full surface-soft text-[10px] font-bold text-muted">Knie</button>
+                    <button type="button" id="ap-jnt-lowerBack" onclick="setAutopilotOption('avoidJoint', 'lowerBack')" class="py-1.5 rounded-full surface-soft text-[10px] font-bold text-muted">Rücken</button>
+                </div>
+            </div>
+            <div id="ap-preview-box"></div>
+            <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="saveAutopilotPlan(false)" class="py-2.5 rounded-full surface-soft border text-xs font-extrabold">💾 Speichern</button>
+                <button type="button" onclick="saveAutopilotPlan(true)" class="py-2.5 rounded-full accent-bg text-xs font-black">⚡ Sofort starten</button>
             </div>
         </div>
     </div>
