@@ -37,6 +37,72 @@ import { closeModal, isModalOpen, openModal } from './modals.js';
 let toastFn = () => {};
 let switchTabFn = () => {};
 let onHeatmapChanged = () => {};
+let onRestCueDuckFn = () => {};
+let onFocusModeOpenFn = () => {};
+
+const DEFAULT_FMODS = {
+  musicWidget: true,
+  ghostRace: true,
+  tempoCoach: true,
+  voiceBtn: true,
+  progression: true,
+  liveKcal: true,
+  audioDuckOnRest: true,
+  autoStartRest: true
+};
+
+export function getFocusModules() {
+  return { ...DEFAULT_FMODS, ...(state.settings?.focusModules || {}) };
+}
+
+export function applyFocusModuleVisibility() {
+  if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+  const mods = getFocusModules();
+  document.getElementById('fm-music-widget')?.classList.toggle('hidden', !mods.musicWidget);
+  document.getElementById('fm-ghost-bar')?.classList.toggle('hidden', !mods.ghostRace);
+  document.getElementById('fm-tempo-card')?.classList.toggle('hidden', !mods.tempoCoach);
+  document.getElementById('fm-voice-btn')?.classList.toggle('hidden', !mods.voiceBtn);
+  document.getElementById('fm-kcal-pill')?.classList.toggle('hidden', !mods.liveKcal);
+  if (!mods.progression) {
+    document.getElementById('fm-progression-btn')?.classList.add('hidden');
+  }
+  Object.keys(DEFAULT_FMODS).forEach((k) => {
+    const chk = document.getElementById(`fmod-${k}`);
+    if (chk) chk.checked = Boolean(mods[k]);
+  });
+}
+
+export function toggleFocusCustomizePopup(forceOpen) {
+  const popup = document.getElementById('focus-customize-popup');
+  if (!popup) return;
+  const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : popup.classList.contains('hidden');
+  popup.classList.toggle('hidden', !shouldOpen);
+  if (shouldOpen) applyFocusModuleVisibility();
+}
+
+export function toggleFocusModule(key, checked) {
+  if (!(key in DEFAULT_FMODS)) return;
+  if (!state.settings) state.settings = {};
+  state.settings.focusModules = { ...getFocusModules(), [key]: Boolean(checked) };
+  persistStateOnly();
+  applyFocusModuleVisibility();
+  if (isModalOpen('focus-mode-modal')) renderFocusMode();
+}
+
+export function adjustFocusRestTarget(deltaSec = 15) {
+  const ex = activeSession?.exercises?.[fmEx];
+  if (!ex) return;
+  const cur = getExRestSec(ex);
+  const next = Math.max(15, Math.min(300, cur + Number(deltaSec || 0)));
+  ex.restSec = next;
+  if (!state.exerciseRestSec) state.exerciseRestSec = {};
+  state.exerciseRestSec[normalizeExName(ex.name)] = next;
+  persistStateOnly();
+  updateFocusRestUI();
+  const statusEl = document.getElementById('fm-rest-status');
+  if (statusEl && fmRestStartedAt) statusEl.textContent = `Pause läuft (Ziel ${next}s)...`;
+  toastFn(`⏱️ Pause-Ziel: ${formatRestShort(next)}`);
+}
 
 function notifyHeatmapChanged() {
   try { onHeatmapChanged(); } catch {}
@@ -136,16 +202,18 @@ function getLatestBodyWeight() {
 }
 let activeSessionListener = () => {};
 
-export function configureTraining({ showToast, switchTab, onActiveSessionChange, onHeatmapChanged: hmCb }) {
+export function configureTraining({ showToast, switchTab, onActiveSessionChange, onHeatmapChanged: hmCb, onRestCueDuck, onFocusModeOpen }) {
   if (typeof showToast === 'function') toastFn = showToast;
   if (typeof switchTab === 'function') switchTabFn = switchTab;
   if (typeof onActiveSessionChange === 'function') activeSessionListener = onActiveSessionChange;
   if (typeof hmCb === 'function') onHeatmapChanged = hmCb;
+  if (typeof onRestCueDuck === 'function') onRestCueDuckFn = onRestCueDuck;
+  if (typeof onFocusModeOpen === 'function') onFocusModeOpenFn = onFocusModeOpen;
   setWakeLockStatusListener((active) => {
     const badge = document.getElementById('fm-wakelock-badge');
     if (badge) {
       badge.classList.toggle('hidden', !active);
-      badge.textContent = '🔆 Display aktiv';
+      badge.textContent = '🔆';
     }
   });
 }
@@ -1164,16 +1232,22 @@ export function openFocusMode() {
     stopTempoCoach();
     stopVoiceWorkoutLogger();
     releaseWakeLock();
+    document.getElementById('focus-customize-popup')?.classList.add('hidden');
+    onFocusModeOpenFn(false);
   });
   if (state.settings?.wakeLock !== false) {
     acquireWakeLock().catch(() => {});
   }
+  applyFocusModuleVisibility();
+  onFocusModeOpenFn(true);
   renderFocusMode();
 }
 
 export function closeFocusMode() {
   stopTempoCoach();
   stopVoiceWorkoutLogger();
+  document.getElementById('focus-customize-popup')?.classList.add('hidden');
+  onFocusModeOpenFn(false);
   closeModal('focus-mode-modal');
 }
 
@@ -1201,7 +1275,7 @@ export function renderFocusMode() {
   }
   const progBtn = document.getElementById('fm-progression-btn');
   if (progBtn) {
-    const sug = getProgressionSuggestion(ex.name);
+    const sug = getFocusModules().progression ? getProgressionSuggestion(ex.name) : null;
     progBtn.classList.toggle('hidden', !sug);
     if (sug) progBtn.textContent = `📈 +${sug.delta} kg empfohlen → ${sug.recommendedWeight} kg übernehmen`;
   }
@@ -1210,6 +1284,7 @@ export function renderFocusMode() {
     const isA = Boolean(ex.supersetWithNext && fmEx < activeSession.exercises.length - 1);
     const isB = fmEx > 0 && Boolean(activeSession.exercises[fmEx - 1]?.supersetWithNext);
     ssBadge.classList.toggle('hidden', !isA && !isB);
+    ssBadge.classList.toggle('inline-block', isA || isB);
     if (isA) ssBadge.textContent = '🔗 Supersatz A → als nächstes B';
     else if (isB) ssBadge.textContent = '🔗 Supersatz B → danach zurück zu A';
   }
@@ -1229,6 +1304,7 @@ export function renderFocusMode() {
   if (rIn) rIn.value = setObj.r;
   renderGhostRaceUI();
   updateTempoUI();
+  applyFocusModuleVisibility();
 }
 
 export function cycleFocusSetType() {
@@ -1262,12 +1338,14 @@ export function syncFocusRestFromClock() {
   updateFocusRestUI();
 
   if (!fmRestNotified && curTarget >= 10 && elapsed >= curTarget - 3 && elapsed < curTarget && elapsed !== prevSec) {
+    try { onRestCueDuckFn(900); } catch {}
     playBeep(520, 0.08);
   }
   if (!fmRestNotified && elapsed >= curTarget) {
     fmRestNotified = true;
     if (statusEl) statusEl.textContent = `${curTarget}s Pause erreicht – bereit!`;
     toastFn(`⏱️ ${curTarget}s Pause erreicht – nächster Satz!`);
+    try { onRestCueDuckFn(2600); } catch {}
     playBeep(880, 0.28);
     vibrate([80, 40, 80], state.settings?.haptics !== false);
     fireRestDoneNotification(curTarget);
@@ -1330,7 +1408,12 @@ export function completeFocusSet() {
   } else {
     vibrate([25], state.settings?.haptics !== false);
   }
-  startFocusRest();
+  if (getFocusModules().autoStartRest !== false) {
+    startFocusRest();
+  } else {
+    const statusEl = document.getElementById('fm-rest-status');
+    if (statusEl) statusEl.textContent = 'Manuelle Pause (Auto-Start aus)';
+  }
   // Supersatz-Auto-Alternierung (A1 → B1 → A2 → B2)
   const isSupersetA = Boolean(ex.supersetWithNext && fmEx + 1 < activeSession.exercises.length);
   const isSupersetB = fmEx > 0 && Boolean(activeSession.exercises[fmEx - 1]?.supersetWithNext);

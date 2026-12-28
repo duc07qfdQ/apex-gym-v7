@@ -5,6 +5,60 @@ export const STORAGE_KEY = 'apex_gym_complete_single_v1';
 export const INTEGRATIONS_KEY = 'apex_gym_integrations_v1';
 export const RECOVERY_HOURS = 72;
 
+export const DEFAULT_THEME_SETTINGS = {
+  preset: 'obsidian', // 'obsidian' | 'gold' | 'crimson' | 'emerald' | 'custom'
+  customBg: '#060812',
+  customAccent: '#6366F1',
+  oledDepth: 55,      // 0..100 (higher blends background toward pure #000000)
+  cardContrast: 74,   // 40..100 (glass opacity & luminous rim border contrast)
+  glowIntensity: 72,  // 0..100 (Story-Card radial studio spotlight halo)
+  studioGrid: true    // Story-Card subtle 48px background grid texture
+};
+
+export const DEFAULT_FOCUS_MODULES = {
+  musicWidget: true,
+  ghostRace: true,
+  tempoCoach: true,
+  voiceBtn: true,
+  progression: true,
+  liveKcal: true,
+  audioDuckOnRest: true,
+  autoStartRest: true
+};
+
+const VALID_LANGS = ['de', 'en', 'es', 'fr'];
+const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/;
+
+function clampNum(v, min, max, fallback) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
+function normalizeThemeSettings(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const validPresets = ['obsidian', 'gold', 'crimson', 'emerald', 'custom'];
+  const preset = validPresets.includes(src.preset) ? src.preset : DEFAULT_THEME_SETTINGS.preset;
+  return {
+    preset,
+    customBg: HEX_COLOR_RE.test(String(src.customBg || '')) ? String(src.customBg) : DEFAULT_THEME_SETTINGS.customBg,
+    customAccent: HEX_COLOR_RE.test(String(src.customAccent || '')) ? String(src.customAccent) : DEFAULT_THEME_SETTINGS.customAccent,
+    oledDepth: Math.round(clampNum(src.oledDepth, 0, 100, DEFAULT_THEME_SETTINGS.oledDepth)),
+    cardContrast: Math.round(clampNum(src.cardContrast, 40, 100, DEFAULT_THEME_SETTINGS.cardContrast)),
+    glowIntensity: Math.round(clampNum(src.glowIntensity, 0, 100, DEFAULT_THEME_SETTINGS.glowIntensity)),
+    studioGrid: typeof src.studioGrid === 'boolean' ? src.studioGrid : DEFAULT_THEME_SETTINGS.studioGrid
+  };
+}
+
+function normalizeFocusModules(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const out = {};
+  Object.keys(DEFAULT_FOCUS_MODULES).forEach((k) => {
+    out[k] = typeof src[k] === 'boolean' ? src[k] : DEFAULT_FOCUS_MODULES[k];
+  });
+  return out;
+}
+
 const HOUR_MS = 3600000;
 
 function createDemoMuscleLog(now = Date.now()) {
@@ -21,7 +75,7 @@ function createDemoMuscleLog(now = Date.now()) {
 
 export function createDefaultState() {
   return {
-    darkMode: false,
+    darkMode: true,
     profile: {
       name: 'Du',
       onboarded: false,
@@ -102,7 +156,10 @@ export function createDefaultState() {
       weeklyGoalWorkouts: 4,
       bodyType: 'm',
       weightUnit: 'kg',
-      uiMode: 'simple'
+      uiMode: 'simple',
+      lang: 'de',
+      theme: { ...DEFAULT_THEME_SETTINGS },
+      focusModules: { ...DEFAULT_FOCUS_MODULES }
     },
     matches: [],
     challenges: [],
@@ -125,6 +182,16 @@ export function createDefaultIntegrations() {
       apiKey: '',
       model: 'gemini-2.0-flash',
       proxyUrl: env.VITE_AI_PROXY_URL || ''
+    },
+    music: {
+      spotifyClientId: '',
+      spotifyAccessToken: '',
+      spotifyRefreshToken: '',
+      spotifyExpiresAt: 0,
+      spotifyUserName: '',
+      appleDevToken: '',
+      appleUserToken: '',
+      preferredVolume: 0.8
     }
   };
 }
@@ -286,7 +353,18 @@ export function migrateStateShape() {
     if (!state.arcadeShop.equippedArena) state.arcadeShop.equippedArena = 'studio';
   }
   if (!state.settings || typeof state.settings !== 'object') {
-    state.settings = { haptics: true, wakeLock: true, barbellWeight: 20, weeklyGoalWorkouts: 4, bodyType: 'm' };
+    state.settings = {
+      haptics: true,
+      wakeLock: true,
+      barbellWeight: 20,
+      weeklyGoalWorkouts: 4,
+      bodyType: 'm',
+      weightUnit: 'kg',
+      uiMode: 'simple',
+      lang: 'de',
+      theme: { ...DEFAULT_THEME_SETTINGS },
+      focusModules: { ...DEFAULT_FOCUS_MODULES }
+    };
   } else {
     if (typeof state.settings.haptics !== 'boolean') state.settings.haptics = true;
     if (typeof state.settings.wakeLock !== 'boolean') state.settings.wakeLock = true;
@@ -297,6 +375,9 @@ export function migrateStateShape() {
     if (state.settings.bodyType !== 'f' && state.settings.bodyType !== 'm') state.settings.bodyType = 'm';
     if (state.settings.weightUnit !== 'lb' && state.settings.weightUnit !== 'kg') state.settings.weightUnit = 'kg';
     if (state.settings.uiMode !== 'simple' && state.settings.uiMode !== 'pro') state.settings.uiMode = 'simple';
+    if (!VALID_LANGS.includes(state.settings.lang)) state.settings.lang = 'de';
+    state.settings.theme = normalizeThemeSettings(state.settings.theme);
+    state.settings.focusModules = normalizeFocusModules(state.settings.focusModules);
   }
   if (!state.readiness || typeof state.readiness !== 'object') {
     state.readiness = { sleep: 8, energy: 8, fresh: 8 };
@@ -413,7 +494,8 @@ export function loadIntegrations() {
       if (parsed && typeof parsed === 'object') {
         integrations = {
           cloud: { ...def.cloud, ...(parsed.cloud || {}) },
-          ai: { ...def.ai, ...(parsed.ai || {}) }
+          ai: { ...def.ai, ...(parsed.ai || {}) },
+          music: { ...def.music, ...(parsed.music || {}) }
         };
         return integrations;
       }
@@ -426,6 +508,7 @@ export function loadIntegrations() {
 export function saveIntegrations(patch) {
   if (patch?.cloud) integrations.cloud = { ...integrations.cloud, ...patch.cloud };
   if (patch?.ai) integrations.ai = { ...integrations.ai, ...patch.ai };
+  if (patch?.music) integrations.music = { ...integrations.music, ...patch.music };
   try {
     localStorage.setItem(INTEGRATIONS_KEY, JSON.stringify(integrations));
   } catch (e) {}

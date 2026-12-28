@@ -33,6 +33,7 @@ import {
   addExerciseToActiveSessionByIdx,
   addPresetPlan,
   addSetToActiveEx,
+  adjustFocusRestTarget,
   advanceMesocycleWeek,
   applyJointSafeSwap,
   applyMesocycleWeekToPlans,
@@ -112,6 +113,8 @@ import {
   toggleActiveSet,
   toggleActiveSuperset,
   toggleDraftSuperset,
+  toggleFocusCustomizePopup,
+  toggleFocusModule,
   toggleHistoryItem,
   toggleTempoCoach,
   toggleVoiceWorkoutLogger,
@@ -230,12 +233,14 @@ import {
   updateCoachModeBadge
 } from './modules/coach.js';
 import {
-  handleMp3Upload,
-  loadCustomApple,
-  loadCustomSpotify,
-  playMp3Track,
-  switchAudioMode
-} from './modules/audio.js';
+  applyThemeCalibration,
+  resetThemeCalibration,
+  selectStudioThemePreset,
+  setCustomThemeColor,
+  syncThemeControlsUI,
+  toggleStudioGrid,
+  updateThemeSlider
+} from './modules/themeStudio.js';
 import {
   checkReminders,
   claimQuestReward,
@@ -295,6 +300,36 @@ function getArcadeMod() {
     arcadeModPromise = import('./modules/arcade.js');
   }
   return arcadeModPromise;
+}
+
+// v13 Lazy-loaded Music Studio & i18n
+let audioModPromise = null;
+let audioModCache = null;
+function getAudioMod() {
+  if (!audioModPromise) {
+    audioModPromise = import('./modules/audio.js').then((mod) => {
+      audioModCache = mod;
+      mod.configureAudio({
+        showToast,
+        openFocusMode,
+        switchTab,
+        hasActiveWorkout: () => Boolean(getActiveSessionMeta())
+      });
+      return mod;
+    });
+  }
+  return audioModPromise;
+}
+
+let i18nModPromise = null;
+function getI18nMod() {
+  if (!i18nModPromise) {
+    i18nModPromise = import('./modules/i18n.js').then((mod) => {
+      mod.configureI18n({ showToast });
+      return mod;
+    });
+  }
+  return i18nModPromise;
 }
 
 // v12 Lazy-loaded Super-Feature Modules
@@ -385,8 +420,22 @@ async function triggerPwaInstall() {
 
 function toggleDarkMode() {
   state.darkMode = !state.darkMode;
-  document.documentElement.classList.toggle('dark-mode', state.darkMode);
+  applyThemeCalibration();
   saveState();
+}
+
+function switchSettingsTab(tab = 'studio') {
+  const valid = ['studio', 'gym', 'cloud'];
+  const next = valid.includes(tab) ? tab : 'studio';
+  valid.forEach((k) => {
+    document.getElementById(`settings-panel-${k}`)?.classList.toggle('hidden', k !== next);
+    const btn = document.getElementById(`settab-${k}`);
+    if (btn) {
+      btn.className = k === next
+        ? 'py-1.5 rounded-full accent-bg transition'
+        : 'py-1.5 rounded-full text-muted transition';
+    }
+  });
 }
 
 function setUiMode(mode = 'simple') {
@@ -511,6 +560,9 @@ function switchTab(tab) {
     renderMatches();
     renderLeague();
     refreshCloudSocial();
+  }
+  if (tab === 'audio') {
+    getAudioMod().then((a) => a.renderMusicStudioUI());
   }
 }
 
@@ -704,6 +756,7 @@ function syncGlobalTimerFromClock() {
     globalTimerEndAt = null;
     const btn = document.getElementById('global-timer-btn');
     if (btn) btn.textContent = 'Start';
+    try { audioModCache?.duckMusicForRestCue?.(2400); } catch {}
     playBeep(880, 0.3);
     vibrate([80, 40, 80], state.settings?.haptics !== false);
     showToast('⏱️ Pause vorbei – nächster Satz!');
@@ -757,7 +810,8 @@ function importBackup(e) {
   r.onload = () => {
     try {
       importBackupObject(JSON.parse(r.result));
-      document.documentElement.classList.toggle('dark-mode', Boolean(state.darkMode));
+      applyThemeCalibration();
+      if (state.settings?.lang) getI18nMod().then((m) => m.applyLanguageToDom(state.settings.lang));
       updateReadiness(true);
       syncBodyStatsInputs();
       showToast('Backup erfolgreich geladen!');
@@ -797,6 +851,9 @@ function openSettingsModal() {
   const sqlEl = document.getElementById('supabase-sql-box');
   if (sqlEl) sqlEl.textContent = SUPABASE_SQL_SETUP;
 
+  switchSettingsTab('studio');
+  syncThemeControlsUI();
+  getI18nMod().then((m) => m.applyLanguageToDom(state.settings?.lang || 'de'));
   openModal('settings-modal');
 }
 
@@ -806,6 +863,7 @@ function closeSettingsModal() {
 
 function saveAppPreferences() {
   state.settings = {
+    ...(state.settings || {}),
     haptics: Boolean(document.getElementById('set-haptics')?.checked),
     wakeLock: Boolean(document.getElementById('set-wakelock')?.checked),
     barbellWeight: Number(document.getElementById('set-barbell')?.value) || 20,
@@ -865,7 +923,7 @@ async function handleCloudPull() {
   try {
     const ok = await pullCloudState();
     if (ok) {
-      document.documentElement.classList.toggle('dark-mode', Boolean(state.darkMode));
+      applyThemeCalibration();
       updateReadiness(true);
       syncBodyStatsInputs();
       showToast('☁️ Daten aus der Cloud geladen!');
@@ -1175,12 +1233,43 @@ Object.assign(window, {
   openMatchChatByIdx,
   closeMatchChat,
   sendMatchChat,
-  // Audio
-  switchAudioMode,
-  loadCustomSpotify,
-  loadCustomApple,
-  handleMp3Upload,
-  playMp3Track,
+  // v13 Settings Studio, Theme & i18n
+  switchSettingsTab,
+  selectStudioThemePreset,
+  setCustomThemeColor,
+  updateThemeSlider,
+  toggleStudioGrid,
+  resetThemeCalibration,
+  setAppLanguage: (lang) => getI18nMod().then((m) => m.setAppLanguage(lang)),
+  toggleFocusCustomizePopup,
+  toggleFocusModule,
+  adjustFocusRestTarget,
+  // Audio Studio & Widgets (Lazy-loaded)
+  switchAudioMode: (m) => getAudioMod().then((a) => a.switchAudioMode(m)),
+  loadCustomSpotify: () => getAudioMod().then((a) => a.loadCustomSpotify()),
+  loadCustomApple: () => getAudioMod().then((a) => a.loadCustomApple()),
+  handleMp3Upload: (e) => getAudioMod().then((a) => a.handleMp3Upload(e)),
+  playMp3Track: (i) => getAudioMod().then((a) => a.playMp3Track(i)),
+  selectSpotifyPreset: (id) => getAudioMod().then((a) => a.selectSpotifyPreset(id)),
+  selectApplePreset: (id) => getAudioMod().then((a) => a.selectApplePreset(id)),
+  playFocusBeat: (id) => getAudioMod().then((a) => a.playFocusBeat(id)),
+  pinEmbedToWidget: (s) => getAudioMod().then((a) => a.pinEmbedToWidget(s)),
+  saveSpotifyClientId: () => getAudioMod().then((a) => a.saveSpotifyClientId()),
+  copySpotifyRedirectUri: () => getAudioMod().then((a) => a.copySpotifyRedirectUri()),
+  connectSpotifyPKCE: () => getAudioMod().then((a) => a.connectSpotifyPKCE()),
+  disconnectSpotify: () => getAudioMod().then((a) => a.disconnectSpotify()),
+  initSpotifyWebPlaybackSDK: () => getAudioMod().then((a) => a.initSpotifyWebPlaybackSDK()),
+  saveAppleDevToken: () => getAudioMod().then((a) => a.saveAppleDevToken()),
+  connectAppleMusicKit: () => getAudioMod().then((a) => a.connectAppleMusicKit()),
+  disconnectAppleMusic: () => getAudioMod().then((a) => a.disconnectAppleMusic()),
+  musicTogglePlay: () => getAudioMod().then((a) => a.musicTogglePlay()),
+  musicNextTrack: () => getAudioMod().then((a) => a.musicNextTrack()),
+  musicPrevTrack: () => getAudioMod().then((a) => a.musicPrevTrack()),
+  musicSetVolume: (v) => getAudioMod().then((a) => a.musicSetVolume(v)),
+  toggleMusicWidgetPopup: (f) => getAudioMod().then((a) => a.toggleMusicWidgetPopup(f)),
+  dismissMusicWidget: () => getAudioMod().then((a) => a.dismissMusicWidget()),
+  openMusicStudioFromWidget: () => getAudioMod().then((a) => a.openMusicStudioFromWidget()),
+  openFocusFromMusicWidget: () => getAudioMod().then((a) => a.openFocusFromMusicWidget()),
   // Coach
   askCoachPreset,
   sendCoachMsg,
@@ -1238,7 +1327,9 @@ function boot() {
       switchTab(tab);
     },
     onActiveSessionChange: () => updateActiveWorkoutBanner(),
-    onHeatmapChanged: () => heatmapModCache?.renderHeatmap?.()
+    onHeatmapChanged: () => heatmapModCache?.renderHeatmap?.(),
+    onRestCueDuck: (ms) => audioModCache?.duckMusicForRestCue?.(ms),
+    onFocusModeOpen: (isOpen = true) => getAudioMod().then((a) => a.setFocusModeOpen(isOpen))
   });
   configureNutrition({ showToast, hasActiveWorkout: () => Boolean(getActiveSessionMeta()) });
   configureEngagement({
@@ -1265,8 +1356,18 @@ function boot() {
   }
   onStateChange(() => renderAll());
 
-  if (state.darkMode) document.documentElement.classList.add('dark-mode');
+  applyThemeCalibration();
   document.documentElement.classList.toggle('ui-simple', (state.settings?.uiMode || 'simple') === 'simple');
+  if (state.settings?.lang && state.settings.lang !== 'de') {
+    getI18nMod().then((m) => m.applyLanguageToDom(state.settings.lang));
+  }
+  try {
+    if (window.location?.search?.includes('code=') && sessionStorage?.getItem?.('apex_sp_verifier')) {
+      getAudioMod().then((a) => a.handleSpotifyOAuthCallback());
+    } else if (integrations.music?.spotifyAccessToken) {
+      getAudioMod().then((a) => a.resumeConnectedMusicIfAny());
+    }
+  } catch {}
   updateReadiness(true);
   syncBodyStatsInputs();
   initBuddySwipeGestures();

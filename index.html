@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="de" class="dark-mode">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="theme-color" content="#0F0B1E">
+    <meta name="theme-color" content="#060812">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="APEX GYM">
@@ -33,7 +33,7 @@
                 <button type="button" onclick="openTimerModal()" aria-label="Pausen-Timer öffnen" class="px-2.5 py-1.5 rounded-full surface-card border text-[11px] font-mono font-bold shadow-sm active:scale-95 transition flex items-center gap-1">
                     ⏱️ <span id="header-timer-badge">01:30</span>
                 </button>
-                <button type="button" onclick="openProfileHubModal('progress')" aria-label="Profil, Erfolge & Pro öffnen" title="Profil & Erfolge" class="px-2.5 py-1.5 rounded-full surface-card border text-[11px] font-bold shadow-sm active:scale-95 transition">👤 Profil</button>
+                <button type="button" onclick="openProfileHubModal('progress')" aria-label="Profil, Erfolge & Pro öffnen" title="Profil & Erfolge" data-i18n="hdr.profile" class="px-2.5 py-1.5 rounded-full surface-card border text-[11px] font-bold shadow-sm active:scale-95 transition">👤 Profil</button>
                 <button type="button" onclick="openSettingsModal()" aria-label="Einstellungen, Cloud-Sync & KI-Coach öffnen" class="w-8 h-8 rounded-full surface-card border flex items-center justify-center active:scale-95 transition" title="Einstellungen">
                     <i data-lucide="settings" class="w-4 h-4"></i>
                 </button>
@@ -74,27 +74,27 @@
             <!-- 1) Hero Workout CTA + Einfach/Pro-Schalter -->
             <div class="surface-card p-5 rounded-[28px] border space-y-4">
                 <div class="flex items-center justify-between gap-2">
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-muted">Heute</span>
+                    <span data-i18n="home.today" class="text-[11px] font-bold uppercase tracking-wider text-muted">Heute</span>
                     <div class="p-0.5 rounded-full surface-soft flex text-[10px] font-extrabold">
-                        <button type="button" id="uimode-simple" onclick="setUiMode('simple')" class="px-2.5 py-1 rounded-full accent-bg">Einfach</button>
-                        <button type="button" id="uimode-pro" onclick="setUiMode('pro')" class="px-2.5 py-1 rounded-full text-muted">Pro</button>
+                        <button type="button" id="uimode-simple" onclick="setUiMode('simple')" data-i18n="home.simple" class="px-2.5 py-1 rounded-full accent-bg">Einfach</button>
+                        <button type="button" id="uimode-pro" onclick="setUiMode('pro')" data-i18n="home.pro" class="px-2.5 py-1 rounded-full text-muted">Pro</button>
                     </div>
                 </div>
                 <div class="space-y-1">
-                    <h2 class="text-xl font-black tracking-tight leading-tight">Bereit fürs Training?</h2>
-                    <div class="text-xs text-muted font-medium">Nächster Plan: <b id="home-next-wo-name" class="text-current">Push Day (Basis)</b></div>
+                    <h2 data-i18n="home.readyTitle" class="text-xl font-black tracking-tight leading-tight">Bereit fürs Training?</h2>
+                    <div class="text-xs text-muted font-medium"><span data-i18n="home.nextPlan">Nächster Plan:</span> <b id="home-next-wo-name" class="text-current">Push Day (Basis)</b></div>
                 </div>
                 <div class="space-y-2">
-                    <button type="button" onclick="startNextWorkout()" class="w-full py-3.5 rounded-full accent-bg text-sm font-black active:scale-[0.98] transition">🏋️ Workout starten</button>
-                    <button type="button" onclick="openAutopilotModal()" class="w-full py-2.5 rounded-full surface-soft border text-xs font-extrabold accent-text active:scale-[0.98] transition">🤖 Smart Session Autopilot</button>
+                    <button type="button" onclick="startNextWorkout()" data-i18n="home.startWorkout" class="w-full py-3.5 rounded-full accent-bg text-sm font-black active:scale-[0.98] transition">🏋️ Workout starten</button>
+                    <button type="button" onclick="openAutopilotModal()" data-i18n="home.autopilot" class="w-full py-2.5 rounded-full surface-soft border text-xs font-extrabold accent-text active:scale-[0.98] transition">🤖 Smart Session Autopilot</button>
                 </div>
             </div>
 
             <!-- 2) Einziger Tages-Überblick: Ringe + Wochen-Streak + Schritte -->
             <div class="surface-card p-4 rounded-[28px] border space-y-3.5">
                 <div class="flex items-center justify-between">
-                    <h3 class="text-sm font-black">Tagesziele & Streak</h3>
-                    <button type="button" onclick="openNutritionGoalsModal()" aria-label="Ziele anpassen" class="text-[11px] font-bold accent-text">Anpassen</button>
+                    <h3 data-i18n="home.goalsStreak" class="text-sm font-black">Tagesziele & Streak</h3>
+                    <button type="button" onclick="openNutritionGoalsModal()" aria-label="Ziele anpassen" data-i18n="home.adjust" class="text-[11px] font-bold accent-text">Anpassen</button>
                 </div>
                 <div id="home-rings-grid" class="grid grid-cols-4 gap-1"></div>
                 <div id="home-week-streak" class="grid grid-cols-7 gap-1 pt-2 border-t border-black/5"></div>
@@ -113,7 +113,7 @@
             <!-- 3) Eingeklappter Readiness Check-in -->
             <details class="surface-card rounded-[24px] border overflow-hidden">
                 <summary class="px-4 py-3 flex items-center justify-between cursor-pointer list-none">
-                    <span class="text-xs font-extrabold">🔋 Readiness Check-in</span>
+                    <span data-i18n="home.readiness" class="text-xs font-extrabold">🔋 Readiness Check-in</span>
                     <div class="flex items-center gap-2">
                         <span id="readiness-score-badge" class="px-2.5 py-0.5 rounded-full surface-soft text-[11px] font-mono font-black accent-text">80%</span>
                         <span class="text-[10px] text-muted">▾</span>
@@ -131,8 +131,8 @@
 
             <!-- 4) Ruhige 2-Pill-Navigation zum Profil-Hub -->
             <div class="grid grid-cols-2 gap-2.5">
-                <button type="button" onclick="openProfileHubModal('progress')" class="surface-card py-3 px-3 rounded-2xl border text-[11px] font-extrabold active:scale-[0.98] transition">🏆 Erfolge & Rush</button>
-                <button type="button" onclick="openProfileHubModal('account')" class="surface-card py-3 px-3 rounded-2xl border text-[11px] font-extrabold accent-text active:scale-[0.98] transition">✨ Account & Pro</button>
+                <button type="button" onclick="openProfileHubModal('progress')" data-i18n="home.progressRush" class="surface-card py-3 px-3 rounded-2xl border text-[11px] font-extrabold active:scale-[0.98] transition">🏆 Erfolge & Rush</button>
+                <button type="button" onclick="openProfileHubModal('account')" data-i18n="home.accountPro" class="surface-card py-3 px-3 rounded-2xl border text-[11px] font-extrabold accent-text active:scale-[0.98] transition">✨ Account & Pro</button>
             </div>
         </section>
 
@@ -140,20 +140,20 @@
         <section id="tab-training" class="tab-content hidden px-4 pt-4 space-y-4">
             <!-- Aufgeräumte Sub-Tabs -->
             <div class="grid grid-cols-3 gap-1 p-1 rounded-full surface-soft text-[11px] font-extrabold">
-                <button type="button" id="tsub-btn-workouts" onclick="switchTrainingSubTab('workouts')" class="py-1.5 rounded-full accent-bg">🏋️ Workouts</button>
-                <button type="button" id="tsub-btn-analytics" onclick="switchTrainingSubTab('analytics')" class="py-1.5 rounded-full text-muted">🧬 3D & Analyse</button>
-                <button type="button" id="tsub-btn-body" onclick="switchTrainingSubTab('body')" class="py-1.5 rounded-full text-muted">📏 Körper</button>
+                <button type="button" id="tsub-btn-workouts" onclick="switchTrainingSubTab('workouts')" data-i18n="train.workouts" class="py-1.5 rounded-full accent-bg">🏋️ Workouts</button>
+                <button type="button" id="tsub-btn-analytics" onclick="switchTrainingSubTab('analytics')" data-i18n="train.analytics" class="py-1.5 rounded-full text-muted">🧬 3D & Analyse</button>
+                <button type="button" id="tsub-btn-body" onclick="switchTrainingSubTab('body')" data-i18n="train.body" class="py-1.5 rounded-full text-muted">📏 Körper</button>
             </div>
 
             <!-- SUB-TAB 1: WORKOUTS & LOGBUCH -->
             <div id="train-sub-workouts" class="space-y-4">
             <div id="training-launcher" class="space-y-3">
                 <div class="flex items-center justify-between gap-2">
-                    <h2 class="text-base font-black">Trainingspläne</h2>
+                    <h2 data-i18n="train.plans" class="text-base font-black">Trainingspläne</h2>
                     <div class="flex gap-1">
                         <button type="button" onclick="openAutopilotModal()" class="px-2 py-1.5 rounded-full surface-soft border text-[10px] font-extrabold accent-text" title="Smart Session Autopilot">🤖 Auto</button>
-                        <button type="button" onclick="openNewWorkoutModal()" class="px-2.5 py-1.5 rounded-full accent-bg text-[10px] font-extrabold">+ Neu</button>
-                        <button type="button" onclick="openTemplatesModal()" class="px-2.5 py-1.5 rounded-full surface-soft text-[10px] font-extrabold accent-text">📋 Vorlagen</button>
+                        <button type="button" onclick="openNewWorkoutModal()" data-i18n="train.new" class="px-2.5 py-1.5 rounded-full accent-bg text-[10px] font-extrabold">+ Neu</button>
+                        <button type="button" onclick="openTemplatesModal()" data-i18n="train.templates" class="px-2.5 py-1.5 rounded-full surface-soft text-[10px] font-extrabold accent-text">📋 Vorlagen</button>
                         <button type="button" onclick="openPlanImportModal()" class="px-2.5 py-1.5 rounded-full surface-soft text-[10px] font-extrabold" title="Plan-Code importieren">📥 Code</button>
                         <button type="button" onclick="openMobilityFlow()" aria-label="5-Minuten Mobility Flow starten" class="px-2 py-1.5 rounded-full surface-soft text-[10px] font-extrabold accent-text" title="5-Min Mobility Flow">🏃</button>
                     </div>
@@ -690,35 +690,195 @@
             <div id="social-panel-duels" class="hidden space-y-3"></div>
         </section>
 
-        <!-- TAB 5: MUSIK -->
+        <!-- TAB 5: MUSIK STUDIO (Spotify PKCE + Apple MusicKit + Offline Focus Beats + MP3) -->
         <section id="tab-audio" class="tab-content hidden px-4 pt-4 space-y-4">
-            <div class="grid grid-cols-3 gap-1.5 p-1 rounded-full surface-soft">
-                <button type="button" id="amode-spotify" onclick="switchAudioMode('spotify')" class="py-2 rounded-full text-[11px] font-extrabold bg-white text-zinc-950 shadow-sm">Spotify</button>
-                <button type="button" id="amode-apple" onclick="switchAudioMode('apple')" class="py-2 rounded-full text-[11px] font-extrabold text-muted">Apple Music</button>
-                <button type="button" id="amode-mp3" onclick="switchAudioMode('mp3')" class="py-2 rounded-full text-[11px] font-extrabold text-muted">MP3</button>
+            <div class="surface-card p-4 rounded-[28px] border space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <div class="text-[10px] font-bold uppercase tracking-[0.18em] accent-text">Studio Deck • Focus Audio</div>
+                        <h2 data-i18n="music.title" class="text-base font-black truncate">APEX Music Studio</h2>
+                    </div>
+                    <button type="button" onclick="toggleMusicWidgetPopup(true)" data-i18n="music.openWidget" class="px-3 py-1.5 rounded-full accent-bg text-[10px] font-black shrink-0">🎛️ Widget</button>
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                    <span id="music-spotify-badge" class="px-2 py-0.5 rounded-full surface-soft text-muted text-[9px] font-bold">Spotify Embed</span>
+                    <span id="music-apple-badge" class="px-2 py-0.5 rounded-full surface-soft text-muted text-[9px] font-bold">Apple Embed</span>
+                    <span class="px-2 py-0.5 rounded-full bg-indigo-500/20 accent-text text-[9px] font-bold">⚡ 3 Offline Beats</span>
+                </div>
             </div>
+
+            <div class="grid grid-cols-4 gap-1 p-1 rounded-full surface-soft border">
+                <button type="button" id="amode-spotify" onclick="switchAudioMode('spotify')" class="py-2 rounded-full text-[10px] font-extrabold accent-bg transition">Spotify</button>
+                <button type="button" id="amode-apple" onclick="switchAudioMode('apple')" class="py-2 rounded-full text-[10px] font-extrabold text-muted transition">Apple</button>
+                <button type="button" id="amode-mp3" onclick="switchAudioMode('mp3')" data-i18n="music.beats" class="py-2 rounded-full text-[10px] font-extrabold text-muted transition">Beats & MP3</button>
+                <button type="button" id="amode-connect" onclick="switchAudioMode('connect')" data-i18n="music.connect" class="py-2 rounded-full text-[10px] font-extrabold text-muted transition">🔗 Verbinden</button>
+            </div>
+
             <div id="audio-panel-spotify" class="surface-card p-4 rounded-[28px] border space-y-3">
+                <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                    <button type="button" onclick="selectSpotifyPreset('beast')" class="px-2.5 py-1 rounded-full surface-soft border text-[10px] font-extrabold shrink-0">🔥 Beast Mode</button>
+                    <button type="button" onclick="selectSpotifyPreset('phonk')" class="px-2.5 py-1 rounded-full surface-soft border text-[10px] font-extrabold shrink-0">⚡ Phonk PR</button>
+                    <button type="button" onclick="selectSpotifyPreset('hardstyle')" class="px-2.5 py-1 rounded-full surface-soft border text-[10px] font-extrabold shrink-0">💥 Hardstyle</button>
+                    <button type="button" onclick="selectSpotifyPreset('hiphop')" class="px-2.5 py-1 rounded-full surface-soft border text-[10px] font-extrabold shrink-0">🎤 Hip-Hop</button>
+                </div>
                 <div class="flex gap-1.5">
                     <input type="text" id="spotify-url-input" placeholder="Spotify Playlist-Link..." aria-label="Spotify Playlist-Link" class="input-field flex-1 rounded-full px-3.5 py-2 text-xs border">
-                    <button type="button" onclick="loadCustomSpotify()" class="px-4 py-2 rounded-full accent-bg text-[11px] font-extrabold">Laden</button>
+                    <button type="button" onclick="loadCustomSpotify()" class="px-4 py-2 rounded-full accent-bg text-[11px] font-extrabold shrink-0">Laden</button>
                 </div>
-                <iframe id="spotify-iframe" title="Spotify Player" class="w-full h-56 rounded-2xl border" src="https://open.spotify.com/embed/playlist/37i9dQZF1DX76Wlfdnj7AP?utm_source=generator" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
+                <iframe id="spotify-iframe" title="Spotify Player" class="w-full h-56 rounded-2xl border" src="https://open.spotify.com/embed/playlist/37i9dQZF1DX76Wlfdnj7AP?utm_source=generator&theme=0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" onclick="pinEmbedToWidget('spotify')" data-i18n="music.pinWidget" class="py-2 rounded-full surface-soft border text-[10px] font-extrabold">📌 Im Fokus-Widget anheften</button>
+                    <button type="button" onclick="switchAudioMode('connect')" class="py-2 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-400 text-[10px] font-black">💚 Spotify verbinden →</button>
+                </div>
             </div>
+
             <div id="audio-panel-apple" class="hidden surface-card p-4 rounded-[28px] border space-y-3">
+                <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                    <button type="button" onclick="selectApplePreset('pure')" class="px-2.5 py-1 rounded-full surface-soft border text-[10px] font-extrabold shrink-0">🔥 Pure Workout</button>
+                    <button type="button" onclick="selectApplePreset('hiit')" class="px-2.5 py-1 rounded-full surface-soft border text-[10px] font-extrabold shrink-0">⚡ HIIT Cardio</button>
+                    <button type="button" onclick="selectApplePreset('gym_rap')" class="px-2.5 py-1 rounded-full surface-soft border text-[10px] font-extrabold shrink-0">🎤 Gym Hip-Hop</button>
+                    <button type="button" onclick="selectApplePreset('rock')" class="px-2.5 py-1 rounded-full surface-soft border text-[10px] font-extrabold shrink-0">🎸 Hard Rock</button>
+                </div>
                 <div class="flex gap-1.5">
                     <input type="text" id="apple-url-input" placeholder="Apple Music Link..." aria-label="Apple Music Link" class="input-field flex-1 rounded-full px-3.5 py-2 text-xs border">
-                    <button type="button" onclick="loadCustomApple()" class="px-4 py-2 rounded-full accent-bg text-[11px] font-extrabold">Laden</button>
+                    <button type="button" onclick="loadCustomApple()" class="px-4 py-2 rounded-full accent-bg text-[11px] font-extrabold shrink-0">Laden</button>
                 </div>
                 <iframe id="apple-iframe" title="Apple Music Player" class="w-full h-56 rounded-2xl border" src="https://embed.music.apple.com/de/playlist/pure-workout/pl.72c56e83559946be97c66770a0f98290" allow="autoplay *; encrypted-media *; fullscreen *" loading="lazy"></iframe>
-            </div>
-            <div id="audio-panel-mp3" class="hidden surface-card p-4 rounded-[28px] border space-y-3">
-                <div class="flex items-center justify-between">
-                    <span class="text-xs font-black">Eigene MP3s</span>
-                    <label class="cursor-pointer px-3 py-1.5 rounded-full accent-bg text-[11px] font-extrabold">+ MP3<input type="file" accept="audio/*" multiple class="hidden" onchange="handleMp3Upload(event)"></label>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" onclick="pinEmbedToWidget('apple')" data-i18n="music.pinWidget" class="py-2 rounded-full surface-soft border text-[10px] font-extrabold">📌 Im Fokus-Widget anheften</button>
+                    <button type="button" onclick="switchAudioMode('connect')" class="py-2 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-400 text-[10px] font-black">🍎 Apple verbinden →</button>
                 </div>
-                <div id="mp3-list" class="space-y-1.5 text-xs"></div>
+            </div>
+
+            <div id="audio-panel-mp3" class="hidden space-y-3">
+                <div class="surface-card p-4 rounded-[28px] border space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <span data-i18n="music.offlineBeats" class="text-xs font-black">Built-in Offline Focus Beats</span>
+                        <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-[9px] font-extrabold">100% Offline</span>
+                    </div>
+                    <div id="music-beats-list" class="space-y-2"></div>
+                </div>
+                <div class="surface-card p-4 rounded-[28px] border space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-black">Eigene MP3s</span>
+                        <label class="cursor-pointer px-3 py-1.5 rounded-full accent-bg text-[11px] font-extrabold">+ MP3<input type="file" accept="audio/*" multiple class="hidden" onchange="handleMp3Upload(event)"></label>
+                    </div>
+                    <div id="mp3-list" class="space-y-1.5 text-xs"></div>
+                </div>
+            </div>
+
+            <div id="audio-panel-connect" class="hidden space-y-3">
+                <div class="surface-card p-4 rounded-[28px] border space-y-2.5 text-xs">
+                    <div class="flex items-center justify-between">
+                        <span class="font-black text-sm">💚 Spotify Direkt-Integration</span>
+                        <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-[9px] font-extrabold">PKCE OAuth 2.0</span>
+                    </div>
+                    <p class="text-[10px] text-muted leading-relaxed">Steuere Spotify live im abgerundeten Fokus-Widget (Play/Pause/Skip/Cover/Auto-Ducking). Tokens bleiben nur lokal im Browser — niemals in Backups!</p>
+                    <div class="space-y-1">
+                        <div class="text-[10px] font-bold text-muted">Redirect-URI (im Spotify Dashboard eintragen):</div>
+                        <div class="flex gap-1.5">
+                            <input type="text" id="spotify-redirect-uri" readonly aria-label="Spotify Redirect URI" class="input-field flex-1 rounded-full px-3 py-1.5 text-[10px] font-mono border">
+                            <button type="button" onclick="copySpotifyRedirectUri()" class="px-3 py-1.5 rounded-full surface-soft border text-[10px] font-extrabold shrink-0">Kopieren</button>
+                        </div>
+                    </div>
+                    <div class="flex gap-1.5">
+                        <input type="text" id="spotify-client-id" placeholder="Spotify Client-ID..." aria-label="Spotify Client ID" class="input-field flex-1 rounded-full px-3 py-1.5 text-xs font-mono border">
+                        <button type="button" onclick="saveSpotifyClientId()" class="px-3 py-1.5 rounded-full surface-soft border text-[10px] font-extrabold shrink-0">Speichern</button>
+                    </div>
+                    <button type="button" onclick="connectSpotifyPKCE()" data-i18n="music.connectSpotifyBtn" class="w-full py-2.5 rounded-full bg-emerald-500 text-slate-950 text-xs font-black">💚 Mit Spotify verbinden</button>
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button type="button" onclick="initSpotifyWebPlaybackSDK()" class="py-1.5 rounded-full surface-soft border text-[10px] font-extrabold">🎧 In-App Player</button>
+                        <button type="button" onclick="disconnectSpotify()" class="py-1.5 rounded-full surface-soft border text-[10px] font-bold text-rose-400">Trennen</button>
+                    </div>
+                    <details class="text-[10px] text-muted pt-1">
+                        <summary class="cursor-pointer font-bold accent-text">Kurzanleitung (kostenlos, 2 Minuten)</summary>
+                        <ol class="list-decimal pl-4 mt-1.5 space-y-1">
+                            <li>Gehe zu developer.spotify.com/dashboard → App erstellen.</li>
+                            <li>Obige Redirect-URI exakt hinzufügen & speichern.</li>
+                            <li>Client-ID hier eintragen → „Mit Spotify verbinden“.</li>
+                        </ol>
+                    </details>
+                </div>
+
+                <div class="surface-card p-4 rounded-[28px] border space-y-2.5 text-xs">
+                    <div class="flex items-center justify-between">
+                        <span class="font-black text-sm">🍎 Apple MusicKit JS v3</span>
+                        <span class="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-400 text-[9px] font-extrabold">Live SDK</span>
+                    </div>
+                    <p class="text-[10px] text-muted leading-relaxed">Verbinde dein Apple Music Abo direkt mit einem Developer JWT Token. Ohne Token läuft oben das Apple Music Embed Deck.</p>
+                    <div class="flex gap-1.5">
+                        <input type="password" id="apple-dev-token" placeholder="Apple MusicKit Developer JWT..." aria-label="Apple MusicKit Developer Token" class="input-field flex-1 rounded-full px-3 py-1.5 text-xs font-mono border">
+                        <button type="button" onclick="saveAppleDevToken()" class="px-3 py-1.5 rounded-full surface-soft border text-[10px] font-extrabold shrink-0">Speichern</button>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button type="button" onclick="connectAppleMusicKit()" data-i18n="music.connectAppleBtn" class="py-2 rounded-full bg-rose-500 text-white text-[10px] font-black">🍎 Mit Apple Music verbinden</button>
+                        <button type="button" onclick="disconnectAppleMusic()" class="py-2 rounded-full surface-soft border text-[10px] font-bold text-rose-400">Trennen</button>
+                    </div>
+                </div>
             </div>
         </section>
+
+        <!-- FLOATING ROUNDED MUSIC WIDGET PILL -->
+        <div id="floating-music-widget" class="hidden fixed bottom-[82px] left-3 right-[72px] max-w-[348px] mx-auto z-[45] music-widget-glass rounded-full px-2.5 py-1.5 flex items-center justify-between gap-2">
+            <button type="button" onclick="toggleMusicWidgetPopup(true)" class="flex items-center gap-2 min-w-0 flex-1 text-left">
+                <span id="fmw-art" class="shrink-0"></span>
+                <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5">
+                        <span id="fmw-eq" class="eq-bars eq-paused shrink-0"><span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span></span>
+                        <span id="fmw-title" class="text-[11px] font-black truncate">APEX Audio</span>
+                    </div>
+                    <div id="fmw-artist" class="text-[9px] text-white/65 truncate">Tippen für Widget</div>
+                </div>
+            </button>
+            <div class="flex items-center gap-1 shrink-0">
+                <button type="button" id="fmw-play-btn" onclick="musicTogglePlay()" aria-label="Play oder Pause" class="w-8 h-8 rounded-full accent-bg text-xs font-black flex items-center justify-center">▶</button>
+                <button type="button" onclick="musicNextTrack()" aria-label="Nächster Track" class="w-7 h-7 rounded-full bg-white/10 text-[10px] flex items-center justify-center">⏭</button>
+            </div>
+        </div>
+
+        <!-- EXPANDABLE ROUNDED MUSIC WIDGET POP-UP DECK -->
+        <div id="music-widget-popup" role="dialog" aria-label="Musik Widget Player" class="hidden fixed bottom-[144px] left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-[396px] z-[110] widget-pop music-widget-glass rounded-[30px] p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+                <span id="mwp-source-badge" class="px-2.5 py-0.5 rounded-full bg-white/10 text-[9px] font-mono font-extrabold tracking-wider">⚡ OFFLINE BEAT</span>
+                <button type="button" onclick="toggleMusicWidgetPopup(false)" aria-label="Widget schließen" class="w-7 h-7 rounded-full bg-white/10 text-xs font-bold">✕</button>
+            </div>
+            <div class="flex items-center gap-3">
+                <div id="mwp-art" class="shrink-0"></div>
+                <div class="min-w-0 flex-1">
+                    <div id="mwp-title" class="text-sm font-black truncate">APEX Audio Studio</div>
+                    <div id="mwp-artist" class="text-[11px] text-white/70 truncate">Wähle einen Beat oder verbinde Spotify / Apple</div>
+                </div>
+            </div>
+            <div class="space-y-1">
+                <div class="w-full h-1.5 rounded-full bg-white/15 overflow-hidden">
+                    <div id="mwp-progress-bar" class="h-full rounded-full transition-all duration-300" style="width:0%;background:linear-gradient(90deg,var(--studio-accent),var(--studio-accent-2))"></div>
+                </div>
+                <div class="flex justify-between text-[9px] font-mono text-white/60">
+                    <span id="mwp-time-cur">00:00</span>
+                    <span id="mwp-time-dur">LIVE</span>
+                </div>
+            </div>
+            <div class="flex items-center justify-center gap-4">
+                <button type="button" onclick="musicPrevTrack()" aria-label="Vorheriger Track" class="w-10 h-10 rounded-full bg-white/10 text-sm font-bold active:scale-95 transition">⏮</button>
+                <button type="button" id="mwp-play-btn" onclick="musicTogglePlay()" aria-label="Play oder Pause" class="w-14 h-14 rounded-full accent-bg text-xl font-black shadow-xl active:scale-95 transition">▶</button>
+                <button type="button" onclick="musicNextTrack()" aria-label="Nächster Track" class="w-10 h-10 rounded-full bg-white/10 text-sm font-bold active:scale-95 transition">⏭</button>
+            </div>
+            <div class="flex items-center gap-2 text-[10px] font-mono text-white/75">
+                <span>🔊</span>
+                <input type="range" id="mwp-volume" min="0" max="100" value="80" oninput="musicSetVolume(this.value)" aria-label="Lautstärke" class="flex-1 accent-indigo-400">
+                <span id="mwp-vol-val" class="w-8 text-right">80%</span>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5 text-[10px] font-extrabold">
+                <button type="button" onclick="playFocusBeat('pr_pulse')" class="py-1.5 rounded-full bg-white/10 hover:bg-white/15">🔥 PR-Pulse</button>
+                <button type="button" onclick="playFocusBeat('beta_focus')" class="py-1.5 rounded-full bg-white/10 hover:bg-white/15">🧠 Beta 14Hz</button>
+                <button type="button" onclick="playFocusBeat('lofi_recovery')" class="py-1.5 rounded-full bg-white/10 hover:bg-white/15">🌙 Recovery</button>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5 text-[10px] font-bold pt-1 border-t border-white/10">
+                <button type="button" onclick="openFocusFromMusicWidget()" data-i18n="music.openFocus" class="py-1.5 rounded-full bg-white/10">🎯 Fokus-Modus</button>
+                <button type="button" onclick="openMusicStudioFromWidget()" data-i18n="music.studio" class="py-1.5 rounded-full bg-white/10">🎵 Studio</button>
+                <button type="button" onclick="dismissMusicWidget()" data-i18n="music.dismiss" class="py-1.5 rounded-full bg-rose-500/20 text-rose-300">Ausblenden</button>
+            </div>
+        </div>
 
         <!-- FLOATING SMART KI-COACH -->
         <button type="button" onclick="document.getElementById('coach-popup').classList.toggle('hidden')" aria-label="KI-Coach öffnen oder schließen" class="fixed bottom-20 right-4 z-40 w-12 h-12 rounded-full accent-bg shadow-xl flex items-center justify-center text-xl">🤖</button>
@@ -745,11 +905,11 @@
 
         <!-- BOTTOM NAV -->
         <nav aria-label="Hauptnavigation" class="bottom-nav fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-[420px] z-30 backdrop-blur-xl bg-white/88 border border-slate-200/80 shadow-2xl rounded-[28px] px-2 py-2 grid grid-cols-5 gap-1">
-            <button type="button" id="nav-home" onclick="switchTab('home')" class="nav-btn active-nav flex flex-col items-center py-1.5 rounded-2xl text-[10px] font-bold transition"><i data-lucide="home" class="w-4 h-4"></i><span>Home</span></button>
-            <button type="button" id="nav-training" onclick="switchTab('training')" class="nav-btn text-muted flex flex-col items-center py-1.5 rounded-2xl text-[10px] font-bold transition"><i data-lucide="dumbbell" class="w-4 h-4"></i><span>Training</span></button>
-            <button type="button" id="nav-nutrition" onclick="switchTab('nutrition')" class="nav-btn text-muted flex flex-col items-center py-1.5 rounded-2xl text-[10px] font-bold transition"><i data-lucide="apple" class="w-4 h-4"></i><span>Food</span></button>
-            <button type="button" id="nav-social" onclick="switchTab('social')" class="nav-btn text-muted flex flex-col items-center py-1.5 rounded-2xl text-[10px] font-bold transition"><i data-lucide="users" class="w-4 h-4"></i><span>Buddies</span></button>
-            <button type="button" id="nav-audio" onclick="switchTab('audio')" class="nav-btn text-muted flex flex-col items-center py-1.5 rounded-2xl text-[10px] font-bold transition"><i data-lucide="music" class="w-4 h-4"></i><span>Musik</span></button>
+            <button type="button" id="nav-home" onclick="switchTab('home')" class="nav-btn active-nav flex flex-col items-center py-1.5 rounded-2xl text-[10px] font-bold transition"><i data-lucide="home" class="w-4 h-4"></i><span data-i18n="nav.home">Home</span></button>
+            <button type="button" id="nav-training" onclick="switchTab('training')" class="nav-btn text-muted flex flex-col items-center py-1.5 rounded-2xl text-[10px] font-bold transition"><i data-lucide="dumbbell" class="w-4 h-4"></i><span data-i18n="nav.training">Training</span></button>
+            <button type="button" id="nav-nutrition" onclick="switchTab('nutrition')" class="nav-btn text-muted flex flex-col items-center py-1.5 rounded-2xl text-[10px] font-bold transition"><i data-lucide="apple" class="w-4 h-4"></i><span data-i18n="nav.food">Food</span></button>
+            <button type="button" id="nav-social" onclick="switchTab('social')" class="nav-btn text-muted flex flex-col items-center py-1.5 rounded-2xl text-[10px] font-bold transition"><i data-lucide="users" class="w-4 h-4"></i><span data-i18n="nav.buddies">Buddies</span></button>
+            <button type="button" id="nav-audio" onclick="switchTab('audio')" class="nav-btn text-muted flex flex-col items-center py-1.5 rounded-2xl text-[10px] font-bold transition"><i data-lucide="music" class="w-4 h-4"></i><span data-i18n="nav.music">Musik</span></button>
         </nav>
     </div>
 
@@ -778,16 +938,101 @@
         </div>
     </div>
 
-    <!-- MODAL: EINSTELLUNGEN -->
+    <!-- MODAL: EINSTELLUNGEN, STUDIO CALIBRATION & SPRACHE -->
     <div id="settings-modal" data-modal role="dialog" aria-modal="true" aria-label="Einstellungen" class="hidden fixed inset-0 z-[105] bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
-        <div class="surface-card w-full max-w-sm rounded-[32px] border p-5 space-y-4 shadow-2xl max-h-[88vh] overflow-y-auto">
+        <div class="surface-card w-full max-w-sm rounded-[32px] border p-5 space-y-3.5 shadow-2xl max-h-[88vh] overflow-y-auto">
             <div class="flex items-center justify-between">
-                <h3 class="text-sm font-black">⚙️ Einstellungen & Integrationen</h3>
+                <h3 data-i18n="set.title" class="text-sm font-black">⚙️ Studio & Einstellungen</h3>
                 <button type="button" onclick="closeSettingsModal()" aria-label="Einstellungen schließen" class="w-7 h-7 rounded-full surface-soft text-xs font-bold">✕</button>
             </div>
 
+            <div class="grid grid-cols-3 gap-1 p-1 rounded-full surface-soft border text-[10px] font-extrabold">
+                <button type="button" id="settab-studio" onclick="switchSettingsTab('studio')" data-i18n="set.tabStudio" class="py-1.5 rounded-full accent-bg transition">🎨 Design & Sprache</button>
+                <button type="button" id="settab-gym" onclick="switchSettingsTab('gym')" data-i18n="set.tabGym" class="py-1.5 rounded-full text-muted transition">🏋️ Gym & Alerts</button>
+                <button type="button" id="settab-cloud" onclick="switchSettingsTab('cloud')" data-i18n="set.tabCloud" class="py-1.5 rounded-full text-muted transition">☁️ Cloud & KI</button>
+            </div>
+
+            <!-- PANEL 1: DESIGN, STUDIO CALIBRATION & SPRACHE -->
+            <div id="settings-panel-studio" class="space-y-3 text-xs">
+                <div class="surface-soft p-3.5 rounded-2xl space-y-2">
+                    <div data-i18n="set.language" class="text-[10px] font-bold uppercase text-muted">🌐 Sprache</div>
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button type="button" id="lang-btn-de" onclick="setAppLanguage('de')" class="py-2 rounded-2xl accent-bg text-[11px] font-black transition">🇩🇪 Deutsch</button>
+                        <button type="button" id="lang-btn-en" onclick="setAppLanguage('en')" class="py-2 rounded-2xl surface-card border text-[11px] font-bold text-muted transition">🇬🇧 English</button>
+                        <button type="button" id="lang-btn-es" onclick="setAppLanguage('es')" class="py-2 rounded-2xl surface-card border text-[11px] font-bold text-muted transition">🇪🇸 Español</button>
+                        <button type="button" id="lang-btn-fr" onclick="setAppLanguage('fr')" class="py-2 rounded-2xl surface-card border text-[11px] font-bold text-muted transition">🇫🇷 Français</button>
+                    </div>
+                </div>
+
+                <div class="surface-soft p-3.5 rounded-2xl space-y-2">
+                    <div data-i18n="set.studioTheme" class="text-[10px] font-bold uppercase text-muted">🎨 Story-Card Studio Theme</div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" id="theme-preset-obsidian" onclick="selectStudioThemePreset('obsidian')" class="p-2.5 rounded-2xl border text-left font-black text-[11px] text-white transition" style="background:linear-gradient(135deg,#060812,#12122E,#6366F1)">🌌 Obsidian</button>
+                        <button type="button" id="theme-preset-gold" onclick="selectStudioThemePreset('gold')" class="p-2.5 rounded-2xl border text-left font-black text-[11px] text-white transition" style="background:linear-gradient(135deg,#090806,#211808,#FACC15)">🏆 Gold</button>
+                        <button type="button" id="theme-preset-crimson" onclick="selectStudioThemePreset('crimson')" class="p-2.5 rounded-2xl border text-left font-black text-[11px] text-white transition" style="background:linear-gradient(135deg,#0B0609,#250C17,#F43F5E)">🔥 Thermal</button>
+                        <button type="button" id="theme-preset-emerald" onclick="selectStudioThemePreset('emerald')" class="p-2.5 rounded-2xl border text-left font-black text-[11px] text-white transition" style="background:linear-gradient(135deg,#040C09,#0B251B,#10B981)">💚 Emerald</button>
+                    </div>
+                </div>
+
+                <div class="surface-soft p-3.5 rounded-2xl space-y-2.5">
+                    <div data-i18n="set.customColors" class="text-[10px] font-bold uppercase text-muted">🖌️ Eigene Hintergrund- & Akzentfarbe</div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <label class="space-y-1 text-[10px] font-bold text-muted">
+                            <span data-i18n="set.bgColor">Hintergrund</span>
+                            <input type="color" id="theme-custom-bg" value="#060812" oninput="setCustomThemeColor('customBg', this.value)" class="w-full h-8 rounded-xl border cursor-pointer bg-transparent">
+                        </label>
+                        <label class="space-y-1 text-[10px] font-bold text-muted">
+                            <span data-i18n="set.accentColor">Akzent</span>
+                            <input type="color" id="theme-custom-accent" value="#6366F1" oninput="setCustomThemeColor('customAccent', this.value)" class="w-full h-8 rounded-xl border cursor-pointer bg-transparent">
+                        </label>
+                    </div>
+                    <div class="flex items-center justify-between gap-1 pt-0.5">
+                        <div class="flex gap-1">
+                            <button type="button" onclick="setCustomThemeColor('customBg','#000000')" aria-label="Reines OLED Schwarz" class="w-5 h-5 rounded-full border border-white/30" style="background:#000000"></button>
+                            <button type="button" onclick="setCustomThemeColor('customBg','#060812')" aria-label="Obsidian Blau" class="w-5 h-5 rounded-full border border-white/30" style="background:#060812"></button>
+                            <button type="button" onclick="setCustomThemeColor('customBg','#0A1214')" aria-label="Petrol Schwarz" class="w-5 h-5 rounded-full border border-white/30" style="background:#0A1214"></button>
+                            <button type="button" onclick="setCustomThemeColor('customBg','#130B17')" aria-label="Pflaume Schwarz" class="w-5 h-5 rounded-full border border-white/30" style="background:#130B17"></button>
+                        </div>
+                        <div class="flex gap-1">
+                            <button type="button" onclick="setCustomThemeColor('customAccent','#6366F1')" aria-label="Indigo" class="w-5 h-5 rounded-full border border-white/30" style="background:#6366F1"></button>
+                            <button type="button" onclick="setCustomThemeColor('customAccent','#38BDF8')" aria-label="Cyan" class="w-5 h-5 rounded-full border border-white/30" style="background:#38BDF8"></button>
+                            <button type="button" onclick="setCustomThemeColor('customAccent','#FACC15')" aria-label="Gold" class="w-5 h-5 rounded-full border border-white/30" style="background:#FACC15"></button>
+                            <button type="button" onclick="setCustomThemeColor('customAccent','#F43F5E')" aria-label="Crimson" class="w-5 h-5 rounded-full border border-white/30" style="background:#F43F5E"></button>
+                            <button type="button" onclick="setCustomThemeColor('customAccent','#10B981')" aria-label="Emerald" class="w-5 h-5 rounded-full border border-white/30" style="background:#10B981"></button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="surface-soft p-3.5 rounded-2xl space-y-2.5">
+                    <div data-i18n="set.darkCalib" class="text-[10px] font-bold uppercase text-muted">🌑 Dark-Mode Feinkalibrierung</div>
+                    <label class="flex items-center justify-between gap-2 font-bold">
+                        <span data-i18n="set.darkMode">Dark Mode aktiv</span>
+                        <input type="checkbox" id="theme-dark-toggle" onchange="toggleDarkMode()" class="accent-indigo-500 w-4 h-4">
+                    </label>
+                    <label class="block space-y-1 text-[10px] font-bold text-muted">
+                        <div class="flex justify-between"><span data-i18n="set.oledDepth">OLED-Schwarztiefe</span><span id="theme-oled-val" class="font-mono">55%</span></div>
+                        <input type="range" id="theme-oled-slider" min="0" max="100" value="55" oninput="updateThemeSlider('oledDepth', this.value)" class="w-full accent-indigo-500">
+                    </label>
+                    <label class="block space-y-1 text-[10px] font-bold text-muted">
+                        <div class="flex justify-between"><span data-i18n="set.cardContrast">Karten-Kontrast & Glas</span><span id="theme-contrast-val" class="font-mono">74%</span></div>
+                        <input type="range" id="theme-contrast-slider" min="40" max="100" value="74" oninput="updateThemeSlider('cardContrast', this.value)" class="w-full accent-indigo-500">
+                    </label>
+                    <label class="block space-y-1 text-[10px] font-bold text-muted">
+                        <div class="flex justify-between"><span data-i18n="set.glowIntensity">Studio-Spotlight Glow</span><span id="theme-glow-val" class="font-mono">72%</span></div>
+                        <input type="range" id="theme-glow-slider" min="0" max="100" value="72" oninput="updateThemeSlider('glowIntensity', this.value)" class="w-full accent-indigo-500">
+                    </label>
+                    <label class="flex items-center justify-between gap-2 font-bold">
+                        <span data-i18n="set.studioGrid">Story-Card Grid-Textur</span>
+                        <input type="checkbox" id="theme-grid-toggle" onchange="toggleStudioGrid(this.checked)" class="accent-indigo-500 w-4 h-4">
+                    </label>
+                    <button type="button" onclick="resetThemeCalibration()" data-i18n="set.resetTheme" class="w-full py-2 rounded-full surface-card border text-[11px] font-extrabold">↺ Auf Obsidian-Standard zurücksetzen</button>
+                </div>
+            </div>
+
+            <!-- PANEL 2: GYM KOMFORT & ERINNERUNGEN -->
+            <div id="settings-panel-gym" class="hidden space-y-3">
             <div class="surface-soft p-3.5 rounded-2xl space-y-2.5 text-xs">
-                <div class="text-[10px] font-bold uppercase text-muted">Gym-Komfort & Wochenziel</div>
+                <div data-i18n="set.gymComfort" class="text-[10px] font-bold uppercase text-muted">Gym-Komfort & Wochenziel</div>
                 <label class="flex items-center justify-between gap-2 font-bold">
                     <span>Haptisches Feedback (Vibration)</span>
                     <input type="checkbox" id="set-haptics" class="accent-indigo-500 w-4 h-4">
@@ -815,12 +1060,12 @@
                         <option value="lb">Pfund (lb)</option>
                     </select>
                 </label>
-                <button type="button" onclick="saveAppPreferences()" class="w-full py-2 rounded-full accent-bg text-xs font-extrabold">Optionen speichern</button>
+                <button type="button" onclick="saveAppPreferences()" data-i18n="set.saveOptions" class="w-full py-2 rounded-full accent-bg text-xs font-extrabold">Optionen speichern</button>
                 <button type="button" onclick="closeSettingsModal();openOnboardingModal()" class="w-full py-2 rounded-full surface-card border text-xs font-extrabold accent-text">👤 Profil & Onboarding-Assistent</button>
             </div>
 
             <div class="surface-soft p-3.5 rounded-2xl space-y-2.5 text-xs">
-                <div class="text-[10px] font-bold uppercase text-muted">🔔 Erinnerungen (PWA Notifications)</div>
+                <div data-i18n="set.reminders" class="text-[10px] font-bold uppercase text-muted">🔔 Erinnerungen (PWA Notifications)</div>
                 <label class="flex items-center justify-between gap-2 font-bold">
                     <span>Erinnerungen aktivieren</span>
                     <input type="checkbox" id="rem-enabled" class="accent-indigo-500 w-4 h-4">
@@ -835,7 +1080,10 @@
                     <button type="button" onclick="sendTestReminder()" class="py-1.5 rounded-full surface-card border text-[10px] font-bold">Test-Hinweis</button>
                 </div>
             </div>
+            </div>
 
+            <!-- PANEL 3: CLOUD & KI -->
+            <div id="settings-panel-cloud" class="hidden space-y-3">
             <div class="surface-soft p-3.5 rounded-2xl space-y-2 text-xs">
                 <div class="text-[10px] font-bold uppercase text-muted">✨ Gemini KI-Coach (optional)</div>
                 <p class="text-[10px] text-muted">Key wird nur lokal gespeichert und niemals in Backups exportiert. Ohne Key arbeitet der Smart Offline-Coach.</p>
@@ -882,6 +1130,7 @@
                     <pre id="supabase-sql-box" class="mt-2 p-2 rounded-xl bg-slate-950 text-slate-200 text-[9px] font-mono overflow-x-auto max-h-36"></pre>
                     <button type="button" onclick="copySupabaseSql()" class="mt-1.5 w-full py-1.5 rounded-full surface-card border text-[10px] font-bold">📋 SQL kopieren</button>
                 </details>
+            </div>
             </div>
         </div>
     </div>
@@ -1043,22 +1292,23 @@
     </div>
 
     <!-- MODAL: VOLLBILD WORKOUT FOKUSMODUS -->
-    <div id="focus-mode-modal" data-modal role="dialog" aria-modal="true" aria-label="Workout Fokus-Modus" class="hidden fixed inset-0 z-[95] bg-[#0B0814] text-white flex flex-col justify-between p-4 overflow-y-auto">
+    <div id="focus-mode-modal" data-modal role="dialog" aria-modal="true" aria-label="Workout Fokus-Modus" class="hidden fixed inset-0 z-[95] bg-[#060812] text-white flex flex-col justify-between p-4 overflow-y-auto">
         <div class="max-w-md w-full mx-auto flex items-center justify-between gap-2">
-            <div class="min-w-0">
+            <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-1.5">
-                    <span class="text-[10px] font-bold uppercase tracking-widest text-purple-300">Fokus-Modus</span>
-                    <span id="fm-wakelock-badge" class="hidden px-1.5 py-0.5 rounded-full bg-amber-400/20 text-amber-200 text-[9px] font-bold">🔆 Display aktiv</span>
+                    <span data-i18n="focus.title" class="text-[10px] font-bold uppercase tracking-widest text-purple-300 whitespace-nowrap">Fokus-Modus</span>
+                    <span id="fm-wakelock-badge" title="Display aktiv" class="hidden px-1.5 py-0.5 rounded-full bg-amber-400/20 text-amber-200 text-[9px] font-bold whitespace-nowrap">🔆</span>
                 </div>
                 <div id="fm-wo-title" class="text-sm font-black truncate">Workout</div>
             </div>
             <div class="flex gap-1 shrink-0">
-                <button type="button" onclick="openJointGuardModal()" aria-label="Gelenk-Schutz" title="Gelenk zwickt?" class="px-2 py-1.5 rounded-full bg-white/10 text-[11px] font-bold">🩹</button>
-                <button type="button" id="fm-voice-btn" onclick="toggleVoiceWorkoutLogger()" aria-label="Spracheingabe" title="Sprach-Logger" class="px-2 py-1.5 rounded-full bg-white/10 text-[11px] font-bold">🎙️</button>
-                <button type="button" onclick="openExerciseInfoModal()" aria-label="Technik-Tipps" class="px-2 py-1.5 rounded-full bg-white/10 text-[11px] font-bold" title="Technik">ℹ️</button>
-                <button type="button" onclick="openPlateModalFromFocus()" aria-label="Hantelscheiben-Rechner" class="px-2 py-1.5 rounded-full bg-white/10 text-[11px] font-bold" title="Scheiben">🏋️</button>
-                <button type="button" onclick="swapCurrentExercise()" aria-label="Übung tauschen" class="px-2 py-1.5 rounded-full bg-white/10 text-[11px] font-bold">🔄</button>
-                <button type="button" onclick="closeFocusMode()" class="px-2.5 py-1.5 rounded-full bg-white/10 text-[11px] font-bold">Liste</button>
+                <button type="button" onclick="toggleFocusCustomizePopup()" aria-label="Fokus-Modus anpassen" title="Fokus-Modus anpassen" class="w-7 h-7 rounded-full bg-white/15 border border-white/15 text-[11px] font-bold flex items-center justify-center">🎛️</button>
+                <button type="button" onclick="openJointGuardModal()" aria-label="Gelenk-Schutz" title="Gelenk zwickt?" class="w-7 h-7 rounded-full bg-white/10 text-[11px] font-bold flex items-center justify-center">🩹</button>
+                <button type="button" id="fm-voice-btn" onclick="toggleVoiceWorkoutLogger()" aria-label="Spracheingabe" title="Sprach-Logger" class="w-7 h-7 rounded-full bg-white/10 text-[11px] font-bold flex items-center justify-center">🎙️</button>
+                <button type="button" onclick="openExerciseInfoModal()" aria-label="Technik-Tipps" class="w-7 h-7 rounded-full bg-white/10 text-[11px] font-bold flex items-center justify-center" title="Technik">ℹ️</button>
+                <button type="button" onclick="openPlateModalFromFocus()" aria-label="Hantelscheiben-Rechner" class="w-7 h-7 rounded-full bg-white/10 text-[11px] font-bold flex items-center justify-center" title="Scheiben">🏋️</button>
+                <button type="button" onclick="swapCurrentExercise()" aria-label="Übung tauschen" class="w-7 h-7 rounded-full bg-white/10 text-[11px] font-bold flex items-center justify-center">🔄</button>
+                <button type="button" onclick="closeFocusMode()" data-i18n="focus.list" class="px-2.5 h-7 rounded-full bg-white/10 text-[10px] font-bold whitespace-nowrap">Liste</button>
             </div>
         </div>
         <div class="max-w-md w-full mx-auto text-center space-y-2.5 my-auto py-2">
@@ -1073,7 +1323,7 @@
                 <button type="button" id="fm-rpe-btn" onclick="cycleFocusSetRPE()" aria-label="RPE einstellen" class="px-2.5 py-0.5 rounded-full border border-violet-400/40 bg-violet-500/15 text-[11px] font-mono font-bold">RPE —</button>
             </div>
             <div>
-                <div id="fm-superset-badge" class="hidden inline-block mb-1 px-2.5 py-0.5 rounded-full bg-violet-500/25 border border-violet-400/45 text-violet-200 text-[10px] font-extrabold"></div>
+                <div id="fm-superset-badge" class="hidden mb-1 px-2.5 py-0.5 rounded-full bg-violet-500/25 border border-violet-400/45 text-violet-200 text-[10px] font-extrabold"></div>
                 <h2 id="fm-ex-name" class="text-2xl font-black leading-tight">Bankdrücken</h2>
                 <div id="fm-last-perf" class="text-xs font-mono text-purple-200/80 mt-0.5"></div>
                 <button type="button" id="fm-progression-btn" onclick="applyProgressionInFocus()" class="hidden mt-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/45 text-emerald-300 text-[10px] font-extrabold"></button>
@@ -1099,25 +1349,46 @@
             </div>
             <div id="fm-ghost-bar" class="bg-white/5 border border-white/10 rounded-2xl px-3 py-2 text-[10px] space-y-1 text-left"></div>
             <div class="bg-purple-500/10 border border-purple-500/35 rounded-[24px] p-3 space-y-1">
-                <div class="flex items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-purple-300 flex-wrap">
-                    <span id="fm-rest-status">Pausen-Stoppuhr bereit</span>
+                <div class="flex items-center justify-center gap-1 text-[10px] font-bold uppercase tracking-wider text-purple-300 flex-wrap">
+                    <span id="fm-rest-status" data-i18n="focus.restReady">Pausen-Stoppuhr bereit</span>
+                    <button type="button" onclick="adjustFocusRestTarget(-15)" aria-label="Pause minus 15 Sekunden" class="px-1.5 py-0.5 rounded-full bg-white/10 font-mono text-[9px] font-bold">−15s</button>
                     <button type="button" id="fm-rest-target-btn" onclick="cycleFocusRestPreset()" class="px-2 py-0.5 rounded-full bg-white/10 text-cyan-200 font-mono text-[9px] font-bold">⏱️ Ziel 90s</button>
-                    <span class="px-2 py-0.5 rounded-full bg-pink-500/25 text-pink-200 font-mono">🔥 <span id="fm-kcal-burned">0</span> kcal</span>
+                    <button type="button" onclick="adjustFocusRestTarget(15)" aria-label="Pause plus 15 Sekunden" class="px-1.5 py-0.5 rounded-full bg-white/10 font-mono text-[9px] font-bold">+15s</button>
+                    <span id="fm-kcal-pill" class="px-2 py-0.5 rounded-full bg-pink-500/25 text-pink-200 font-mono">🔥 <span id="fm-kcal-burned">0</span> kcal</span>
                 </div>
                 <div id="fm-rest-clock" class="font-mono text-4xl font-black tabular-nums">00:00</div>
             </div>
-            <div class="bg-white/5 border border-white/10 rounded-2xl px-3 py-2 flex items-center justify-between gap-2">
+            <div id="fm-tempo-card" class="bg-white/5 border border-white/10 rounded-2xl px-3 py-2 flex items-center justify-between gap-2">
                 <div class="flex items-center gap-1.5 min-w-0">
                     <button type="button" id="fm-tempo-btn" onclick="toggleTempoCoach()" class="px-2.5 py-1 rounded-full bg-white/10 text-[10px] font-extrabold shrink-0">🎵 Tempo</button>
                     <button type="button" id="fm-tempo-preset-btn" onclick="cycleTempoPreset()" class="px-2 py-1 rounded-full bg-white/10 font-mono text-[10px] font-bold text-purple-200 shrink-0">3-1-1-0</button>
                 </div>
                 <div id="fm-tempo-phase" class="text-[10px] font-bold text-cyan-200 truncate">Bereit (Hypertrophie)</div>
             </div>
-            <button type="button" onclick="completeFocusSet()" class="w-full py-3.5 rounded-full accent-bg text-sm font-black shadow-xl">✓ Satz beenden & Pause starten</button>
+            <div id="fm-music-widget" class="text-left"></div>
+            <button type="button" onclick="completeFocusSet()" data-i18n="focus.completeSet" class="w-full py-3.5 rounded-full accent-bg text-sm font-black shadow-xl">✓ Satz beenden & Pause starten</button>
         </div>
         <div class="max-w-md w-full mx-auto grid grid-cols-2 gap-2 pt-1">
-            <button type="button" onclick="resetFocusRest()" class="py-2.5 rounded-full bg-white/10 text-xs font-bold">Pause reset</button>
-            <button type="button" onclick="finishActiveWorkout()" class="py-2.5 rounded-full bg-white/15 text-xs font-bold">Workout beenden</button>
+            <button type="button" onclick="resetFocusRest()" data-i18n="focus.restReset" class="py-2.5 rounded-full bg-white/10 text-xs font-bold">Pause reset</button>
+            <button type="button" onclick="finishActiveWorkout()" data-i18n="focus.finishWo" class="py-2.5 rounded-full bg-white/15 text-xs font-bold">Workout beenden</button>
+        </div>
+
+        <!-- ROUNDED FOCUS CUSTOMIZE POP-UP -->
+        <div id="focus-customize-popup" role="dialog" aria-label="Fokus-Modus anpassen" class="hidden fixed inset-x-4 bottom-6 max-w-sm mx-auto z-[109] widget-pop surface-card rounded-[30px] border p-4 shadow-2xl space-y-2.5 text-left">
+            <div class="flex items-center justify-between">
+                <h4 data-i18n="focus.customizeTitle" class="text-xs font-black">🎛️ Fokus-Modus anpassen</h4>
+                <button type="button" onclick="toggleFocusCustomizePopup(false)" aria-label="Schließen" class="w-7 h-7 rounded-full surface-soft text-xs font-bold">✕</button>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5 text-[11px] font-bold">
+                <label class="flex items-center justify-between gap-2 surface-soft px-2.5 py-2 rounded-2xl"><span>🎵 Musik-Widget</span><input type="checkbox" id="fmod-musicWidget" onchange="toggleFocusModule('musicWidget', this.checked)" class="accent-indigo-500 w-4 h-4"></label>
+                <label class="flex items-center justify-between gap-2 surface-soft px-2.5 py-2 rounded-2xl"><span>👻 Ghost-PR</span><input type="checkbox" id="fmod-ghostRace" onchange="toggleFocusModule('ghostRace', this.checked)" class="accent-indigo-500 w-4 h-4"></label>
+                <label class="flex items-center justify-between gap-2 surface-soft px-2.5 py-2 rounded-2xl"><span>🎼 Tempo-Coach</span><input type="checkbox" id="fmod-tempoCoach" onchange="toggleFocusModule('tempoCoach', this.checked)" class="accent-indigo-500 w-4 h-4"></label>
+                <label class="flex items-center justify-between gap-2 surface-soft px-2.5 py-2 rounded-2xl"><span>🎙️ Voice-Button</span><input type="checkbox" id="fmod-voiceBtn" onchange="toggleFocusModule('voiceBtn', this.checked)" class="accent-indigo-500 w-4 h-4"></label>
+                <label class="flex items-center justify-between gap-2 surface-soft px-2.5 py-2 rounded-2xl"><span>📈 Progression</span><input type="checkbox" id="fmod-progression" onchange="toggleFocusModule('progression', this.checked)" class="accent-indigo-500 w-4 h-4"></label>
+                <label class="flex items-center justify-between gap-2 surface-soft px-2.5 py-2 rounded-2xl"><span>🔥 Live-kcal</span><input type="checkbox" id="fmod-liveKcal" onchange="toggleFocusModule('liveKcal', this.checked)" class="accent-indigo-500 w-4 h-4"></label>
+                <label class="flex items-center justify-between gap-2 surface-soft px-2.5 py-2 rounded-2xl"><span>🔉 Auto-Ducking</span><input type="checkbox" id="fmod-audioDuckOnRest" onchange="toggleFocusModule('audioDuckOnRest', this.checked)" class="accent-indigo-500 w-4 h-4"></label>
+                <label class="flex items-center justify-between gap-2 surface-soft px-2.5 py-2 rounded-2xl"><span>⏱️ Auto-Pause</span><input type="checkbox" id="fmod-autoStartRest" onchange="toggleFocusModule('autoStartRest', this.checked)" class="accent-indigo-500 w-4 h-4"></label>
+            </div>
         </div>
     </div>
 
