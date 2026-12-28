@@ -82,7 +82,16 @@ export function createDefaultState() {
       goal: 'maintain',
       level: 'intermediate',
       trainingDays: 4,
-      plan: 'pro'
+      plan: 'pro',
+      targetWeight: null
+    },
+    healthMetrics: {
+      restingHr: null,
+      hrvMs: null,
+      sleepHours: null,
+      lastSyncAt: null,
+      source: '',
+      hrHistory: []
     },
     streak: 1,
     lastWorkoutDate: null,
@@ -159,7 +168,9 @@ export function createDefaultState() {
       uiMode: 'simple',
       lang: 'de',
       theme: { ...DEFAULT_THEME_SETTINGS },
-      focusModules: { ...DEFAULT_FOCUS_MODULES }
+      focusModules: { ...DEFAULT_FOCUS_MODULES },
+      health: { maxHr: 190, showHrInFocus: true },
+      lastBackupAt: 0
     },
     matches: [],
     challenges: [],
@@ -302,6 +313,18 @@ export function migrateStateShape() {
     if (!state.profile.level) state.profile.level = 'intermediate';
     if (!Number.isFinite(Number(state.profile.trainingDays))) state.profile.trainingDays = Number(state.settings?.weeklyGoalWorkouts) || 4;
     if (state.profile.plan !== 'free' && state.profile.plan !== 'pro') state.profile.plan = 'pro';
+    if (state.profile.targetWeight !== null && state.profile.targetWeight !== undefined) {
+      const tw = Number(state.profile.targetWeight);
+      state.profile.targetWeight = Number.isFinite(tw) && tw >= 30 && tw <= 250 ? tw : null;
+    } else {
+      state.profile.targetWeight = null;
+    }
+  }
+  if (!state.healthMetrics || typeof state.healthMetrics !== 'object') {
+    state.healthMetrics = { restingHr: null, hrvMs: null, sleepHours: null, lastSyncAt: null, source: '', hrHistory: [] };
+  } else {
+    if (!Array.isArray(state.healthMetrics.hrHistory)) state.healthMetrics.hrHistory = [];
+    if (typeof state.healthMetrics.source !== 'string') state.healthMetrics.source = '';
   }
   if (!state.quests || typeof state.quests !== 'object') {
     state.quests = { xp: 0, claimedDaily: {}, claimedWeekly: {} };
@@ -378,6 +401,13 @@ export function migrateStateShape() {
     if (!VALID_LANGS.includes(state.settings.lang)) state.settings.lang = 'de';
     state.settings.theme = normalizeThemeSettings(state.settings.theme);
     state.settings.focusModules = normalizeFocusModules(state.settings.focusModules);
+    if (!state.settings.health || typeof state.settings.health !== 'object') {
+      state.settings.health = { maxHr: 190, showHrInFocus: true };
+    } else {
+      state.settings.health.maxHr = Math.round(clampNum(state.settings.health.maxHr, 120, 220, 190));
+      state.settings.health.showHrInFocus = state.settings.health.showHrInFocus !== false;
+    }
+    if (!Number.isFinite(Number(state.settings.lastBackupAt))) state.settings.lastBackupAt = 0;
   }
   if (!state.readiness || typeof state.readiness !== 'object') {
     state.readiness = { sleep: 8, energy: 8, fresh: 8 };

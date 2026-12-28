@@ -1,5 +1,5 @@
 {
-  "appId": "de.apexgym.app",
+  "appId": "com.apexgym.app",
   "appName": "APEX GYM",
   "webDir": "dist",
   "bundledWebRuntime": false,
@@ -9,7 +9,16 @@
   "plugins": {
     "SplashScreen": {
       "launchShowDuration": 900,
-      "backgroundColor": "#0F0B1E"
+      "backgroundColor": "#060812",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#060812"
+    },
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_icon_config_sample",
+      "iconColor": "#6366F1"
     }
   }
 }

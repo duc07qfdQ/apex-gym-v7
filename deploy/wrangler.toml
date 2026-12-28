@@ -1,0 +1,11 @@
+name = "apex-gym-edge-proxy"
+main = "cloudflare-worker-proxy.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+APP_NAME = "APEX GYM"
+
+# Set secrets via CLI (never commit keys):
+#   wrangler secret put GEMINI_API_KEY
+#   wrangler secret put SPOTIFY_CLIENT_ID
+#   wrangler secret put SPOTIFY_CLIENT_SECRET

@@ -42,6 +42,25 @@ body {
   -webkit-tap-highlight-color: transparent;
   letter-spacing: -0.015em;
   position: relative;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: calc(7rem + env(safe-area-inset-bottom));
+}
+
+.bottom-nav {
+  bottom: calc(0.75rem + env(safe-area-inset-bottom)) !important;
+}
+
+@keyframes hrPulse {
+  0%, 100% { transform: scale(1); opacity: 0.9; }
+  50% { transform: scale(1.38); opacity: 1; }
+}
+
+.hr-pulse-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  display: inline-block;
+  animation: hrPulse 0.9s ease-in-out infinite;
 }
 
 .font-mono {

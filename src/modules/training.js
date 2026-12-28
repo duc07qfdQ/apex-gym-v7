@@ -39,6 +39,40 @@ let switchTabFn = () => {};
 let onHeatmapChanged = () => {};
 let onRestCueDuckFn = () => {};
 let onFocusModeOpenFn = () => {};
+let onWorkoutSetBroadcastFn = () => {};
+let onProChartRenderFn = null;
+let historyQuery = '';
+let historyFilter = 'all'; // 'all' | '7d' | '30d' | 'prs'
+const DEFAULT_DOC_TITLE = 'APEX GYM — Complete Master Edition';
+
+function syncLockScreenRestTitle(secElapsed, targetSec, exName, active = true) {
+  if (typeof document === 'undefined') return;
+  if (!active) {
+    document.title = DEFAULT_DOC_TITLE;
+    return;
+  }
+  const left = Math.max(0, (Number(targetSec) || 90) - (Number(secElapsed) || 0));
+  const mm = String(Math.floor(left / 60)).padStart(2, '0');
+  const ss = String(left % 60).padStart(2, '0');
+  document.title = left > 0 ? `⏱️ ${mm}:${ss} • ${exName || 'Pause'} | APEX` : `🔥 GO! ${exName || ''} | APEX`;
+}
+
+export function setHistorySearch(q = '') {
+  historyQuery = String(q || '').trim().toLowerCase();
+  renderWorkoutHistory();
+}
+
+export function setHistoryFilter(f = 'all') {
+  historyFilter = ['all', '7d', '30d', 'prs'].includes(f) ? f : 'all';
+  ['all', '7d', '30d', 'prs'].forEach((k) => {
+    const btn = document.getElementById(`hist-f-${k}`);
+    if (!btn) return;
+    btn.className = k === historyFilter
+      ? 'px-2.5 py-1 rounded-full accent-bg text-[10px] font-black transition'
+      : 'px-2.5 py-1 rounded-full surface-soft text-[10px] font-bold text-muted transition';
+  });
+  renderWorkoutHistory();
+}
 
 const DEFAULT_FMODS = {
   musicWidget: true,
@@ -202,13 +236,15 @@ function getLatestBodyWeight() {
 }
 let activeSessionListener = () => {};
 
-export function configureTraining({ showToast, switchTab, onActiveSessionChange, onHeatmapChanged: hmCb, onRestCueDuck, onFocusModeOpen }) {
+export function configureTraining({ showToast, switchTab, onActiveSessionChange, onHeatmapChanged: hmCb, onRestCueDuck, onFocusModeOpen, onWorkoutSetBroadcast, onProChartRender }) {
   if (typeof showToast === 'function') toastFn = showToast;
   if (typeof switchTab === 'function') switchTabFn = switchTab;
   if (typeof onActiveSessionChange === 'function') activeSessionListener = onActiveSessionChange;
   if (typeof hmCb === 'function') onHeatmapChanged = hmCb;
   if (typeof onRestCueDuck === 'function') onRestCueDuckFn = onRestCueDuck;
   if (typeof onFocusModeOpen === 'function') onFocusModeOpenFn = onFocusModeOpen;
+  if (typeof onWorkoutSetBroadcast === 'function') onWorkoutSetBroadcastFn = onWorkoutSetBroadcast;
+  if (typeof onProChartRender === 'function') onProChartRenderFn = onProChartRender;
   setWakeLockStatusListener((active) => {
     const badge = document.getElementById('fm-wakelock-badge');
     if (badge) {
@@ -1202,6 +1238,7 @@ export function toggleActiveSet(eIdx, sIdx) {
       vibrate([25], state.settings?.haptics !== false);
       toastFn(`✓ Satz erledigt (+${calcSetKcal(s)} kcal)!`);
     }
+    try { onWorkoutSetBroadcastFn({ exercise: ex.name, weight: s.w, reps: s.r, isPR: Boolean(pr.isPR && Number(s.w) > 0) }); } catch {}
   } else {
     s.isPR = false;
     refreshSessionPRFlags(ex);
@@ -1323,7 +1360,14 @@ export function openPlateModalFromFocus() {
 function fireRestDoneNotification(sec) {
   try {
     if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-      new Notification('APEX GYM ⏱️', { body: `${sec}s Pause vorbei – nächster Satz!` });
+      const body = `${sec}s Pause vorbei – nächster Satz!`;
+      if (typeof navigator !== 'undefined' && navigator.serviceWorker?.ready) {
+        navigator.serviceWorker.ready
+          .then((reg) => reg.showNotification('APEX GYM ⏱️', { body, tag: 'apex-rest-timer', renotify: true, vibrate: [90, 40, 90] }))
+          .catch(() => { try { new Notification('APEX GYM ⏱️', { body }); } catch {} });
+      } else {
+        new Notification('APEX GYM ⏱️', { body });
+      }
     }
   } catch {}
 }
@@ -1333,9 +1377,11 @@ export function syncFocusRestFromClock() {
   const elapsed = Math.max(0, Math.floor((Date.now() - fmRestStartedAt) / 1000));
   const prevSec = fmRestSec;
   fmRestSec = elapsed;
-  const curTarget = getExRestSec(activeSession?.exercises?.[fmEx]);
+  const curEx = activeSession?.exercises?.[fmEx];
+  const curTarget = getExRestSec(curEx);
   const statusEl = document.getElementById('fm-rest-status');
   updateFocusRestUI();
+  syncLockScreenRestTitle(elapsed, curTarget, curEx?.name || '', true);
 
   if (!fmRestNotified && curTarget >= 10 && elapsed >= curTarget - 3 && elapsed < curTarget && elapsed !== prevSec) {
     try { onRestCueDuckFn(900); } catch {}
@@ -1370,6 +1416,7 @@ export function resetFocusRest() {
   fmRestStartedAt = null;
   fmRestNotified = false;
   fmRestSec = 0;
+  syncLockScreenRestTitle(0, 0, '', false);
   const statusEl = document.getElementById('fm-rest-status');
   if (statusEl) statusEl.textContent = 'Pausen-Stoppuhr bereit';
   updateFocusRestUI();
@@ -1408,6 +1455,7 @@ export function completeFocusSet() {
   } else {
     vibrate([25], state.settings?.haptics !== false);
   }
+  try { onWorkoutSetBroadcastFn({ exercise: ex.name, weight: setObj.w, reps: setObj.r, isPR: isNewPR }); } catch {}
   if (getFocusModules().autoStartRest !== false) {
     startFocusRest();
   } else {
@@ -1754,6 +1802,10 @@ export function renderExerciseProgress() {
   }
 
   if (chartBox) {
+    if (onProChartRenderFn && selectedProgressEx) {
+      onProChartRenderFn(selectedProgressEx);
+      return;
+    }
     const pts = getExerciseProgressSeries(selectedProgressEx);
     if (!pts.length) {
       chartBox.innerHTML = `<div class="text-[11px] text-muted text-center py-6">Keine Daten für diese Übung.</div>`;
@@ -1797,14 +1849,37 @@ export function renderWorkoutHistory() {
   const box = document.getElementById('workout-history-list');
   const countEl = document.getElementById('workout-history-count');
   if (!box) return;
-  const history = Array.isArray(state.workoutHistory) ? state.workoutHistory : [];
-  if (countEl) countEl.textContent = `${history.length} Sessions`;
-  if (!history.length) {
+  const allHistory = Array.isArray(state.workoutHistory) ? state.workoutHistory : [];
+  const cutoffTs = historyFilter === '7d'
+    ? Date.now() - 7 * 86400000
+    : historyFilter === '30d'
+      ? Date.now() - 30 * 86400000
+      : 0;
+  const history = allHistory.filter((w) => {
+    if (!w) return false;
+    if (historyFilter === 'prs' && !(Number(w.prCount) > 0)) return false;
+    if (cutoffTs > 0) {
+      const wTs = Number(w.ts) || Date.parse(w.date) || 0;
+      if (wTs && wTs < cutoffTs) return false;
+    }
+    if (historyQuery) {
+      const nameHit = String(w.name || '').toLowerCase().includes(historyQuery);
+      const exHit = (w.exercises || []).some((ex) => String(ex.name || '').toLowerCase().includes(historyQuery));
+      if (!nameHit && !exHit) return false;
+    }
+    return true;
+  });
+  if (countEl) countEl.textContent = history.length === allHistory.length ? `${allHistory.length} Sessions` : `${history.length}/${allHistory.length} Sessions`;
+  if (!allHistory.length) {
     box.innerHTML = `<div class="text-xs text-muted text-center py-2">Noch keine abgeschlossenen Workouts – starte oben eine Session!</div>`;
     return;
   }
+  if (!history.length) {
+    box.innerHTML = `<div class="text-xs text-muted text-center py-2">Keine Sessions für diesen Filter gefunden.</div>`;
+    return;
+  }
   box.innerHTML = history
-    .slice(0, 10)
+    .slice(0, 20)
     .map((w) => {
       const expanded = expandedHistoryIds.has(w.id);
       const details = expanded

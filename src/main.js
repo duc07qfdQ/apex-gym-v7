@@ -97,6 +97,8 @@ import {
   selectNwSuggestionByIdx,
   selectProgressExercise,
   setBodyHistoryMetric,
+  setHistoryFilter,
+  setHistorySearch,
   setNwWeight,
   startMesocycle,
   startWorkout,
@@ -325,11 +327,58 @@ let i18nModPromise = null;
 function getI18nMod() {
   if (!i18nModPromise) {
     i18nModPromise = import('./modules/i18n.js').then((mod) => {
-      mod.configureI18n({ showToast });
+      mod.configureI18n({ showToast, onLanguageChange: () => renderAll() });
       return mod;
     });
   }
   return i18nModPromise;
+}
+
+// v14 Lazy-loaded Flagship Modules
+let healthModPromise = null;
+let healthModCache = null;
+function getHealthMod() {
+  if (!healthModPromise) {
+    healthModPromise = import('./modules/healthWearables.js').then((mod) => {
+      healthModCache = mod;
+      mod.configureHealth({ showToast, onHealthChanged: () => renderAll() });
+      return mod;
+    });
+  }
+  return healthModPromise;
+}
+
+let wrappedModPromise = null;
+let wrappedModCache = null;
+function getWrappedMod() {
+  if (!wrappedModPromise) {
+    wrappedModPromise = import('./modules/wrappedAnalytics.js').then((mod) => {
+      wrappedModCache = mod;
+      mod.configureWrapped({ showToast });
+      return mod;
+    });
+  }
+  return wrappedModPromise;
+}
+
+let liveHubModPromise = null;
+let liveHubModCache = null;
+function getLiveHubMod() {
+  if (!liveHubModPromise) {
+    liveHubModPromise = import('./modules/liveHub.js').then((mod) => {
+      liveHubModCache = mod;
+      mod.configureLiveHub({
+        showToast,
+        onCloudApplied: () => {
+          initCloud().then(() => {
+            if (isConnected()) refreshCloudSocial();
+          });
+        }
+      });
+      return mod;
+    });
+  }
+  return liveHubModPromise;
 }
 
 // v12 Lazy-loaded Super-Feature Modules
@@ -521,12 +570,15 @@ function switchTrainingSubTab(sub = 'workouts') {
       hm.resizeHeatmap3D();
       hm.startHeatmap3DLoop();
     }, 30);
+    getWrappedMod().then((w) => w.renderProExerciseChart());
   } else {
     heatmapModCache?.stopHeatmap3DLoop?.();
     if (currentTrainingSubTab === 'body') {
       renderWeightChart();
       renderBodyHistoryChart();
       calc1RM();
+      getWrappedMod().then((w) => w.renderBodyAnalyticsCards());
+      getHealthMod().then((h) => h.renderBodyHealthCard());
     }
   }
 }
@@ -800,7 +852,30 @@ function exportBackup() {
   a.href = URL.createObjectURL(blob);
   a.download = `apex_gym_backup_${getTodayKey()}.json`;
   a.click();
+  if (!state.settings) state.settings = {};
+  state.settings.lastBackupAt = Date.now();
+  persistStateOnly();
+  updateBackupHealthBadge();
   showToast('Backup exportiert (ohne API-Keys).');
+}
+
+function updateBackupHealthBadge() {
+  const el = document.getElementById('backup-health-badge');
+  if (!el) return;
+  const last = Number(state.settings?.lastBackupAt) || 0;
+  if (!last) {
+    el.textContent = 'Noch kein Backup';
+    el.className = 'text-[9px] font-bold text-amber-400';
+    return;
+  }
+  const days = Math.floor((Date.now() - last) / 86400000);
+  if (days <= 14) {
+    el.textContent = `✓ Backup vor ${days === 0 ? 'heute' : days + 'T'}`;
+    el.className = 'text-[9px] font-bold text-emerald-400';
+  } else {
+    el.textContent = `⚠ Backup vor ${days}T (empfohlen)`;
+    el.className = 'text-[9px] font-bold text-amber-400';
+  }
 }
 
 function importBackup(e) {
@@ -846,6 +921,7 @@ function openSettingsModal() {
 
   setV('ai-api-key', integrations.ai?.apiKey || '');
   setV('ai-model', integrations.ai?.model || 'gemini-2.0-flash');
+  setV('ai-proxy-url', integrations.ai?.proxyUrl || '');
   syncReminderInputs();
 
   const sqlEl = document.getElementById('supabase-sql-box');
@@ -1027,6 +1103,11 @@ function renderAll() {
   renderMatches();
   renderLeague();
   challengesModCache?.renderChallengesPanel?.();
+  wrappedModCache?.renderBodyAnalyticsCards?.();
+  healthModCache?.renderBodyHealthCard?.();
+  healthModCache?.renderFocusHrPill?.();
+  liveHubModCache?.renderLiveHubPanel?.();
+  updateBackupHealthBadge();
   calc1RM();
   updateGlobalTimerUI();
   updateCoachModeBadge();
@@ -1233,6 +1314,33 @@ Object.assign(window, {
   openMatchChatByIdx,
   closeMatchChat,
   sendMatchChat,
+  // v14 Health / Wearables, Wrapped & Live P2P Hub (Lazy-loaded)
+  setHistorySearch,
+  setHistoryFilter,
+  openHealthHubModal: () => getHealthMod().then((h) => h.openHealthHubModal()),
+  connectBleHeartRate: () => getHealthMod().then((h) => h.connectBleHeartRate()),
+  disconnectBleHeartRate: () => getHealthMod().then((h) => h.disconnectBleHeartRate()),
+  toggleHrSimulator: () => getHealthMod().then((h) => h.toggleHrSimulator()),
+  handleHealthFileImport: (e) => getHealthMod().then((h) => h.handleHealthFileImport(e)),
+  importDemoHealthData: () => getHealthMod().then((h) => h.importDemoHealthData()),
+  setMaxHrSetting: (v) => getHealthMod().then((h) => h.setMaxHrSetting(v)),
+  toggleHealthHrInFocus: (c) => getHealthMod().then((h) => h.toggleHealthHrInFocus(c)),
+  openWrappedModal: (p) => getWrappedMod().then((w) => w.openWrappedModal(p)),
+  setWrappedPeriod: (p) => getWrappedMod().then((w) => w.setWrappedPeriod(p)),
+  shareWrappedStoryCard: () => getWrappedMod().then((w) => w.shareWrappedStoryCard()),
+  setExProgressMetric: (m) => getWrappedMod().then((w) => w.setExProgressMetric(m)),
+  setTargetWeight: (v) => getWrappedMod().then((w) => w.setTargetWeight(v)),
+  createLiveGymRoom: () => getLiveHubMod().then((l) => l.createLiveGymRoom()),
+  joinLiveGymRoom: () => getLiveHubMod().then((l) => l.joinLiveGymRoom()),
+  applyLiveRoomAnswer: () => getLiveHubMod().then((l) => l.applyLiveRoomAnswer()),
+  startLiveDemoPartner: () => getLiveHubMod().then((l) => l.startLiveDemoPartner()),
+  leaveLiveGymRoom: () => getLiveHubMod().then((l) => l.leaveLiveGymRoom()),
+  sendLiveRoomChat: () => getLiveHubMod().then((l) => l.sendLiveRoomChat()),
+  copyLiveSignalOut: () => getLiveHubMod().then((l) => l.copyLiveSignalOut()),
+  saveAiProxyUrl: () => getLiveHubMod().then((l) => l.saveAiProxyUrl()),
+  copyCloudInviteLink: () => getLiveHubMod().then((l) => l.copyCloudInviteLink()),
+  importCloudInviteFromInput: () => getLiveHubMod().then((l) => l.importCloudInviteFromInput()),
+  copyEdgeWorkerCode: () => getLiveHubMod().then((l) => l.copyEdgeWorkerCode()),
   // v13 Settings Studio, Theme & i18n
   switchSettingsTab,
   selectStudioThemePreset,
@@ -1329,7 +1437,9 @@ function boot() {
     onActiveSessionChange: () => updateActiveWorkoutBanner(),
     onHeatmapChanged: () => heatmapModCache?.renderHeatmap?.(),
     onRestCueDuck: (ms) => audioModCache?.duckMusicForRestCue?.(ms),
-    onFocusModeOpen: (isOpen = true) => getAudioMod().then((a) => a.setFocusModeOpen(isOpen))
+    onFocusModeOpen: (isOpen = true) => getAudioMod().then((a) => a.setFocusModeOpen(isOpen)),
+    onWorkoutSetBroadcast: (ev) => liveHubModCache?.broadcastLiveWorkoutEvent?.(ev),
+    onProChartRender: (ex) => getWrappedMod().then((w) => w.renderProExerciseChart(ex))
   });
   configureNutrition({ showToast, hasActiveWorkout: () => Boolean(getActiveSessionMeta()) });
   configureEngagement({
@@ -1344,7 +1454,8 @@ function boot() {
   configureSocial({
     showToast,
     cloudProvider: { isConnected, fetchSocialData },
-    onDuelsTabOpen: () => getChallengesMod().then((c) => c.renderChallengesPanel())
+    onDuelsTabOpen: () => getChallengesMod().then((c) => c.renderChallengesPanel()),
+    onLiveTabOpen: () => getLiveHubMod().then((l) => l.renderLiveHubPanel())
   });
   configureFormCheck({ showToast });
 
@@ -1353,6 +1464,12 @@ function boot() {
   importSharedPlanFromUrl();
   if (typeof window !== 'undefined' && window.location?.search?.includes('challenge=')) {
     getChallengesMod().then((c) => c.importChallengeFromUrl());
+  }
+  if (typeof window !== 'undefined' && window.location?.search?.includes('cloud=')) {
+    getLiveHubMod().then((l) => l.importCloudInviteFromUrl());
+  }
+  if (typeof window !== 'undefined' && window.location?.search?.includes('live=')) {
+    getLiveHubMod().then((l) => l.prefillLiveInviteFromUrl());
   }
   onStateChange(() => renderAll());
 

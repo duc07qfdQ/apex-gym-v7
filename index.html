@@ -205,9 +205,18 @@
                 <div class="flex items-center justify-between">
                     <div>
                         <div class="text-[10px] font-bold uppercase tracking-wider text-muted">Logbuch & PRs</div>
-                        <h3 class="text-sm font-black">Workout-Historie</h3>
+                        <h3 data-i18n="train.history" class="text-sm font-black">Workout-Historie</h3>
                     </div>
                     <span id="workout-history-count" class="px-2.5 py-1 rounded-full surface-soft text-[10px] font-mono font-bold accent-text">0 Sessions</span>
+                </div>
+                <div class="space-y-1.5">
+                    <input type="text" id="history-search-input" oninput="setHistorySearch(this.value)" data-i18n-placeholder="train.historySearch" placeholder="Session oder Übung suchen..." aria-label="Workout-Historie durchsuchen" class="input-field w-full rounded-full px-3.5 py-1.5 text-xs border">
+                    <div class="flex gap-1">
+                        <button type="button" id="hist-f-all" onclick="setHistoryFilter('all')" data-i18n="train.filterAll" class="px-2.5 py-1 rounded-full accent-bg text-[10px] font-black transition">Alle</button>
+                        <button type="button" id="hist-f-7d" onclick="setHistoryFilter('7d')" data-i18n="train.filter7d" class="px-2.5 py-1 rounded-full surface-soft text-[10px] font-bold text-muted transition">7T</button>
+                        <button type="button" id="hist-f-30d" onclick="setHistoryFilter('30d')" data-i18n="train.filter30d" class="px-2.5 py-1 rounded-full surface-soft text-[10px] font-bold text-muted transition">30T</button>
+                        <button type="button" id="hist-f-prs" onclick="setHistoryFilter('prs')" data-i18n="train.filterPrs" class="px-2.5 py-1 rounded-full surface-soft text-[10px] font-bold text-muted transition">PRs</button>
+                    </div>
                 </div>
                 <div id="workout-history-list" class="space-y-2"></div>
             </div>
@@ -331,7 +340,10 @@
                         <button type="button" onclick="adjustSelectedMuscle(1)" aria-label="Belastung erhöhen" class="w-6 h-6 rounded-full accent-bg text-xs font-black">+</button>
                     </div>
                 </div>
-                <button type="button" onclick="openAnatomyStoryModal()" class="w-full py-2.5 rounded-full accent-bg text-xs font-black active:scale-[0.98] transition">📸 3D Story-Card erstellen (9:16)</button>
+                <div class="grid grid-cols-1 gap-2">
+                    <button type="button" onclick="openAnatomyStoryModal()" data-i18n="train.storyBtn" class="w-full py-2.5 rounded-full accent-bg text-xs font-black active:scale-[0.98] transition">📸 3D Story-Card erstellen (9:16)</button>
+                    <button type="button" onclick="openWrappedModal('30d')" data-i18n="train.wrappedBtn" class="w-full py-2 rounded-full surface-soft border text-xs font-extrabold accent-text active:scale-[0.98] transition">🏆 APEX Wrapped (Recap)</button>
+                </div>
             </div>
 
             <!-- Übertrainings-Radar & 1-Klick-Deload -->
@@ -372,8 +384,14 @@
                 <div class="flex items-center justify-between gap-2">
                     <div>
                         <div class="text-[10px] font-bold uppercase tracking-wider text-muted">Kraftentwicklung</div>
-                        <h3 class="text-sm font-black">Übungs-Progress & PR-Wall</h3>
+                        <h3 data-i18n="train.prWall" class="text-sm font-black">Übungs-Progress & PR-Wall</h3>
                     </div>
+                </div>
+                <div class="flex gap-1 overflow-x-auto no-scrollbar">
+                    <button type="button" id="ex-met-e1rm" onclick="setExProgressMetric('e1rm')" class="px-2.5 py-1 rounded-full accent-bg text-[10px] font-black transition">e1RM</button>
+                    <button type="button" id="ex-met-weight" onclick="setExProgressMetric('weight')" class="px-2.5 py-1 rounded-full surface-soft text-[10px] font-bold text-muted transition">Max kg</button>
+                    <button type="button" id="ex-met-volume" onclick="setExProgressMetric('volume')" class="px-2.5 py-1 rounded-full surface-soft text-[10px] font-bold text-muted transition">Volumen</button>
+                    <button type="button" id="ex-met-rpe" onclick="setExProgressMetric('rpe')" class="px-2.5 py-1 rounded-full surface-soft text-[10px] font-bold text-muted transition">Ø RPE</button>
                 </div>
                 <select id="ex-progress-select" aria-label="Übung für Fortschritt wählen" onchange="selectProgressExercise(this.value)" class="input-field w-full rounded-full px-3.5 py-2 text-xs font-bold border"></select>
                 <div id="ex-progress-chart" class="surface-soft rounded-2xl p-2 flex items-center justify-center min-h-[96px]"></div>
@@ -383,6 +401,24 @@
 
             <!-- SUB-TAB 3: KÖRPER & TOOLS -->
             <div id="train-sub-body" class="hidden space-y-4">
+            <!-- Wearables & Health Hub Karte -->
+            <div id="body-health-card" class="surface-card p-4 rounded-[28px] border space-y-2.5"></div>
+
+            <!-- Zielgewicht-Prognose (Linear Trend ETA) -->
+            <div id="body-forecast-card" class="surface-card p-4 rounded-[28px] border space-y-2.5"></div>
+
+            <!-- 6-Achsen Körpermaße-Radar -->
+            <div class="surface-card p-4 rounded-[28px] border space-y-2">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-muted">Symmetrie & Definition</div>
+                        <h3 data-i18n="train.radarTitle" class="text-sm font-black">🕸️ Körpermaße-Radar</h3>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-full surface-soft text-[9px] font-bold text-muted">6 Achsen</span>
+                </div>
+                <div id="body-radar-box" class="surface-soft rounded-2xl p-2 flex items-center justify-center"></div>
+            </div>
+
             <!-- Gewichtsverlauf -->
             <div class="surface-card p-4 rounded-[28px] border space-y-3">
                 <div class="flex items-center justify-between">
@@ -647,11 +683,12 @@
                 <button type="button" id="bmode-buddy" onclick="switchBuddyMode('buddy')" class="py-2 rounded-full text-xs font-extrabold accent-bg">🤝 Gym-Buddy</button>
                 <button type="button" id="bmode-date" onclick="switchBuddyMode('date')" class="py-2 rounded-full text-xs font-extrabold text-muted">❤️ Gym-Date</button>
             </div>
-            <div class="grid grid-cols-4 gap-1 p-1 rounded-full surface-soft">
-                <button type="button" id="social-btn-swipe" onclick="switchSocialTab('swipe')" class="py-1.5 rounded-full text-[11px] font-extrabold bg-white text-zinc-950 shadow-sm">Swipe</button>
-                <button type="button" id="social-btn-matches" onclick="switchSocialTab('matches')" class="py-1.5 rounded-full text-[11px] font-extrabold text-muted">Matches (<span id="matches-count">0</span>)</button>
-                <button type="button" id="social-btn-league" onclick="switchSocialTab('league')" class="py-1.5 rounded-full text-[11px] font-extrabold text-muted">Liga</button>
-                <button type="button" id="social-btn-duels" onclick="switchSocialTab('duels')" class="py-1.5 rounded-full text-[11px] font-extrabold text-muted">🥊 Duelle</button>
+            <div class="grid grid-cols-5 gap-1 p-1 rounded-full surface-soft border">
+                <button type="button" id="social-btn-swipe" onclick="switchSocialTab('swipe')" data-i18n="social.swipe" class="py-1.5 rounded-full text-[10px] font-extrabold accent-bg transition">Swipe</button>
+                <button type="button" id="social-btn-matches" onclick="switchSocialTab('matches')" class="py-1.5 rounded-full text-[10px] font-extrabold text-muted transition">Matches (<span id="matches-count">0</span>)</button>
+                <button type="button" id="social-btn-league" onclick="switchSocialTab('league')" data-i18n="social.league" class="py-1.5 rounded-full text-[10px] font-extrabold text-muted transition">Liga</button>
+                <button type="button" id="social-btn-duels" onclick="switchSocialTab('duels')" data-i18n="social.duels" class="py-1.5 rounded-full text-[10px] font-extrabold text-muted transition">🥊 Duelle</button>
+                <button type="button" id="social-btn-live" onclick="switchSocialTab('live')" data-i18n="social.liveRoom" class="py-1.5 rounded-full text-[10px] font-extrabold text-muted transition">📡 Live</button>
             </div>
 
             <div id="social-panel-swipe" class="space-y-3">
@@ -688,6 +725,7 @@
                 <div id="league-list" class="space-y-1.5"></div>
             </div>
             <div id="social-panel-duels" class="hidden space-y-3"></div>
+            <div id="social-panel-live" class="hidden space-y-3"></div>
         </section>
 
         <!-- TAB 5: MUSIK STUDIO (Spotify PKCE + Apple MusicKit + Offline Focus Beats + MP3) -->
@@ -1080,6 +1118,11 @@
                     <button type="button" onclick="sendTestReminder()" class="py-1.5 rounded-full surface-card border text-[10px] font-bold">Test-Hinweis</button>
                 </div>
             </div>
+            <div class="surface-soft p-3.5 rounded-2xl space-y-2 text-xs">
+                <div data-i18n="native.title" class="text-[10px] font-bold uppercase text-muted">📱 Native App (Capacitor) & Wearables</div>
+                <p class="text-[10px] text-muted">iOS/Android App-Store-ready via <code>capacitor.config.json</code> (<code>npm run cap:sync</code>). Live-Pulsgurte & Health-Exporte direkt im Health Hub:</p>
+                <button type="button" onclick="closeSettingsModal();openHealthHubModal()" class="w-full py-2 rounded-full accent-bg text-[11px] font-extrabold">❤️ Wearables & Health Hub öffnen</button>
+            </div>
             </div>
 
             <!-- PANEL 3: CLOUD & KI -->
@@ -1093,6 +1136,14 @@
                     <option value="gemini-1.5-flash">gemini-1.5-flash</option>
                 </select>
                 <button type="button" onclick="handleSaveAiConfig()" class="w-full py-2 rounded-full surface-card border text-xs font-extrabold accent-text">KI-Key speichern</button>
+                <div class="pt-2 border-t border-white/10 space-y-1.5">
+                    <div data-i18n="live.proxyTitle" class="text-[10px] font-bold uppercase text-muted">⚡ Edge-Proxy (ohne eigenen API-Key)</div>
+                    <div class="flex gap-1.5">
+                        <input type="url" id="ai-proxy-url" placeholder="https://apex-proxy.xxx.workers.dev" aria-label="Edge Proxy URL" class="input-field flex-1 rounded-full px-3 py-1.5 text-[10px] font-mono border">
+                        <button type="button" onclick="saveAiProxyUrl()" class="px-3 py-1.5 rounded-full surface-card border text-[10px] font-extrabold shrink-0">Save</button>
+                    </div>
+                    <button type="button" onclick="copyEdgeWorkerCode()" class="w-full py-1.5 rounded-full surface-card border text-[10px] font-bold">📋 Cloudflare Worker Script kopieren</button>
+                </div>
             </div>
 
             <div class="surface-soft p-3.5 rounded-2xl space-y-2 text-xs">
@@ -1130,6 +1181,14 @@
                     <pre id="supabase-sql-box" class="mt-2 p-2 rounded-xl bg-slate-950 text-slate-200 text-[9px] font-mono overflow-x-auto max-h-36"></pre>
                     <button type="button" onclick="copySupabaseSql()" class="mt-1.5 w-full py-1.5 rounded-full surface-card border text-[10px] font-bold">📋 SQL kopieren</button>
                 </details>
+                <div class="pt-2 border-t border-white/10 space-y-1.5">
+                    <div data-i18n="live.cloudInvite" class="text-[10px] font-bold uppercase text-muted">🔗 Cloud-Team-Einladung</div>
+                    <button type="button" onclick="copyCloudInviteLink()" class="w-full py-1.5 rounded-full accent-bg text-[10px] font-extrabold">Team-Einladungslink kopieren</button>
+                    <div class="flex gap-1.5">
+                        <input type="text" id="cloud-invite-input" placeholder="APEXCLOUD1:... einfügen" class="input-field flex-1 rounded-full px-3 py-1.5 text-[10px] font-mono border">
+                        <button type="button" onclick="importCloudInviteFromInput()" class="px-3 py-1.5 rounded-full surface-card border text-[10px] font-extrabold shrink-0">Import</button>
+                    </div>
+                </div>
             </div>
             </div>
         </div>
@@ -1355,6 +1414,7 @@
                     <button type="button" id="fm-rest-target-btn" onclick="cycleFocusRestPreset()" class="px-2 py-0.5 rounded-full bg-white/10 text-cyan-200 font-mono text-[9px] font-bold">⏱️ Ziel 90s</button>
                     <button type="button" onclick="adjustFocusRestTarget(15)" aria-label="Pause plus 15 Sekunden" class="px-1.5 py-0.5 rounded-full bg-white/10 font-mono text-[9px] font-bold">+15s</button>
                     <span id="fm-kcal-pill" class="px-2 py-0.5 rounded-full bg-pink-500/25 text-pink-200 font-mono">🔥 <span id="fm-kcal-burned">0</span> kcal</span>
+                    <span id="fm-hr-pill" class="hidden px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-400/50 text-rose-300 font-mono inline-flex items-center gap-1"></span>
                 </div>
                 <div id="fm-rest-clock" class="font-mono text-4xl font-black tabular-nums">00:00</div>
             </div>
@@ -1388,6 +1448,7 @@
                 <label class="flex items-center justify-between gap-2 surface-soft px-2.5 py-2 rounded-2xl"><span>🔥 Live-kcal</span><input type="checkbox" id="fmod-liveKcal" onchange="toggleFocusModule('liveKcal', this.checked)" class="accent-indigo-500 w-4 h-4"></label>
                 <label class="flex items-center justify-between gap-2 surface-soft px-2.5 py-2 rounded-2xl"><span>🔉 Auto-Ducking</span><input type="checkbox" id="fmod-audioDuckOnRest" onchange="toggleFocusModule('audioDuckOnRest', this.checked)" class="accent-indigo-500 w-4 h-4"></label>
                 <label class="flex items-center justify-between gap-2 surface-soft px-2.5 py-2 rounded-2xl"><span>⏱️ Auto-Pause</span><input type="checkbox" id="fmod-autoStartRest" onchange="toggleFocusModule('autoStartRest', this.checked)" class="accent-indigo-500 w-4 h-4"></label>
+                <label class="col-span-2 flex items-center justify-between gap-2 surface-soft px-2.5 py-2 rounded-2xl"><span>❤️ Live-Herzfrequenz (BLE/Sim)</span><input type="checkbox" id="fmod-hrMonitor" checked onchange="toggleHealthHrInFocus(this.checked)" class="accent-rose-500 w-4 h-4"></label>
             </div>
         </div>
     </div>
@@ -1806,6 +1867,7 @@
                     </div>
                     <span class="text-xl">⚡</span>
                 </button>
+                <button type="button" onclick="closeModal('profile-hub-modal');openWrappedModal('30d')" class="w-full py-2.5 px-3 rounded-2xl accent-bg text-xs font-black flex items-center justify-center gap-1.5 active:scale-[0.98] transition">🏆 APEX Wrapped (Monats-/Wochen-Recap)</button>
                 <div class="surface-soft p-3 rounded-2xl space-y-2">
                     <div class="flex items-center justify-between">
                         <h4 class="text-xs font-black">🏆 Trophäen & Meilensteine</h4>
@@ -1849,7 +1911,10 @@
 
                 <div class="surface-soft p-3.5 rounded-2xl space-y-2 text-xs">
                     <div class="flex items-center justify-between gap-2">
-                        <span class="font-black">Daten-Backup & Exporte</span>
+                        <div>
+                            <span class="font-black block">Daten-Backup & Exporte</span>
+                            <span id="backup-health-badge" class="text-[9px] font-bold text-amber-400">Noch kein Backup</span>
+                        </div>
                         <div class="flex gap-1">
                             <button type="button" onclick="exportBackup()" class="px-2.5 py-1 rounded-full surface-card border text-[10px] font-bold">Export</button>
                             <label class="cursor-pointer px-2.5 py-1 rounded-full accent-bg text-[10px] font-bold">Import<input type="file" accept=".json" class="hidden" onchange="importBackup(event)"></label>
@@ -1937,6 +2002,73 @@
                 <button type="button" onclick="saveAutopilotPlan(false)" class="py-2.5 rounded-full surface-soft border text-xs font-extrabold">💾 Speichern</button>
                 <button type="button" onclick="saveAutopilotPlan(true)" class="py-2.5 rounded-full accent-bg text-xs font-black">⚡ Sofort starten</button>
             </div>
+        </div>
+    </div>
+
+    <!-- MODAL: WEARABLES & HEALTH HUB (BLE HR + APPLE/GOOGLE/GPX IMPORT) -->
+    <div id="health-hub-modal" data-modal role="dialog" aria-modal="true" aria-label="Wearables und Health Hub" class="hidden fixed inset-0 z-[108] bg-black/88 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="surface-card w-full max-w-sm rounded-[32px] border p-4 space-y-3 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between gap-2">
+                <div>
+                    <div class="text-[10px] font-bold uppercase tracking-wider accent-text">Web Bluetooth • Health Import</div>
+                    <h3 data-i18n="health.title" class="text-sm font-black">❤️ Wearables & Health Hub</h3>
+                </div>
+                <button type="button" onclick="closeModal('health-hub-modal')" aria-label="Schließen" class="w-7 h-7 rounded-full surface-soft text-xs font-bold shrink-0">✕</button>
+            </div>
+            <div class="surface-soft rounded-[24px] p-4 space-y-2.5 text-center">
+                <div id="hh-ble-status" class="text-[10px] font-bold text-muted">Kein Sensor gekoppelt</div>
+                <div class="flex items-baseline justify-center gap-1.5">
+                    <span class="hr-pulse-dot" style="background:#F43F5E;width:10px;height:10px"></span>
+                    <span id="hh-live-bpm" class="font-mono text-5xl font-black leading-none">—</span>
+                    <span class="text-xs font-bold text-muted">BPM</span>
+                </div>
+                <div id="hh-live-zone" class="text-xs font-extrabold">Bereit</div>
+                <div class="w-full h-2 rounded-full bg-white/10 overflow-hidden"><div id="hh-zone-bar" class="h-full transition-all duration-300" style="width:0%"></div></div>
+                <div id="hh-sparkline" class="pt-1"></div>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5 text-center text-[10px]">
+                <div class="surface-soft p-2.5 rounded-2xl"><div class="text-muted font-bold" data-i18n="health.restingHr">Ruhepuls</div><div id="hh-resting-hr" class="font-mono font-black mt-0.5">—</div></div>
+                <div class="surface-soft p-2.5 rounded-2xl"><div class="text-muted font-bold" data-i18n="health.hrv">HRV (RMSSD)</div><div id="hh-hrv-val" class="font-mono font-black mt-0.5">—</div></div>
+                <div class="surface-soft p-2.5 rounded-2xl"><div class="text-muted font-bold" data-i18n="health.sleep">Schlaf</div><div id="hh-sleep-val" class="font-mono font-black mt-0.5">—</div></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="connectBleHeartRate()" data-i18n="health.connectBle" class="py-2 rounded-full accent-bg text-[10px] font-black">🔵 Pulsgurt (BLE)</button>
+                <button type="button" onclick="disconnectBleHeartRate()" data-i18n="health.disconnectBle" class="py-2 rounded-full surface-soft border text-[10px] font-bold">Trennen</button>
+            </div>
+            <button type="button" id="hh-sim-btn" onclick="toggleHrSimulator()" data-i18n="health.simHr" class="w-full py-2 rounded-full surface-soft border text-[11px] font-extrabold accent-text">🎮 Live-HR Simulator</button>
+            <label class="flex items-center justify-between gap-2 text-[10px] font-bold surface-soft px-3 py-2 rounded-2xl">
+                <span>Maximalpuls (HFmax für Zonen)</span>
+                <input type="number" id="hh-max-hr" min="120" max="220" value="190" onchange="setMaxHrSetting(this.value)" class="input-field w-16 rounded-full px-2 py-1 text-xs font-mono text-center border">
+            </label>
+            <div class="pt-2 border-t border-white/10 space-y-2">
+                <label class="cursor-pointer block w-full py-2.5 rounded-full accent-bg text-center text-xs font-black">
+                    <span data-i18n="health.importFile">📥 Health-Export importieren</span>
+                    <input type="file" accept=".xml,.json,.csv,.gpx,.tcx" class="hidden" onchange="handleHealthFileImport(event)">
+                </label>
+                <div class="text-[9px] text-center text-muted">Unterstützt Apple Health (.xml), Google Fit / Health Connect (.json/.csv), Garmin / Strava (.gpx/.tcx)</div>
+                <button type="button" onclick="importDemoHealthData()" data-i18n="health.demoSync" class="w-full py-2 rounded-full surface-soft border text-[11px] font-extrabold">⚡ 14-Tage Demo-Sync</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: APEX WRAPPED (9:16 STORY-CARD STUDIO) -->
+    <div id="wrapped-modal" data-modal role="dialog" aria-modal="true" aria-label="APEX Wrapped Recap" class="hidden fixed inset-0 z-[108] bg-black/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="surface-card w-full max-w-sm rounded-[32px] border p-4 space-y-3 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between gap-2">
+                <div>
+                    <div class="text-[10px] font-bold uppercase tracking-wider accent-text">Story-Export • 1080×1920</div>
+                    <h3 data-i18n="wrapped.title" class="text-sm font-black">🏆 APEX Wrapped</h3>
+                </div>
+                <button type="button" onclick="closeModal('wrapped-modal')" aria-label="Schließen" class="w-7 h-7 rounded-full surface-soft text-xs font-bold shrink-0">✕</button>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5">
+                <button type="button" id="wr-per-7d" onclick="setWrappedPeriod('7d')" data-i18n="wrapped.7d" class="py-1.5 rounded-full surface-soft text-[10px] font-bold text-muted transition">7 Tage</button>
+                <button type="button" id="wr-per-30d" onclick="setWrappedPeriod('30d')" data-i18n="wrapped.30d" class="py-1.5 rounded-full accent-bg text-[10px] font-black transition">30 Tage</button>
+                <button type="button" id="wr-per-all" onclick="setWrappedPeriod('all')" data-i18n="wrapped.all" class="py-1.5 rounded-full surface-soft text-[10px] font-bold text-muted transition">Gesamt</button>
+            </div>
+            <div id="wrapped-summary-line" class="text-[10px] font-bold text-center text-muted"></div>
+            <img id="wrapped-preview-img" alt="APEX Wrapped Story-Card Vorschau" class="hidden w-full max-h-[390px] object-contain rounded-2xl border bg-slate-950 mx-auto">
+            <button type="button" onclick="shareWrappedStoryCard()" data-i18n="wrapped.sharePng" class="w-full py-2.5 rounded-full accent-bg text-xs font-black">📤 Wrapped Story-Card teilen / PNG</button>
         </div>
     </div>
 

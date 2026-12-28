@@ -6,6 +6,7 @@ import { closeModal, openModal } from './modals.js';
 let toastFn = () => {};
 let cloudSocialProvider = null;
 let onDuelsTabOpenCb = () => {};
+let onLiveTabOpenCb = () => {};
 
 let buddyMode = 'buddy';
 let buddyIdx = 0;
@@ -14,10 +15,11 @@ let lastPopupMatchId = null;
 let cloudLeaderboard = null;
 let cloudBuddies = { buddy: null, date: null };
 
-export function configureSocial({ showToast, cloudProvider, onDuelsTabOpen }) {
+export function configureSocial({ showToast, cloudProvider, onDuelsTabOpen, onLiveTabOpen }) {
   if (typeof showToast === 'function') toastFn = showToast;
   if (cloudProvider) cloudSocialProvider = cloudProvider;
   if (typeof onDuelsTabOpen === 'function') onDuelsTabOpenCb = onDuelsTabOpen;
+  if (typeof onLiveTabOpen === 'function') onLiveTabOpenCb = onLiveTabOpen;
 }
 
 export function setCloudSocialData({ leaderboard, buddies } = {}) {
@@ -109,18 +111,19 @@ export function switchBuddyMode(m) {
 }
 
 export function switchSocialTab(t) {
-  ['swipe', 'matches', 'league', 'duels'].forEach((k) => {
+  ['swipe', 'matches', 'league', 'duels', 'live'].forEach((k) => {
     document.getElementById(`social-panel-${k}`)?.classList.toggle('hidden', k !== t);
     const btn = document.getElementById(`social-btn-${k}`);
     if (btn) {
       btn.className =
         k === t
-          ? 'py-1.5 rounded-full text-[11px] font-extrabold bg-white text-zinc-950 shadow-sm'
-          : 'py-1.5 rounded-full text-[11px] font-extrabold text-muted';
+          ? 'py-1.5 rounded-full text-[10px] font-extrabold accent-bg transition'
+          : 'py-1.5 rounded-full text-[10px] font-extrabold text-muted transition';
     }
   });
   if (t === 'league') renderLeague();
   if (t === 'duels') onDuelsTabOpenCb();
+  if (t === 'live') onLiveTabOpenCb();
 }
 
 export function renderBuddyCard() {
