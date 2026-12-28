@@ -464,8 +464,16 @@ function showToast(msg, undoAction = null) {
 }
 
 async function triggerPwaInstall() {
+  if (!deferredInstallPrompt && window.__apexDeferredInstall) {
+    deferredInstallPrompt = window.__apexDeferredInstall;
+  }
   if (!deferredInstallPrompt) {
-    showToast('Öffne das Browser-Menü (⋮) → „App installieren“.');
+    const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent || '');
+    if (isIos) {
+      showToast('🍎 Safari: Unten auf Teilen (↑) → „Zum Home-Bildschirm“ tippen.');
+    } else {
+      showToast('📲 Browser-Menü (⋮ oben rechts) → „App installieren“ oder „Zum Startbildschirm“.');
+    }
     return;
   }
   try {
@@ -473,10 +481,11 @@ async function triggerPwaInstall() {
     const res = await deferredInstallPrompt.userChoice;
     if (res?.outcome === 'accepted') {
       showToast('📲 APEX GYM wird installiert!');
+      document.getElementById('pwa-install-banner')?.classList.add('hidden');
     }
   } catch {}
   deferredInstallPrompt = null;
-  document.getElementById('pwa-install-banner')?.classList.add('hidden');
+  window.__apexDeferredInstall = null;
 }
 
 function toggleDarkMode() {
@@ -1532,6 +1541,13 @@ function boot() {
   });
 
   try {
+    const isStandalone = window.matchMedia?.('(display-mode: standalone)')?.matches || window.navigator?.standalone === true;
+    if (window.__apexDeferredInstall) {
+      deferredInstallPrompt = window.__apexDeferredInstall;
+    }
+    if (!isStandalone) {
+      document.getElementById('pwa-install-banner')?.classList.remove('hidden');
+    }
     registerSW({
       immediate: true,
       onOfflineReady() {
