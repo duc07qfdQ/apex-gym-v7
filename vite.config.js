@@ -46,6 +46,32 @@ export default defineConfig({
             type: 'image/svg+xml',
             purpose: 'any'
           }
+        ],
+        shortcuts: [
+          {
+            name: 'Workout starten',
+            short_name: 'Workout',
+            url: './?shortcut=workout',
+            icons: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }]
+          },
+          {
+            name: 'Mahlzeit loggen',
+            short_name: 'Food',
+            url: './?shortcut=food',
+            icons: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }]
+          },
+          {
+            name: 'Essensideen (Macro-Chef)',
+            short_name: 'Rezepte',
+            url: './?shortcut=chef',
+            icons: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }]
+          },
+          {
+            name: '3D Muskel-Heatmap',
+            short_name: '3D Scan',
+            url: './?shortcut=3d',
+            icons: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }]
+          }
         ]
       },
       workbox: {

@@ -1128,3 +1128,644 @@ export function getNaturalPortions(food = {}) {
     { label: '250g', grams: 250 }
   ];
 }
+
+// =========================================================
+// APEX GYM v8: KRAFT-STANDARDS & SYMMETRIE (15 Muskelgruppen)
+// =========================================================
+export const STRENGTH_TIERS = [
+  { id: 'none',   label: 'Untrainiert', minRatio: 0,    hex: '#94A3B8', num: 0x94A3B8, em: 0x1E293B, ei: 0.06, rank: 0 },
+  { id: 'bronze', label: 'Bronze',      minRatio: 0.01, hex: '#CD7F32', num: 0xCD7F32, em: 0x92400E, ei: 0.24, rank: 1 },
+  { id: 'silber', label: 'Silber',      minRatio: 0.45, hex: '#CBD5E1', num: 0xCBD5E1, em: 0x475569, ei: 0.26, rank: 2 },
+  { id: 'gold',   label: 'Gold',        minRatio: 0.72, hex: '#FACC15', num: 0xFACC15, em: 0xCA8A04, ei: 0.36, rank: 3 },
+  { id: 'platin', label: 'Platin',      minRatio: 1.00, hex: '#38BDF8', num: 0x38BDF8, em: 0x0284C7, ei: 0.44, rank: 4 },
+  { id: 'elite',  label: 'Apex-Elite',  minRatio: 1.25, hex: '#A855F7', num: 0xA855F7, em: 0x7E22CE, ei: 0.54, rank: 5 }
+];
+
+export const STRENGTH_STANDARDS = {
+  'Brust':            { m: 1.35, f: 0.85, refEx: 'Bankdrücken' },
+  'Vordere Schulter': { m: 0.85, f: 0.55, refEx: 'Schulterdrücken' },
+  'Hintere Schulter': { m: 0.40, f: 0.26, refEx: 'Face Pulls' },
+  'Trapez':           { m: 1.10, f: 0.72, refEx: 'Shrugs' },
+  'Lat / Rücken':     { m: 1.25, f: 0.82, refEx: 'Klimmzüge / Rudern' },
+  'Unterer Rücken':   { m: 2.00, f: 1.40, refEx: 'Kreuzheben' },
+  'Core / Bauch':     { m: 0.65, f: 0.45, refEx: 'Kabel-Crunches' },
+  'Obliques':         { m: 0.50, f: 0.35, refEx: 'Russian Twists' },
+  'Bizeps':           { m: 0.55, f: 0.36, refEx: 'Bizeps Curls' },
+  'Trizeps':          { m: 0.70, f: 0.45, refEx: 'Trizepsdrücken' },
+  'Unterarme':        { m: 0.45, f: 0.30, refEx: 'Unterarm-Curls' },
+  'Glutes / Po':      { m: 1.85, f: 1.45, refEx: 'Hip Thrusts' },
+  'Quadrizeps':       { m: 1.75, f: 1.25, refEx: 'Kniebeugen' },
+  'Hamstrings':       { m: 1.50, f: 1.05, refEx: 'Rumänisches Kreuzheben' },
+  'Waden':            { m: 1.30, f: 0.90, refEx: 'Wadenheben' }
+};
+
+const COMPOUND_CARRYOVER = {
+  'Brust': ['Vordere Schulter', 'Trizeps'],
+  'Lat / Rücken': ['Bizeps', 'Hintere Schulter', 'Unterarme'],
+  'Unterer Rücken': ['Hamstrings', 'Glutes / Po', 'Trapez'],
+  'Quadrizeps': ['Glutes / Po', 'Waden']
+};
+
+const MAJOR_FOCUS_ORDER = ['Quadrizeps', 'Lat / Rücken', 'Brust', 'Hamstrings', 'Vordere Schulter'];
+
+function resolveCatalogGroup(exName = '') {
+  const q = String(exName || '').trim().toLowerCase();
+  const exact = EXERCISE_CATALOG.find((e) => e.name.toLowerCase() === q);
+  if (exact) return exact.group;
+  const sub = EXERCISE_CATALOG.find(
+    (e) => e.name.toLowerCase().includes(q) || q.includes(e.name.toLowerCase().split(' (')[0])
+  );
+  if (sub) return sub.group;
+  if (/brust|bank|dip|fly|pec|liegestütz/.test(q)) return 'Brust';
+  if (/lat|klimm|ruder|pull.?up/.test(q)) return 'Lat / Rücken';
+  if (/kreuzheb|deadlift|hyperext/.test(q)) return 'Unterer Rücken';
+  if (/rdl|rumän|beinbeug|hamstring/.test(q)) return 'Hamstrings';
+  if (/kniebeug|squat|beinpress|lunge|ausfall|beinstreck/.test(q)) return 'Quadrizeps';
+  if (/face\s*pull|reverse/.test(q)) return 'Hintere Schulter';
+  if (/schulter|seitheb|frontheb|ohp|arnold/.test(q)) return 'Vordere Schulter';
+  if (/bizeps|curl/.test(q)) return 'Bizeps';
+  if (/trizeps|skull|stirndrück/.test(q)) return 'Trizeps';
+  if (/glute|hip\s*thrust|abdukt/.test(q)) return 'Glutes / Po';
+  if (/wade|calf/.test(q)) return 'Waden';
+  if (/trapez|shrug|nacken/.test(q)) return 'Trapez';
+  if (/unterarm|forearm/.test(q)) return 'Unterarme';
+  if (/oblique|twist|seitplank/.test(q)) return 'Obliques';
+  return 'Core / Bauch';
+}
+
+function tierForRatio(ratio) {
+  if (!Number.isFinite(ratio) || ratio <= 0) return STRENGTH_TIERS[0];
+  let chosen = STRENGTH_TIERS[1];
+  for (const t of STRENGTH_TIERS) {
+    if (ratio >= t.minRatio && t.rank > 0) chosen = t;
+  }
+  return chosen;
+}
+
+export function getMuscleStrengthMap(exercisePRs = {}, bodyWeight = 78, gender = 'm') {
+  const bw = Math.max(35, Number(bodyWeight) || 78);
+  const gKey = gender === 'f' ? 'f' : 'm';
+  const muscleKeys = Object.keys(MUSCLE_ANATOMY);
+
+  const direct = {};
+  muscleKeys.forEach((m) => {
+    direct[m] = { ratio: 0, best1RM: 0, bestWeight: 0, bestExercise: '', isCarryover: false };
+  });
+
+  // 1) Direkte PRs auswerten
+  for (const [key, pr] of Object.entries(exercisePRs || {})) {
+    if (!pr || typeof pr !== 'object') continue;
+    const exName = pr.name || key;
+    const grp = resolveCatalogGroup(exName);
+    const std = STRENGTH_STANDARDS[grp];
+    if (!std) continue;
+    const e1rm = Math.max(Number(pr.best1RM) || 0, Number(pr.bestWeight) || 0);
+    if (e1rm <= 0) continue;
+    const refTarget = bw * std[gKey];
+    const ratio = refTarget > 0 ? e1rm / refTarget : 0;
+    if (ratio > direct[grp].ratio) {
+      direct[grp] = {
+        ratio,
+        best1RM: e1rm,
+        bestWeight: Number(pr.bestWeight) || e1rm,
+        bestExercise: exName,
+        isCarryover: false
+      };
+    }
+  }
+
+  // 2) Indirekte Verbundübungs-Übertragung (gedeckelt auf 0.60×, nur falls kein höherer direkter PR)
+  for (const [srcMuscle, targets] of Object.entries(COMPOUND_CARRYOVER)) {
+    const src = direct[srcMuscle];
+    if (!src || src.ratio <= 0 || src.isCarryover) continue;
+    const carryRatio = Math.min(0.95, src.ratio * 0.6);
+    for (const tgt of targets) {
+      if (direct[tgt] && carryRatio > direct[tgt].ratio) {
+        direct[tgt] = {
+          ratio: carryRatio,
+          best1RM: src.best1RM,
+          bestWeight: src.bestWeight,
+          bestExercise: `${src.bestExercise} (indirekt)`,
+          isCarryover: true
+        };
+      }
+    }
+  }
+
+  // 3) Tiers & Symmetrie berechnen
+  const byMuscle = {};
+  const trainedList = [];
+  for (const m of muscleKeys) {
+    const d = direct[m];
+    const std = STRENGTH_STANDARDS[m];
+    const ratio = Number((d.ratio || 0).toFixed(3));
+    const tier = tierForRatio(ratio);
+    const score = ratio > 0 ? Math.min(100, Math.round((ratio / 1.25) * 100)) : 0;
+    const entry = {
+      muscle: m,
+      refEx: std?.refEx || '',
+      platinTargetKg: Math.round(bw * (std?.[gKey] || 1)),
+      ratio,
+      score,
+      tier,
+      best1RM: d.best1RM,
+      bestWeight: d.bestWeight,
+      bestExercise: d.bestExercise,
+      isCarryover: d.isCarryover
+    };
+    byMuscle[m] = entry;
+    if (score > 0) trainedList.push(entry);
+  }
+
+  const trainedCount = trainedList.length;
+  const untrainedCount = muscleKeys.length - trainedCount;
+  const overallScore = trainedCount > 0
+    ? Math.round(trainedList.reduce((sum, x) => sum + x.score, 0) / trainedCount)
+    : 0;
+  const overallRatio = (overallScore / 100) * 1.25;
+  const overallTier = overallScore > 0 ? tierForRatio(overallRatio) : STRENGTH_TIERS[0];
+
+  const sortedTrained = [...trainedList].sort((a, b) => b.score - a.score);
+  const strongest = sortedTrained[0] || null;
+
+  let weakest = null;
+  if (trainedCount >= 2) {
+    weakest = sortedTrained[sortedTrained.length - 1];
+  } else {
+    const untrainedMajor = MAJOR_FOCUS_ORDER.find((m) => byMuscle[m]?.score === 0);
+    weakest = untrainedMajor ? byMuscle[untrainedMajor] : (sortedTrained[0] || null);
+  }
+
+  return {
+    byMuscle,
+    overallScore,
+    overallTier,
+    strongest,
+    weakest,
+    trainedCount,
+    untrainedCount
+  };
+}
+
+// =========================================================
+// APEX GYM v8: SMART MACRO-CHEF (22 kuratierte Fitness-Rezepte)
+// =========================================================
+export const SMART_MEAL_IDEAS = [
+  // Frühstück (4)
+  {
+    id: 'mc_f1',
+    name: 'Skyr-Beeren-Hafer-Bowl',
+    slot: 'Frühstück',
+    prepMin: 5,
+    tags: ['high-protein', 'quick', 'vegetarisch'],
+    ingredients: [
+      { name: 'Skyr Natur', grams: 250 },
+      { name: 'Haferflocken', grams: 40 },
+      { name: 'Blaubeeren', grams: 80 },
+      { name: 'Chiasamen', grams: 10 }
+    ],
+    kcal: 370, p: 34, c: 46, fat: 5, f: 9,
+    steps: 'Skyr cremig rühren, Haferflocken und Chiasamen unterheben, frische Beeren toppen.'
+  },
+  {
+    id: 'mc_f2',
+    name: 'Power-Porridge Proats',
+    slot: 'Frühstück',
+    prepMin: 7,
+    tags: ['high-protein', 'bulk', 'vegetarisch'],
+    ingredients: [
+      { name: 'Haferflocken', grams: 70 },
+      { name: 'Whey Protein Pulver', grams: 30 },
+      { name: 'Banane', grams: 120 },
+      { name: 'Fettarme Milch (1,5%)', grams: 250 }
+    ],
+    kcal: 575, p: 40, c: 79, fat: 10, f: 9,
+    steps: 'Haferflocken in Milch 4 Min. köcheln, leicht abkühlen, Whey einrühren und mit Banane toppen.'
+  },
+  {
+    id: 'mc_f3',
+    name: 'Rührei-Avocado-Vollkorntoast',
+    slot: 'Frühstück',
+    prepMin: 8,
+    tags: ['high-protein', 'herzhaft', 'vegetarisch'],
+    ingredients: [
+      { name: 'Eier (Vollei)', grams: 180 },
+      { name: 'Eiklar (flüssig)', grams: 60 },
+      { name: 'Vollkorn-Toastbrot', grams: 90 },
+      { name: 'Avocado', grams: 60 }
+    ],
+    kcal: 610, p: 34, c: 44, fat: 32, f: 9,
+    steps: 'Eier & Eiklar verquirlen und cremig anbraten, Avocado auf geröstetem Toast zerdrücken, würzen.'
+  },
+  {
+    id: 'mc_f4',
+    name: 'Fluffige Protein-Pancakes',
+    slot: 'Frühstück',
+    prepMin: 10,
+    tags: ['high-protein', 'süß', 'vegetarisch'],
+    ingredients: [
+      { name: 'Haferflocken', grams: 60 },
+      { name: 'Magerquark', grams: 150 },
+      { name: 'Eier (Vollei)', grams: 60 },
+      { name: 'Whey Protein Pulver', grams: 25 }
+    ],
+    kcal: 490, p: 49, c: 46, fat: 11, f: 6,
+    steps: 'Alle Zutaten glatt pürieren und bei mittlerer Hitze 2 Min. je Seite goldbraun backen.'
+  },
+
+  // Mittag (7)
+  {
+    id: 'mc_m1',
+    name: 'Hähnchen-Jasminreis-Pfanne',
+    slot: 'Mittag',
+    prepMin: 18,
+    tags: ['high-protein', 'meal-prep', 'klassiker'],
+    ingredients: [
+      { name: 'Hähnchenbrust', grams: 220 },
+      { name: 'Reis (Jasmin, gekocht)', grams: 220 },
+      { name: 'Brokkoli', grams: 150 },
+      { name: 'Olivenöl', grams: 5 }
+    ],
+    kcal: 675, p: 73, c: 70, fat: 13, f: 5,
+    steps: 'Hähnchen würfeln & goldbraun braten, gedämpften Brokkoli und Reis mit Sojasauce schwenken.'
+  },
+  {
+    id: 'mc_m2',
+    name: 'Ofen-Lachs & Süßkartoffel',
+    slot: 'Mittag',
+    prepMin: 25,
+    tags: ['high-protein', 'omega-3', 'glutenfrei'],
+    ingredients: [
+      { name: 'Lachsfilet', grams: 180 },
+      { name: 'Süßkartoffeln', grams: 250 },
+      { name: 'Brokkoli', grams: 150 },
+      { name: 'Olivenöl', grams: 5 }
+    ],
+    kcal: 655, p: 43, c: 60, fat: 28, f: 11,
+    steps: 'Süßkartoffelwürfel 15 Min. bei 200 °C backen, Lachs & Brokkoli dazu und weitere 12 Min. garen.'
+  },
+  {
+    id: 'mc_m3',
+    name: 'High-Protein Puten-Pasta',
+    slot: 'Mittag',
+    prepMin: 16,
+    tags: ['high-protein', 'meal-prep', 'carbs'],
+    ingredients: [
+      { name: 'Putenbrust', grams: 200 },
+      { name: 'Vollkornnudeln (gekocht)', grams: 230 },
+      { name: 'Passierte Tomaten', grams: 150 },
+      { name: 'Parmesan', grams: 15 }
+    ],
+    kcal: 680, p: 63, c: 76, fat: 11, f: 10,
+    steps: 'Putenstreifen scharf anbraten, passierte Tomaten & Kräuter einköcheln, Pasta unterheben.'
+  },
+  {
+    id: 'mc_m4',
+    name: 'Cremiger Thunfisch-Frischkäse-Wrap',
+    slot: 'Mittag',
+    prepMin: 6,
+    tags: ['high-protein', 'quick', 'to-go'],
+    ingredients: [
+      { name: 'Thunfisch im eigenen Saft', grams: 150 },
+      { name: 'Wraps / Tortilla', grams: 65 },
+      { name: 'Körniger Frischkäse', grams: 100 },
+      { name: 'Gurke & Rucola', grams: 80 }
+    ],
+    kcal: 495, p: 56, c: 39, fat: 11, f: 3,
+    steps: 'Thunfisch abtropfen, mit körnigem Frischkäse & Pfeffer mischen, auf Wrap mit Salat einrollen.'
+  },
+  {
+    id: 'mc_m5',
+    name: 'Rinderhack-Kartoffel-Pfanne',
+    slot: 'Mittag',
+    prepMin: 20,
+    tags: ['high-protein', 'herzhaft', 'meal-prep'],
+    ingredients: [
+      { name: 'Rindfleisch (mager) / Tatar', grams: 200 },
+      { name: 'Kartoffeln (gekocht)', grams: 250 },
+      { name: 'Paprika', grams: 120 },
+      { name: 'Zwiebel', grams: 50 }
+    ],
+    kcal: 535, p: 46, c: 55, fat: 12, f: 8,
+    steps: 'Mageres Rinderhack krümelig anbraten, Zwiebel & Paprika zugeben, Kartoffeln kurz mitrösten.'
+  },
+  {
+    id: 'mc_m6',
+    name: 'Rote-Linsen-Tofu-Curry',
+    slot: 'Mittag',
+    prepMin: 20,
+    tags: ['vegan', 'high-protein', 'ballaststoffe'],
+    ingredients: [
+      { name: 'Rote Linsen (gekocht)', grams: 220 },
+      { name: 'Räuchertofu', grams: 150 },
+      { name: 'Kokosmilch (Dose)', grams: 80 },
+      { name: 'Spinat', grams: 100 }
+    ],
+    kcal: 660, p: 43, c: 52, fat: 29, f: 21,
+    steps: 'Tofu anbraten, Currypaste & Kokosmilch aufgießen, gekochte Linsen und Spinat 5 Min. ziehen lassen.'
+  },
+  {
+    id: 'mc_m7',
+    name: 'Protein-Quinoa-Kichererbsen-Bowl',
+    slot: 'Mittag',
+    prepMin: 12,
+    tags: ['vegan', 'bowl', 'meal-prep'],
+    ingredients: [
+      { name: 'Quinoa (gekocht)', grams: 200 },
+      { name: 'Kichererbsen (gekocht)', grams: 150 },
+      { name: 'Edamame', grams: 80 },
+      { name: 'Hummus', grams: 45 }
+    ],
+    kcal: 685, p: 34, c: 89, fat: 19, f: 21,
+    steps: 'Quinoa, Kichererbsen und Edamame in einer Bowl anrichten, mit Hummus & Zitronensaft toppen.'
+  },
+
+  // Abend (5)
+  {
+    id: 'mc_a1',
+    name: 'Knoblauch-Garnelen & Zucchini-Pfanne',
+    slot: 'Abend',
+    prepMin: 12,
+    tags: ['low-carb', 'high-protein', 'cut', 'quick'],
+    ingredients: [
+      { name: 'Garnelen', grams: 220 },
+      { name: 'Zucchini', grams: 250 },
+      { name: 'Tomate', grams: 120 },
+      { name: 'Olivenöl', grams: 8 }
+    ],
+    kcal: 350, p: 54, c: 12, fat: 9, f: 4,
+    steps: 'Knoblauch in Olivenöl kurz anrösten, Garnelen & Zucchinistreifen 6 Min. scharf braten.'
+  },
+  {
+    id: 'mc_a2',
+    name: 'Ofenkartoffeln mit Kräuter-Magerquark',
+    slot: 'Abend',
+    prepMin: 22,
+    tags: ['high-protein', 'vegetarisch', 'low-fat'],
+    ingredients: [
+      { name: 'Kartoffeln (gekocht)', grams: 350 },
+      { name: 'Magerquark', grams: 250 },
+      { name: 'Schnittlauch & Petersilie', grams: 15 },
+      { name: 'Olivenöl', grams: 5 }
+    ],
+    kcal: 505, p: 37, c: 70, fat: 6, f: 8,
+    steps: 'Kartoffeln würfeln & knusprig backen, Quark mit Kräutern, Salz und Zitrone cremig rühren.'
+  },
+  {
+    id: 'mc_a3',
+    name: 'Griechischer Hähnchen-Feta-Salat',
+    slot: 'Abend',
+    prepMin: 12,
+    tags: ['low-carb', 'high-protein', 'cut'],
+    ingredients: [
+      { name: 'Hähnchenbrust', grams: 180 },
+      { name: 'Feta / Schafskäse', grams: 50 },
+      { name: 'Gurke & Tomate', grams: 220 },
+      { name: 'Olivenöl', grams: 5 }
+    ],
+    kcal: 495, p: 66, c: 10, fat: 22, f: 3,
+    steps: 'Hähnchenstreifen braten, auf Gurke-Tomate-Salat anrichten, Feta darüberbröseln & würzen.'
+  },
+  {
+    id: 'mc_a4',
+    name: 'High-Protein Spinat-Omelette',
+    slot: 'Abend',
+    prepMin: 8,
+    tags: ['low-carb', 'high-protein', 'quick', 'vegetarisch'],
+    ingredients: [
+      { name: 'Eier (Vollei)', grams: 120 },
+      { name: 'Eiklar (flüssig)', grams: 150 },
+      { name: 'Spinat', grams: 120 },
+      { name: 'Körniger Frischkäse', grams: 100 }
+    ],
+    kcal: 365, p: 47, c: 10, fat: 16, f: 3,
+    steps: 'Spinat kurz zusammenfallen lassen, Eimix zugeben, stocken lassen und Frischkäse einrollen.'
+  },
+  {
+    id: 'mc_a5',
+    name: 'Eiweißbrot mit Hüttenkäse & Lachs',
+    slot: 'Abend',
+    prepMin: 5,
+    tags: ['low-carb', 'high-protein', 'quick'],
+    ingredients: [
+      { name: 'Eiweißbrot (Low-Carb)', grams: 90 },
+      { name: 'Räucherlachs', grams: 100 },
+      { name: 'Körniger Frischkäse', grams: 100 },
+      { name: 'Gurke', grams: 80 }
+    ],
+    kcal: 505, p: 50, c: 14, fat: 26, f: 11,
+    steps: 'Eiweißbrot toasten, mit Hüttenkäse bestreichen, Räucherlachs & Gurkenscheiben auflegen.'
+  },
+
+  // Snack (6)
+  {
+    id: 'mc_s1',
+    name: 'Whey-Protein-Shake (Wasser)',
+    slot: 'Snack',
+    prepMin: 2,
+    tags: ['high-protein', 'cut', 'quick', 'post-workout'],
+    ingredients: [
+      { name: 'Whey Protein Pulver', grams: 35 }
+    ],
+    kcal: 135, p: 27.5, c: 2, fat: 1.5, f: 0,
+    steps: '35 g Whey in 350 ml kaltem Wasser 20 Sekunden kräftig shaken – sofort trinkfertig.'
+  },
+  {
+    id: 'mc_s2',
+    name: 'Skyr-Zimt-Apfel-Becher',
+    slot: 'Snack',
+    prepMin: 4,
+    tags: ['high-protein', 'cut', 'quick', 'vegetarisch'],
+    ingredients: [
+      { name: 'Skyr Natur', grams: 250 },
+      { name: 'Apfel', grams: 120 }
+    ],
+    kcal: 220, p: 28, c: 27, fat: 0.8, f: 3,
+    steps: 'Apfel würfeln, mit Zimt bestreuen und auf cremigen Skyr geben.'
+  },
+  {
+    id: 'mc_s3',
+    name: 'Hausgemachter Mass-Gainer-Shake',
+    slot: 'Snack',
+    prepMin: 3,
+    tags: ['bulk', 'high-protein', 'carbs', 'quick'],
+    ingredients: [
+      { name: 'Fettarme Milch (1,5%)', grams: 300 },
+      { name: 'Haferflocken', grams: 60 },
+      { name: 'Whey Protein Pulver', grams: 30 },
+      { name: 'Banane', grams: 120 },
+      { name: 'Erdnussbutter', grams: 20 }
+    ],
+    kcal: 730, p: 48, c: 82, fat: 21, f: 10,
+    steps: 'Alle Zutaten im Mixer 45 Sekunden cremig pürieren – ideal nach harten Sessions oder im Aufbau.'
+  },
+  {
+    id: 'mc_s4',
+    name: 'Harzer-Käse-Snack mit Paprika',
+    slot: 'Snack',
+    prepMin: 3,
+    tags: ['low-carb', 'high-protein', 'cut', 'quick'],
+    ingredients: [
+      { name: 'Harzer Käse', grams: 100 },
+      { name: 'Paprika', grams: 150 }
+    ],
+    kcal: 172, p: 31.5, c: 9, fat: 0.9, f: 3,
+    steps: 'Harzer in Scheiben mit frischer Paprika & Senf oder Kümmel servieren.'
+  },
+  {
+    id: 'mc_s5',
+    name: 'Reiswaffeln mit Erdnussmus & Banane',
+    slot: 'Snack',
+    prepMin: 3,
+    tags: ['pre-workout', 'vegan', 'quick', 'carbs'],
+    ingredients: [
+      { name: 'Reiswaffeln', grams: 30 },
+      { name: 'Erdnussbutter', grams: 20 },
+      { name: 'Banane', grams: 120 }
+    ],
+    kcal: 340, p: 8.5, c: 56, fat: 11, f: 5,
+    steps: 'Reiswaffeln mit Erdnussmus bestreichen und mit Bananenscheiben belegen.'
+  },
+  {
+    id: 'mc_s6',
+    name: 'Schoko-Quark-Protein-Creme',
+    slot: 'Snack',
+    prepMin: 4,
+    tags: ['high-protein', 'süß', 'quick', 'vegetarisch'],
+    ingredients: [
+      { name: 'Magerquark', grams: 250 },
+      { name: 'Whey Protein Pulver', grams: 25 },
+      { name: 'Backkakao / Schoko', grams: 10 }
+    ],
+    kcal: 290, p: 49.5, c: 13, fat: 3, f: 2,
+    steps: 'Magerquark mit einem Schuss Wasser, Schoko-Whey und Backkakao schaumig rühren.'
+  }
+];
+
+// =========================================================
+// APEX GYM v9: SCHMERZ- & GELENK-SCHUTZ (SMART SWAP)
+// =========================================================
+export const JOINT_SAFE_SWAPS = {
+  shoulder: {
+    id: 'shoulder',
+    label: 'Schulter',
+    icon: '🦾',
+    tip: 'Neutraler Griff, geringere Überkopf-Last und kontrollierte Tiefe entlasten die Rotatorenmanschette.',
+    match: /bankdrück|schrägbank|schulterdrück|ohp|arnold|dips|seitheb|frontheb|fliegende|butterfly|klimmz/i,
+    alternatives: {
+      'Brust': ['Kurzhantel-Floor-Press (neutral)', 'Brustpresse (Maschine, moderat)', 'Kabelzug-Flyes (leicht)'],
+      'Vordere Schulter': ['Landmine Press', 'Kabel-Seitheben (Scapula-Ebene)', 'Face Pulls'],
+      'Lat / Rücken': ['Rudern am Kabel (enger neutraler Griff)', 'Latziehen (enger neutraler Griff)'],
+      'Trizeps': ['Trizepsdrücken am Kabel (Seil)', 'Enges Floor-Press']
+    }
+  },
+  knee: {
+    id: 'knee',
+    label: 'Knie',
+    icon: '🦵',
+    tip: 'Hüftdominante Übungen (Hinge) und kontrollierte Exzentrik reduzieren Scherkräfte auf die Patellasehne.',
+    match: /kniebeug|squat|beinpress|ausfallschritt|lunge|beinstreck|hackenschmidt|bulgarian|laufband|stairmaster|seilspring/i,
+    alternatives: {
+      'Quadrizeps': ['Glute Bridge / Hip Thrusts', 'Box Squats (kontrolliert)', 'Rückwärts-Gehen (Laufband)'],
+      'Glutes / Po': ['Hip Thrusts', 'Rumänisches Kreuzheben (RDL)', 'Abduktoren-Maschine'],
+      'Hamstrings': ['Rumänisches Kreuzheben (RDL)', 'Beinbeuger (liegend, leicht)'],
+      'Waden': ['Wadenheben (sitzend)']
+    }
+  },
+  lowerBack: {
+    id: 'lowerBack',
+    label: 'Unterer Rücken',
+    icon: '🧘',
+    tip: 'Brustgestützte Varianten und Maschinen nehmen axiale Last von der Lendenwirbelsäule.',
+    match: /kreuzheb|deadlift|kniebeug|squat|langhantel-rudern|t-bar|hyperext|rdl|schulterdrück|good morning/i,
+    alternatives: {
+      'Unterer Rücken': ['Bird-Dog / Core-Stabilisation', 'Glute Bridge'],
+      'Hamstrings': ['Beinbeuger (sitzend / liegend)', 'Hip Thrusts'],
+      'Quadrizeps': ['Beinpresse (Rücken fest im Polster)', 'Bulgarian Split Squats (leicht)', 'Beinstrecker'],
+      'Lat / Rücken': ['Brustgestütztes Rudern (Maschine)', 'Latziehen (sitzend)', 'Klimmzüge'],
+      'Vordere Schulter': ['Schulterpresse (Maschine, sitzend)', 'Seitheben (sitzend)']
+    }
+  },
+  wrist: {
+    id: 'wrist',
+    label: 'Handgelenk / Ellbogen',
+    icon: '✋',
+    tip: 'Neutrale Griffe (Hammer-Grip), SZ-Stangen oder Kabel-Schlaufen entlasten Sehnenansätze.',
+    match: /bankdrück|curl|skull|stirndrück|liegestütz|dips|frontkniebeug|trizeps/i,
+    alternatives: {
+      'Bizeps': ['Hammer Curls (neutraler Griff)', 'Kabel-Curls mit Seil', 'SZ-Curls'],
+      'Trizeps': ['Trizepsdrücken am Kabel (Seil)', 'Maschinen-Dips (neutral)'],
+      'Brust': ['Butterfly / Pec Deck', 'Brustpresse (neutraler Griff)'],
+      'Quadrizeps': ['Beinpresse', 'Hackenschmidt-Kniebeuge']
+    }
+  }
+};
+
+export function getJointSafeSuggestions(jointId, exercises = []) {
+  const cfg = JOINT_SAFE_SWAPS[jointId];
+  if (!cfg || !Array.isArray(exercises)) return [];
+  const results = [];
+  exercises.forEach((ex, eIdx) => {
+    if (!ex?.name) return;
+    if (cfg.match.test(ex.name)) {
+      const grp = ex.group || 'Brust';
+      const alts = cfg.alternatives[grp] || Object.values(cfg.alternatives)[0] || [];
+      const filteredAlts = alts.filter((a) => a.toLowerCase() !== ex.name.toLowerCase());
+      if (filteredAlts.length) {
+        results.push({ eIdx, exerciseName: ex.name, group: grp, alternatives: filteredAlts });
+      }
+    }
+  });
+  return results;
+}
+
+// =========================================================
+// APEX GYM v10: MESOZYKLUS- & PERIODISIERUNGS-BLÖCKE
+// =========================================================
+export const MESOCYCLE_BLOCKS = [
+  {
+    id: 'hypertrophy_5w',
+    name: 'Hypertrophie-Block',
+    goal: 'hypertrophy',
+    badge: '💪 4+1 Wo.',
+    totalWeeks: 5,
+    desc: 'Stetiger Aufbau mit Volumen-Push in Woche 3 und Auto-Deload in Woche 5.',
+    weeks: [
+      { week: 1, title: 'Basis-Volumen', hint: 'Saubere Technik & Ausgangsgewichte • RPE 7,5', weightDelta: 0, setDelta: 0, rpe: 7.5, isDeload: false },
+      { week: 2, title: 'Kraft-Progression', hint: '+2,5 kg auf Grundübungen • RPE 8', weightDelta: 2.5, setDelta: 0, rpe: 8, isDeload: false },
+      { week: 3, title: 'Volumen-Push', hint: '+1 Arbeitssatz auf Hauptübungen • RPE 8,5', weightDelta: 0, setDelta: 1, rpe: 8.5, isDeload: false },
+      { week: 4, title: 'Overreach Peak', hint: '+2,5 kg Spitzenwoche vor Deload • RPE 9', weightDelta: 2.5, setDelta: 0, rpe: 9, isDeload: false },
+      { week: 5, title: 'Auto-Deload', hint: '−15 % Gewicht, −35 % Sätze • ZNS-Reset (RPE 7)', weightDelta: 0, setDelta: 0, rpe: 7, isDeload: true }
+    ]
+  },
+  {
+    id: 'strength_6w',
+    name: 'Kraft-Peak-Block',
+    goal: 'strength',
+    badge: '🏋️ 5+1 Wo.',
+    totalWeeks: 6,
+    desc: 'Maximalkraft-Aufbau über 5 Wochen bis zum PR-Peak, danach Erholungs-Deload.',
+    weeks: [
+      { week: 1, title: 'Technik-Basis', hint: 'Explosive Wiederholungen • RPE 7,5', weightDelta: 0, setDelta: 0, rpe: 7.5, isDeload: false },
+      { week: 2, title: 'Last-Steigerung I', hint: '+2,5 kg auf Arbeitssätze • RPE 8', weightDelta: 2.5, setDelta: 0, rpe: 8, isDeload: false },
+      { week: 3, title: 'Last-Steigerung II', hint: '+2,5 kg weiter aufbauen • RPE 8,5', weightDelta: 2.5, setDelta: 0, rpe: 8.5, isDeload: false },
+      { week: 4, title: 'Schwerer Block', hint: '+2,5 kg mit voller Pause • RPE 9', weightDelta: 2.5, setDelta: 0, rpe: 9, isDeload: false },
+      { week: 5, title: 'PR-Peak Woche', hint: '+2,5 kg Spitzenbelastung • RPE 9,5', weightDelta: 2.5, setDelta: 0, rpe: 9.5, isDeload: false },
+      { week: 6, title: 'Auto-Deload', hint: '−15 % Gewicht, −35 % Sätze • Regeneration (RPE 7)', weightDelta: 0, setDelta: 0, rpe: 7, isDeload: true }
+    ]
+  },
+  {
+    id: 'cut_4w',
+    name: 'Diät-Muskelerhalt',
+    goal: 'cut',
+    badge: '🔥 3+1 Wo.',
+    totalWeeks: 4,
+    desc: 'Hohe Spannung bei kontrolliertem Volumen – schützt Muskelmasse im Defizit.',
+    weeks: [
+      { week: 1, title: 'Kraft halten', hint: 'Ausgangsgewichte sauber sichern • RPE 7,5', weightDelta: 0, setDelta: 0, rpe: 7.5, isDeload: false },
+      { week: 2, title: 'Spannung halten', hint: '+2,5 kg auf starke Übungen • RPE 8', weightDelta: 2.5, setDelta: 0, rpe: 8, isDeload: false },
+      { week: 3, title: 'Peak-Erhalt', hint: 'Fokus auf kontrollierte Exzentrik • RPE 8,5', weightDelta: 0, setDelta: 0, rpe: 8.5, isDeload: false },
+      { week: 4, title: 'Auto-Deload', hint: '−15 % Gewicht, −35 % Sätze • Diät-Erholung (RPE 7)', weightDelta: 0, setDelta: 0, rpe: 7, isDeload: true }
+    ]
+  }
+];

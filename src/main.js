@@ -33,6 +33,9 @@ import {
   addExerciseToActiveSessionByIdx,
   addPresetPlan,
   addSetToActiveEx,
+  advanceMesocycleWeek,
+  applyJointSafeSwap,
+  applyMesocycleWeekToPlans,
   applyProgressionInFocus,
   applyProgressionToActiveEx,
   calc1RM,
@@ -45,6 +48,7 @@ import {
   copySharedPlanCode,
   copySharedPlanLink,
   copyWorkoutSummary,
+  createDeloadWorkoutPlan,
   cycleActiveSetRPE,
   cycleActiveSetType,
   cycleExerciseMode,
@@ -52,6 +56,7 @@ import {
   cycleFocusRestPreset,
   cycleFocusSetRPE,
   cycleFocusSetType,
+  cycleTempoPreset,
   deleteTemplateByIdx,
   finishActiveWorkout,
   generateWarmupSets,
@@ -64,6 +69,7 @@ import {
   openEditWorkoutModal,
   openExerciseInfoModal,
   openFocusMode,
+  openJointGuardModal,
   openMobilityFlow,
   openNewWorkoutModal,
   openPlanImportModal,
@@ -77,35 +83,52 @@ import {
   renderBodyHistoryChart,
   renderExerciseProgress,
   renderNwExerciseSuggestions,
+  renderOvertrainingRadar,
   renderPlateCalculation,
   renderTemplates,
   renderTrainingAnalytics,
   renderWeightChart,
   renderWorkoutHistory,
   resetFocusRest,
+  resetMesocycle,
   saveCustomWorkout,
+  selectJointGuard,
   selectNwSuggestionByIdx,
   selectProgressExercise,
   setBodyHistoryMetric,
   setNwWeight,
+  startMesocycle,
   startWorkout,
   startWorkoutByIdx,
+  stepActiveSetVal,
+  stepFocusVal,
+  submitManualVoiceCommand,
   swapCurrentExercise,
   swapExerciseAt,
   syncBodyStatsInputs,
+  syncCompletedSessionToTemplate,
+  syncFocusRestFromClock,
   toggleActiveAddExercise,
   toggleActiveSet,
   toggleActiveSuperset,
   toggleDraftSuperset,
   toggleHistoryItem,
+  toggleTempoCoach,
+  toggleVoiceWorkoutLogger,
   updateActiveSetVal,
   updateExerciseNote
 } from './modules/training.js';
 import {
+  addAiMacroChefToShopping,
+  addMacroChefFridgeChip,
+  addMacroChefToShopping,
   addRecipeIngredientByIdx,
   addRecipeToShoppingList,
   addSelectedToShoppingList,
+  addSteps,
   addWater,
+  addWeeklyPlanToShoppingList,
+  applyCalibratedTdee,
   autoCalculateNutritionGoals,
   checkDayRollover,
   clearShoppingList,
@@ -116,21 +139,30 @@ import {
   copyYesterdayMeals,
   deleteCustomFoodDisplayed,
   deleteSavedMeal,
+  generateAiMacroChefRecipe,
+  generateWeeklyMealPlan,
   handleFoodPhotoFile,
   jumpNutritionToday,
+  logAiMacroChefRecipe,
+  logMacroChefCombo,
+  logMacroChefMeal,
   logSavedMeal,
   logScannedPhotoFood,
   logSelectedFood,
+  logWeeklyPlanDay,
   lookupBarcode,
   openBarcodeScanner,
   openCustomFoodModal,
   openFoodPhotoModal,
+  openMacroChefModal,
+  openMealPrepModal,
   openNutritionGoalsModal,
   removeDiaryItem,
   removeRecipeIngredient,
   renderDiaryAndShopping,
   renderFoodCategories,
   renderFoodList,
+  renderMacroChefModal,
   renderPortionChips,
   renderRecipeSuggestions,
   renderSavedMeals,
@@ -145,6 +177,8 @@ import {
   selectMealSlot,
   setCalcGrams,
   setFoodCategoryByIdx,
+  setMacroChefSlot,
+  setStepsManual,
   setWeeklyChartMetric,
   shiftNutritionDay,
   switchCustomFoodTab,
@@ -219,12 +253,21 @@ import {
   syncReminderInputs,
   updateOnboardingPreview
 } from './modules/engagement.js';
+import {
+  configureFormCheck,
+  deleteFormCheckPhoto,
+  handleFormCheckUpload,
+  initFormCheck,
+  setFormCheckCompare,
+  updateFormCheckSlider
+} from './modules/formcheck.js';
 
 let currentTab = 'home';
 let currentTrainingSubTab = 'workouts';
 let deferredInstallPrompt = null;
 let globalTimerPreset = 90;
 let globalTimerSec = 90;
+let globalTimerEndAt = null;
 let globalTimerInt = null;
 
 // Lazy-loaded heavy modules (Three.js + GLB & IRON RUSH)
@@ -455,6 +498,15 @@ function renderHomeDashboard() {
       })
       .join('');
   }
+
+  const stepsVal = Number(todayLog.steps) || 0;
+  const stepGoal = Number(state.stepGoal) || 8000;
+  const sValEl = document.getElementById('home-steps-val');
+  const sKcalEl = document.getElementById('home-steps-kcal');
+  const sBarEl = document.getElementById('home-steps-bar');
+  if (sValEl) sValEl.textContent = stepsVal.toLocaleString('de-DE');
+  if (sKcalEl) sKcalEl.textContent = String(Math.round(stepsVal * 0.04));
+  if (sBarEl) sBarEl.style.width = `${Math.min(100, Math.round((stepsVal / stepGoal) * 100))}%`;
 }
 
 // Readiness & Trophäen
@@ -489,7 +541,10 @@ function updateReadiness(fromLoad = false) {
         ? 'Solide Form – moderates Volumen & saubere Technik empfohlen.'
         : 'Erholung priorisieren – leichtes Training oder Mobility-Flow!'
   );
-  if (!fromLoad) persistStateOnly();
+  if (!fromLoad) {
+    persistStateOnly();
+    renderOvertrainingRadar();
+  }
 }
 
 function renderTrophies() {
@@ -517,7 +572,7 @@ function renderTrophies() {
     .join('');
 }
 
-// Globaler Pausen-Timer
+// Globaler Pausen-Timer (Timestamp-basiert, läuft auch im Hintergrund exakt weiter)
 function openTimerModal() {
   openModal('timer-modal');
 }
@@ -525,6 +580,7 @@ function openTimerModal() {
 function setGlobalTimer(s) {
   clearInterval(globalTimerInt);
   globalTimerInt = null;
+  globalTimerEndAt = null;
   globalTimerPreset = s;
   globalTimerSec = s;
   const btn = document.getElementById('global-timer-btn');
@@ -532,29 +588,43 @@ function setGlobalTimer(s) {
   updateGlobalTimerUI();
 }
 
+function syncGlobalTimerFromClock() {
+  if (!globalTimerEndAt) return;
+  const left = Math.max(0, Math.ceil((globalTimerEndAt - Date.now()) / 1000));
+  globalTimerSec = left;
+  updateGlobalTimerUI();
+  if (left <= 0) {
+    clearInterval(globalTimerInt);
+    globalTimerInt = null;
+    globalTimerEndAt = null;
+    const btn = document.getElementById('global-timer-btn');
+    if (btn) btn.textContent = 'Start';
+    playBeep(880, 0.3);
+    vibrate([80, 40, 80], state.settings?.haptics !== false);
+    showToast('⏱️ Pause vorbei – nächster Satz!');
+    try {
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        new Notification('APEX GYM ⏱️', { body: 'Pause vorbei – nächster Satz!' });
+      }
+    } catch {}
+  }
+}
+
 function toggleGlobalTimer() {
   const btn = document.getElementById('global-timer-btn');
   if (globalTimerInt) {
+    syncGlobalTimerFromClock();
     clearInterval(globalTimerInt);
     globalTimerInt = null;
+    globalTimerEndAt = null;
     if (btn) btn.textContent = 'Start';
     return;
   }
   if (globalTimerSec <= 0) globalTimerSec = globalTimerPreset || 90;
+  globalTimerEndAt = Date.now() + globalTimerSec * 1000;
   if (btn) btn.textContent = 'Pause';
   updateGlobalTimerUI();
-  globalTimerInt = setInterval(() => {
-    globalTimerSec = Math.max(0, globalTimerSec - 1);
-    updateGlobalTimerUI();
-    if (globalTimerSec <= 0) {
-      clearInterval(globalTimerInt);
-      globalTimerInt = null;
-      if (btn) btn.textContent = 'Start';
-      playBeep(880, 0.3);
-      vibrate([80, 40, 80], state.settings?.haptics !== false);
-      showToast('⏱️ Pause vorbei – nächster Satz!');
-    }
-  }, 1000);
+  globalTimerInt = setInterval(syncGlobalTimerFromClock, 500);
 }
 
 function updateGlobalTimerUI() {
@@ -816,6 +886,7 @@ Object.assign(window, {
   closeModal,
   // Heatmap (Lazy-loaded)
   switchHeatmapView: (m) => getHeatmapMod().then((h) => h.switchHeatmapView(m)),
+  setHeatmapColorMode: (m) => getHeatmapMod().then((h) => h.setHeatmapColorMode(m)),
   setHeatmap3DView: (s) => getHeatmapMod().then((h) => h.setHeatmap3DView(s)),
   setHeatmapBodyType: (t) => getHeatmapMod().then((h) => h.setHeatmapBodyType(t)),
   toggleHeatmap3DSpin: () => getHeatmapMod().then((h) => h.toggleHeatmap3DSpin()),
@@ -828,6 +899,22 @@ Object.assign(window, {
   resetHeatmap: () => getHeatmapMod().then((h) => h.resetHeatmap()),
   // Training & Sub-Tabs & Plan Sharing
   switchTrainingSubTab,
+  createDeloadWorkoutPlan,
+  toggleVoiceWorkoutLogger,
+  submitManualVoiceCommand,
+  toggleTempoCoach,
+  cycleTempoPreset,
+  stepActiveSetVal,
+  stepFocusVal,
+  syncCompletedSessionToTemplate,
+  openJointGuardModal,
+  selectJointGuard,
+  applyJointSafeSwap,
+  startMesocycle,
+  applyMesocycleWeekToPlans,
+  advanceMesocycleWeek,
+  resetMesocycle,
+  applyCalibratedTdee,
   openPlanShareModal,
   openPlanImportModal,
   copySharedPlanCode,
@@ -893,6 +980,27 @@ Object.assign(window, {
   // Ernährung
   shiftNutritionDay,
   jumpNutritionToday,
+  openMacroChefModal,
+  renderMacroChefModal,
+  setMacroChefSlot,
+  addMacroChefFridgeChip,
+  logMacroChefMeal,
+  logMacroChefCombo,
+  addMacroChefToShopping,
+  generateAiMacroChefRecipe,
+  logAiMacroChefRecipe,
+  addAiMacroChefToShopping,
+  openMealPrepModal,
+  generateWeeklyMealPlan,
+  logWeeklyPlanDay,
+  addWeeklyPlanToShoppingList,
+  addSteps,
+  setStepsManual,
+  // Form-Check (IndexedDB)
+  handleFormCheckUpload,
+  setFormCheckCompare,
+  updateFormCheckSlider,
+  deleteFormCheckPhoto,
   openNutritionGoalsModal,
   closeNutritionGoalsModal,
   autoCalculateNutritionGoals,
@@ -1003,8 +1111,10 @@ function boot() {
   configureCoach({ showToast });
   configureCloud({ showToast, onStatusChange: renderCloudStatusUI });
   configureSocial({ showToast, cloudProvider: { isConnected, fetchSocialData } });
+  configureFormCheck({ showToast });
 
   loadState();
+  initFormCheck();
   importSharedPlanFromUrl();
   onStateChange(() => renderAll());
 
@@ -1014,6 +1124,7 @@ function boot() {
   initBuddySwipeGestures();
   updateOfflineBadge();
   renderAll();
+  handleShortcutFromUrl();
   initCloud().then(() => {
     if (isConnected()) refreshCloudSocial();
   });
@@ -1033,6 +1144,28 @@ function boot() {
     checkReminders();
     if (checkDayRollover()) renderAll();
   }, 30000);
+}
+
+function handleShortcutFromUrl() {
+  if (typeof window === 'undefined' || !window.location?.search) return;
+  const params = new URLSearchParams(window.location.search);
+  const sc = params.get('shortcut');
+  if (!sc) return;
+  if (sc === 'workout') {
+    currentTrainingSubTab = 'workouts';
+    switchTab('training');
+  } else if (sc === 'food') {
+    switchTab('nutrition');
+  } else if (sc === 'chef') {
+    switchTab('nutrition');
+    openMacroChefModal();
+  } else if (sc === '3d') {
+    currentTrainingSubTab = 'analytics';
+    switchTab('training');
+  }
+  params.delete('shortcut');
+  const clean = `${window.location.pathname}${params.toString() ? '?' + params.toString() : ''}${window.location.hash}`;
+  window.history?.replaceState?.({}, '', clean);
 }
 
 window.addEventListener('DOMContentLoaded', boot);
@@ -1056,6 +1189,10 @@ window.addEventListener('offline', () => {
   showToast('📡 Offline-Modus aktiv');
 });
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && checkDayRollover()) renderAll();
+  if (!document.hidden) {
+    syncGlobalTimerFromClock();
+    syncFocusRestFromClock();
+    if (checkDayRollover()) renderAll();
+  }
 });
 window.addEventListener('resize', () => heatmapModCache?.resizeHeatmap3D?.());

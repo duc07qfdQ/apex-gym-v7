@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MUSCLE_ANATOMY } from '../data/catalog.js';
+import { MUSCLE_ANATOMY, STRENGTH_TIERS, getMuscleStrengthMap } from '../data/catalog.js';
 import {
   addMuscleLoad,
   clearMuscleLog,
@@ -9,6 +9,7 @@ import {
   setMuscleLog,
   state
 } from '../state/store.js';
+import { escapeHtml } from '../utils/helpers.js';
 import { getCachedGlbBuffer, loadMedicalAnatomyGLB } from './anatomyGlb.js';
 import { buildAnatomicalFigure3D, createHighDefFiberTextures } from './anatomyMesh.js';
 
@@ -53,6 +54,8 @@ const hm3d = {
   textures: null,
   modelSource: 'procedural', // 'procedural' | 'glb' | 'custom'
   glbLoading: false,
+  colorMode: 'fatigue', // 'fatigue' | 'strength'
+  demoStrengthActive: false,
   selectedMuscle: null,
   hoveredMuscle: null,
   hoveredLabel: '',
@@ -297,10 +300,107 @@ function updateHoverHud(muscleName, structureLabel = '') {
   pill.classList.remove('hidden');
 }
 
+const DEMO_STRENGTH_PRS = {
+  bankdrücken: { name: 'Bankdrücken (Langhantel)', bestWeight: 85, best1RM: 95 },
+  kniebeugen: { name: 'Kniebeugen (Squats)', bestWeight: 105, best1RM: 120 },
+  kreuzheben: { name: 'Kreuzheben (Deadlift)', bestWeight: 135, best1RM: 150 },
+  schulterdrücken: { name: 'Schulterdrücken (Langhantel / OHP)', bestWeight: 52.5, best1RM: 60 },
+  klimmzüge: { name: 'Klimmzüge', bestWeight: 85, best1RM: 95 },
+  bizepscurls: { name: 'Bizeps Curls (Kurzhantel)', bestWeight: 32, best1RM: 38 },
+  hipthrusts: { name: 'Hip Thrusts', bestWeight: 115, best1RM: 130 },
+  wadenheben: { name: 'Wadenheben (stehend)', bestWeight: 60, best1RM: 70 }
+};
+
+function getCurrentStrengthMap() {
+  const bw = (Array.isArray(state.weightLogs) && state.weightLogs.length
+    ? Number(state.weightLogs[state.weightLogs.length - 1])
+    : 78) || 78;
+  const gender = state.settings?.bodyType === 'f' ? 'f' : 'm';
+  const realPRs = state.exercisePRs && typeof state.exercisePRs === 'object' ? state.exercisePRs : {};
+  const hasReal = Object.keys(realPRs).length > 0;
+  const prs = hasReal ? realPRs : (hm3d.demoStrengthActive ? DEMO_STRENGTH_PRS : {});
+  return getMuscleStrengthMap(prs, bw, gender);
+}
+
+function renderStrengthSymmetryBox(smap) {
+  const box = document.getElementById('hm-symmetry-box');
+  if (!box) return;
+  if (hm3d.colorMode !== 'strength') {
+    box.classList.add('hidden');
+    return;
+  }
+  box.classList.remove('hidden');
+  const map = smap || getCurrentStrengthMap();
+  if (map.trainedCount === 0) {
+    box.innerHTML = `<div class="flex items-center justify-between gap-2">
+      <span class="font-extrabold">🏆 Kraft-Rang & Symmetrie</span>
+      <span class="px-2 py-0.5 rounded-full surface-card text-[10px] font-mono font-bold text-muted">0/15</span>
+    </div>
+    <div class="text-[10px] text-muted">Noch keine PRs gespeichert. Starte ein Workout oder tippe oben auf <b>Demo</b> für eine Vorschau!</div>`;
+    return;
+  }
+  const top = map.strongest;
+  const weak = map.weakest;
+  const isDemo = Object.keys(state.exercisePRs || {}).length === 0 && hm3d.demoStrengthActive;
+  box.innerHTML = `<div class="flex items-center justify-between gap-2 flex-wrap">
+    <span class="font-extrabold">🏆 Gesamt: <span style="color:${map.overallTier.hex}">${escapeHtml(map.overallTier.label)}</span>${isDemo ? ' <span class="text-[9px] text-muted font-bold">(Demo)</span>' : ''}</span>
+    <span class="px-2 py-0.5 rounded-full surface-card text-[10px] font-mono font-black">${map.overallScore}/100 • ${map.trainedCount}/15</span>
+  </div>
+  <div class="grid grid-cols-2 gap-2 text-[10px]">
+    <div class="surface-card p-2 rounded-xl border border-emerald-500/20">
+      <div class="text-muted font-bold">💪 Stärkster Muskel</div>
+      <div class="font-extrabold truncate mt-0.5">${escapeHtml(top?.muscle || '—')}</div>
+      <div class="font-mono font-bold" style="color:${top?.tier?.hex || '#94A3B8'}">${escapeHtml(top?.tier?.label || '—')} (${top?.score || 0})</div>
+    </div>
+    <div class="surface-card p-2 rounded-xl border border-amber-500/20">
+      <div class="text-muted font-bold">🎯 Schwachstelle</div>
+      <div class="font-extrabold truncate mt-0.5">${escapeHtml(weak?.muscle || '—')}</div>
+      <div class="font-mono font-bold" style="color:${weak?.tier?.hex || '#94A3B8'}">${escapeHtml(weak?.tier?.label || '—')} (${weak?.score || 0})</div>
+    </div>
+  </div>`;
+}
+
+export function setHeatmapColorMode(mode) {
+  hm3d.colorMode = mode === 'strength' ? 'strength' : 'fatigue';
+  const isStrength = hm3d.colorMode === 'strength';
+  const bf = document.getElementById('hm-mode-fatigue');
+  const bs = document.getElementById('hm-mode-strength');
+  if (bf) bf.className = !isStrength ? 'py-1 rounded-full accent-bg' : 'py-1 rounded-full text-muted';
+  if (bs) bs.className = isStrength ? 'py-1 rounded-full accent-bg' : 'py-1 rounded-full text-muted';
+  const sub = document.getElementById('hm-card-subtitle');
+  if (sub) sub.textContent = isStrength ? 'Anatomie • Kraft-Rang & Symmetrie' : 'Anatomie • 72h Regeneration';
+  document.getElementById('hm-legend-fatigue')?.classList.toggle('hidden', isStrength);
+  document.getElementById('hm-legend-strength')?.classList.toggle('hidden', !isStrength);
+  document.getElementById('hm-symmetry-box')?.classList.toggle('hidden', !isStrength);
+  if (isStrength) {
+    const act = document.getElementById('hm-quick-actions');
+    if (act) {
+      act.classList.add('hidden');
+      act.classList.remove('flex');
+    }
+  } else if (hm3d.selectedMuscle) {
+    const act = document.getElementById('hm-quick-actions');
+    if (act) {
+      act.classList.remove('hidden');
+      act.classList.add('flex');
+    }
+  }
+  renderHeatmap();
+}
+
 function formatMuscleInfoText(m) {
-  const status = getMuscleStatus(m);
   const meta = MUSCLE_ANATOMY[m];
   const latinPart = meta ? ` (${meta.latin})` : '';
+  if (hm3d.colorMode === 'strength') {
+    const smap = getCurrentStrengthMap();
+    const entry = smap.byMuscle[m];
+    if (!entry) return `${m}${latinPart}`;
+    const prTxt = entry.bestExercise
+      ? ` • ${entry.bestExercise} e1RM ${Math.round(entry.best1RM)} kg`
+      : ` • Noch kein PR (Platin-Ziel ~${entry.platinTargetKg} kg)`;
+    return `${m}${latinPart}: 🏆 ${entry.tier.label} (Score ${entry.score}/100)${prTxt}`;
+  }
+  const status = getMuscleStatus(m);
   const freshHint = status.hoursUntilFresh > 0 ? ` • Frisch in ~${status.hoursUntilFresh}h` : ' • Voll erholt';
   return `${m}${latinPart}: ${status.effectiveSets.toFixed(1)} eff. Sätze • ${status.recoveryPct}% erholt${freshHint}`;
 }
@@ -499,10 +599,39 @@ export function initHeatmap3D() {
 }
 
 export function updateHeatmap3DColors() {
+  const hud = document.getElementById('hm-total-sets-hud');
+  const unitEl = document.getElementById('hm-hud-unit');
+
+  if (hm3d.colorMode === 'strength') {
+    const smap = getCurrentStrengthMap();
+    if (hud) hud.textContent = String(smap.overallScore);
+    if (unitEl) unitEl.textContent = 'Kraft-Score';
+    renderStrengthSymmetryBox(smap);
+    if (!hm3d.initialized) return;
+    hm3d.muscleMeshes.forEach((mesh) => {
+      const m = mesh.userData.muscle;
+      const entry = smap.byMuscle[m];
+      const tier = entry?.tier || STRENGTH_TIERS[0];
+      const isSelected = hm3d.selectedMuscle === m;
+      const isHovered = hm3d.hoveredMuscle === m;
+      const isUntrained = tier.id === 'none';
+      mesh.material.color.setHex((isSelected || isHovered) && isUntrained ? 0x38BDF8 : tier.num);
+      mesh.material.emissive.setHex(
+        isSelected ? (!isUntrained ? tier.em : 0x0284C7) : isHovered ? (!isUntrained ? tier.em : 0x0369A1) : tier.em
+      );
+      mesh.material.emissiveIntensity = isSelected
+        ? Math.min(0.95, tier.ei + 0.34)
+        : isHovered
+          ? Math.min(0.82, tier.ei + 0.2)
+          : tier.ei;
+    });
+    return;
+  }
+
   const effMap = getEffectiveMuscleMap();
   const totalEff = Object.values(effMap).reduce((a, b) => a + (Number(b) || 0), 0);
-  const hud = document.getElementById('hm-total-sets-hud');
   if (hud) hud.textContent = totalEff.toFixed(1).replace(/\.0$/, '');
+  if (unitEl) unitEl.textContent = 'eff. Sätze';
   if (!hm3d.initialized) return;
   hm3d.muscleMeshes.forEach((mesh) => {
     const m = mesh.userData.muscle;
@@ -587,13 +716,24 @@ function animateHeatmap3D() {
 }
 
 export function renderHeatmap() {
-  const effMap = getEffectiveMuscleMap();
-  document.querySelectorAll('.hm-muscle').forEach((el) => {
-    const m = el.getAttribute('data-m');
-    const eff = effMap[m] || 0;
-    el.setAttribute('fill', getThermalColorForSets(eff).hex);
-  });
-  updateHeatmap3DColors();
+  if (hm3d.colorMode === 'strength') {
+    const smap = getCurrentStrengthMap();
+    document.querySelectorAll('.hm-muscle').forEach((el) => {
+      const m = el.getAttribute('data-m');
+      const entry = smap.byMuscle[m];
+      el.setAttribute('fill', entry?.tier?.hex || STRENGTH_TIERS[0].hex);
+    });
+    updateHeatmap3DColors();
+    renderStrengthSymmetryBox(smap);
+  } else {
+    const effMap = getEffectiveMuscleMap();
+    document.querySelectorAll('.hm-muscle').forEach((el) => {
+      const m = el.getAttribute('data-m');
+      const eff = effMap[m] || 0;
+      el.setAttribute('fill', getThermalColorForSets(eff).hex);
+    });
+    updateHeatmap3DColors();
+  }
   if (hm3d.selectedMuscle) {
     const info = document.getElementById('hm-info-box');
     if (info) info.textContent = formatMuscleInfoText(hm3d.selectedMuscle);
@@ -607,8 +747,9 @@ export function selectMuscleInfo(m) {
   if (info) info.textContent = formatMuscleInfoText(m);
   const act = document.getElementById('hm-quick-actions');
   if (act) {
-    act.classList.remove('hidden');
-    act.classList.add('flex');
+    const showQuick = hm3d.colorMode !== 'strength';
+    act.classList.toggle('hidden', !showQuick);
+    act.classList.toggle('flex', showQuick);
   }
 }
 
@@ -620,6 +761,12 @@ export function adjustSelectedMuscle(delta) {
 }
 
 export function loadHeatmapDemo() {
+  if (hm3d.colorMode === 'strength') {
+    hm3d.demoStrengthActive = true;
+    renderHeatmap();
+    toastFn('🏆 3D Kraft-Rang-Demo aktiviert!');
+    return;
+  }
   const now = Date.now();
   const h = 3600000;
   setMuscleLog([
@@ -645,6 +792,7 @@ export function loadHeatmapDemo() {
 
 export function resetHeatmap() {
   clearMuscleLog();
+  hm3d.demoStrengthActive = false;
   hm3d.selectedMuscle = null;
   hm3d.hoveredMuscle = null;
   updateHoverHud(null);

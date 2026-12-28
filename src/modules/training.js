@@ -2,13 +2,16 @@ import {
   DEFAULT_REST_BY_GROUP,
   EXERCISE_ALTS,
   EXERCISE_CATALOG,
+  JOINT_SAFE_SWAPS,
+  MESOCYCLE_BLOCKS,
   MOBILITY_STEPS,
   PLATE_COLORS,
   PRESET_PLANS,
   getExerciseGuide,
+  getJointSafeSuggestions,
   inferExerciseTrackingMode
 } from '../data/catalog.js';
-import { addMuscleLoad, persistStateOnly, saveState, state } from '../state/store.js';
+import { addMuscleLoad, getEffectiveMuscleMap, persistStateOnly, saveState, state } from '../state/store.js';
 import {
   acquireWakeLock,
   calcEpley1RM,
@@ -50,7 +53,10 @@ let activeAddExOpen = false;
 let fmEx = 0;
 let fmSet = 0;
 let fmRestSec = 0;
+let fmRestStartedAt = null;
+let fmRestNotified = false;
 let fmRestInt = null;
+let selectedJointId = 'shoulder';
 let mobIdx = 0;
 let mobSec = 60;
 let mobInt = null;
@@ -64,6 +70,44 @@ const SET_TYPE_CYCLE = ['N', 'W', 'D', 'F'];
 const RPE_CYCLE = [null, 6, 7, 8, 9, 10];
 const REST_PRESETS = [60, 90, 120, 150, 180];
 const MODE_CYCLE = ['weight', 'bodyweight', 'time'];
+
+// v8: Voice-Logger & Tempo-Coach State
+let voiceRecognition = null;
+let voiceListening = false;
+let tempoPresetIdx = 0;
+let tempoInt = null;
+let tempoRunning = false;
+let tempoPhaseIdx = 0;
+let tempoSecLeft = 0;
+let tempoRepCount = 0;
+
+export const TEMPO_PRESETS = [
+  {
+    id: '3-1-1-0',
+    label: 'Hypertrophie',
+    phases: [
+      { name: 'Senken', sec: 3, freq: 380, icon: '⬇️' },
+      { name: 'Halten', sec: 1, freq: 520, icon: '⏸' },
+      { name: 'Hoch', sec: 1, freq: 760, icon: '⬆️' }
+    ]
+  },
+  {
+    id: '4-0-1-0',
+    label: 'Kontrolliert',
+    phases: [
+      { name: 'Senken', sec: 4, freq: 360, icon: '⬇️' },
+      { name: 'Hoch', sec: 1, freq: 760, icon: '⬆️' }
+    ]
+  },
+  {
+    id: '2-0-2-0',
+    label: 'Klassisch',
+    phases: [
+      { name: 'Senken', sec: 2, freq: 400, icon: '⬇️' },
+      { name: 'Hoch', sec: 2, freq: 700, icon: '⬆️' }
+    ]
+  }
+];
 
 export function getLastSummaryRecord() {
   return lastSummaryRecord || (state.workoutHistory || [])[0] || null;
@@ -340,6 +384,7 @@ export function renderTemplates() {
   const tEl = document.getElementById('training-templates-list');
   if (hEl) hEl.innerHTML = homeHtml || `<div class="text-xs text-muted text-center py-2">Noch keine Pläne vorhanden.</div>`;
   if (tEl) tEl.innerHTML = trainingHtml || `<div class="text-xs text-muted text-center py-2">Erstelle dein erstes Workout oben rechts.</div>`;
+  renderMesocycleCard();
 }
 
 export function deleteTemplateByIdx(idx) {
@@ -648,6 +693,30 @@ export function openExerciseInfoModal(exName = '', group = '') {
       .map((c, idx) => `<li class="flex items-start gap-2.5 text-xs"><span class="w-5 h-5 rounded-full accent-bg text-[10px] font-black flex items-center justify-center shrink-0 mt-0.5">${idx + 1}</span><span>${escapeHtml(c)}</span></li>`)
       .join('');
   }
+  const animBox = document.getElementById('ex-info-anim-box');
+  const breathBox = document.getElementById('ex-info-breath-box');
+  if (animBox) animBox.innerHTML = `<div class="text-[11px] text-slate-400">Lade Animation…</div>`;
+  if (breathBox) breathBox.innerHTML = '';
+  import('./exerciseAnim.js')
+    .then(({ buildExerciseVisualGuide }) => {
+      const visual = buildExerciseVisualGuide(name, grp);
+      const aEl = document.getElementById('ex-info-anim-box');
+      const bEl = document.getElementById('ex-info-breath-box');
+      if (aEl) aEl.innerHTML = visual.svg;
+      if (bEl) {
+        bEl.innerHTML = `
+          <div class="surface-soft p-2.5 rounded-2xl"><div class="text-muted font-bold">🌬️ Einatmen</div><div class="font-semibold mt-0.5 leading-snug">${escapeHtml(visual.breathIn)}</div></div>
+          <div class="surface-soft p-2.5 rounded-2xl"><div class="text-muted font-bold">💨 Ausatmen</div><div class="font-semibold mt-0.5 leading-snug">${escapeHtml(visual.breathOut)}</div></div>
+          <div class="col-span-2 surface-soft px-3 py-1.5 rounded-2xl flex items-center justify-between gap-2">
+            <span class="font-bold text-muted">⏱️ Empf. Tempo</span>
+            <span class="font-mono font-black accent-text">${escapeHtml(visual.tempo)}</span>
+          </div>`;
+      }
+    })
+    .catch(() => {
+      const aEl = document.getElementById('ex-info-anim-box');
+      if (aEl) aEl.innerHTML = `<div class="text-[10px] text-slate-400 p-3">Animation nicht verfügbar.</div>`;
+    });
   openModal('exercise-info-modal');
 }
 
@@ -817,10 +886,16 @@ export function renderActiveWorkout() {
           return `<div class="space-y-0.5">
             <div class="flex items-center justify-between gap-1 p-2 rounded-2xl ${s.done ? 'bg-indigo-500/15 border border-indigo-400/35' : 'surface-soft'}">
               <button type="button" onclick="cycleActiveSetType(${eIdx},${sIdx})" title="Typ wechseln: # / W / D / F" class="w-7 h-7 rounded-xl border text-[10px] font-mono font-black ${b.cls}">${b.label}</button>
-              <input type="number" value="${s.w}" aria-label="${wLabel}" onchange="updateActiveSetVal(${eIdx},${sIdx},'w',this.value)" class="input-field w-13 rounded-xl px-1 py-1 text-center font-mono text-xs font-bold border">
-              <span class="text-[9px] text-muted">${wLabel}</span>
-              <input type="number" value="${s.r}" aria-label="${rLabel}" onchange="updateActiveSetVal(${eIdx},${sIdx},'r',this.value)" class="input-field w-11 rounded-xl px-1 py-1 text-center font-mono text-xs font-bold border">
-              <span class="text-[9px] text-muted">${rLabel}</span>
+              <div class="flex items-center gap-0.5">
+                <button type="button" onclick="stepActiveSetVal(${eIdx},${sIdx},'w',-2.5)" aria-label="Gewicht verringern" class="w-5 h-7 rounded-lg surface-card border text-[10px] font-black">−</button>
+                <input type="number" value="${s.w}" aria-label="${wLabel}" onchange="updateActiveSetVal(${eIdx},${sIdx},'w',this.value)" class="input-field w-11 rounded-lg px-0.5 py-1 text-center font-mono text-xs font-bold border">
+                <button type="button" onclick="stepActiveSetVal(${eIdx},${sIdx},'w',2.5)" aria-label="Gewicht erhöhen" class="w-5 h-7 rounded-lg surface-card border text-[10px] font-black">+</button>
+              </div>
+              <div class="flex items-center gap-0.5">
+                <button type="button" onclick="stepActiveSetVal(${eIdx},${sIdx},'r',-1)" aria-label="Wdh verringern" class="w-5 h-7 rounded-lg surface-card border text-[10px] font-black">−</button>
+                <input type="number" value="${s.r}" aria-label="${rLabel}" onchange="updateActiveSetVal(${eIdx},${sIdx},'r',this.value)" class="input-field w-9 rounded-lg px-0.5 py-1 text-center font-mono text-xs font-bold border">
+                <button type="button" onclick="stepActiveSetVal(${eIdx},${sIdx},'r',1)" aria-label="Wdh erhöhen" class="w-5 h-7 rounded-lg surface-card border text-[10px] font-black">+</button>
+              </div>
               <button type="button" onclick="cycleActiveSetRPE(${eIdx},${sIdx})" title="RPE (Belastung 6–10)" class="px-1.5 h-7 rounded-xl border text-[9px] font-mono font-bold ${s.rpe ? 'bg-violet-500/20 text-violet-400 border-violet-400/40' : 'surface-card text-muted'}">${s.rpe ? 'R' + s.rpe : 'RPE'}</button>
               <button type="button" onclick="toggleActiveSet(${eIdx},${sIdx})" class="px-2 py-1 rounded-xl text-xs font-extrabold ${s.done ? 'accent-bg' : 'surface-card border'}">${s.done ? '✓' : 'OK'}</button>
               ${ex.sets.length > 1 ? `<button type="button" onclick="removeSetFromActiveEx(${eIdx},${sIdx})" aria-label="Satz entfernen" class="w-5 h-6 rounded-full text-[11px] text-muted hover:text-rose-400 font-bold">−</button>` : ''}
@@ -880,6 +955,7 @@ export function renderActiveWorkout() {
 
   box.innerHTML = exCards + addExHtml;
   if (activeAddExOpen) renderActiveExSuggestions();
+  renderGhostRaceUI();
 }
 
 export function updateExerciseNote(exName, value) {
@@ -1006,9 +1082,39 @@ export function updateActiveSetVal(eIdx, sIdx, key, val) {
   const ex = activeSession?.exercises?.[eIdx];
   const s = ex?.sets?.[sIdx];
   if (!s) return;
-  s[key] = Number(val) || 0;
+  s[key] = Math.max(0, Number(val) || 0);
   refreshSessionPRFlags(ex);
   renderActiveWorkout();
+}
+
+export function stepActiveSetVal(eIdx, sIdx, key, delta) {
+  const ex = activeSession?.exercises?.[eIdx];
+  const s = ex?.sets?.[sIdx];
+  if (!s) return;
+  const cur = Number(s[key]) || 0;
+  const next = key === 'w'
+    ? Math.max(0, Number((cur + delta).toFixed(1)))
+    : Math.max(1, Math.round(cur + delta));
+  s[key] = next;
+  vibrate([10], state.settings?.haptics !== false);
+  refreshSessionPRFlags(ex);
+  renderActiveWorkout();
+  if (isModalOpen('focus-mode-modal') && fmEx === eIdx && fmSet === sIdx) {
+    renderFocusMode();
+  }
+}
+
+export function stepFocusVal(key, delta) {
+  const id = key === 'w' ? 'fm-weight' : 'fm-reps';
+  const el = document.getElementById(id);
+  const cur = Number(el?.value) || 0;
+  const next = key === 'w'
+    ? Math.max(0, Number((cur + delta).toFixed(1)))
+    : Math.max(1, Math.round(cur + delta));
+  if (el) el.value = String(next);
+  const setObj = activeSession?.exercises?.[fmEx]?.sets?.[fmSet];
+  if (setObj) setObj[key] = next;
+  vibrate([10], state.settings?.haptics !== false);
 }
 
 export function toggleActiveSet(eIdx, sIdx) {
@@ -1054,7 +1160,11 @@ export function swapExerciseAt(eIdx) {
 
 export function openFocusMode() {
   if (!activeSession) return;
-  openModal('focus-mode-modal', () => releaseWakeLock());
+  openModal('focus-mode-modal', () => {
+    stopTempoCoach();
+    stopVoiceWorkoutLogger();
+    releaseWakeLock();
+  });
   if (state.settings?.wakeLock !== false) {
     acquireWakeLock().catch(() => {});
   }
@@ -1062,6 +1172,8 @@ export function openFocusMode() {
 }
 
 export function closeFocusMode() {
+  stopTempoCoach();
+  stopVoiceWorkoutLogger();
   closeModal('focus-mode-modal');
 }
 
@@ -1115,6 +1227,8 @@ export function renderFocusMode() {
   const rIn = document.getElementById('fm-reps');
   if (wIn) wIn.value = setObj.w;
   if (rIn) rIn.value = setObj.r;
+  renderGhostRaceUI();
+  updateTempoUI();
 }
 
 export function cycleFocusSetType() {
@@ -1130,31 +1244,53 @@ export function openPlateModalFromFocus() {
   openPlateModal(w);
 }
 
+function fireRestDoneNotification(sec) {
+  try {
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      new Notification('APEX GYM ⏱️', { body: `${sec}s Pause vorbei – nächster Satz!` });
+    }
+  } catch {}
+}
+
+export function syncFocusRestFromClock() {
+  if (!fmRestStartedAt) return;
+  const elapsed = Math.max(0, Math.floor((Date.now() - fmRestStartedAt) / 1000));
+  const prevSec = fmRestSec;
+  fmRestSec = elapsed;
+  const curTarget = getExRestSec(activeSession?.exercises?.[fmEx]);
+  const statusEl = document.getElementById('fm-rest-status');
+  updateFocusRestUI();
+
+  if (!fmRestNotified && curTarget >= 10 && elapsed >= curTarget - 3 && elapsed < curTarget && elapsed !== prevSec) {
+    playBeep(520, 0.08);
+  }
+  if (!fmRestNotified && elapsed >= curTarget) {
+    fmRestNotified = true;
+    if (statusEl) statusEl.textContent = `${curTarget}s Pause erreicht – bereit!`;
+    toastFn(`⏱️ ${curTarget}s Pause erreicht – nächster Satz!`);
+    playBeep(880, 0.28);
+    vibrate([80, 40, 80], state.settings?.haptics !== false);
+    fireRestDoneNotification(curTarget);
+  }
+}
+
 function startFocusRest() {
   clearInterval(fmRestInt);
+  fmRestStartedAt = Date.now();
   fmRestSec = 0;
+  fmRestNotified = false;
   const targetSec = getExRestSec(activeSession?.exercises?.[fmEx]);
   const statusEl = document.getElementById('fm-rest-status');
   if (statusEl) statusEl.textContent = `Pause läuft (Ziel ${targetSec}s)...`;
   updateFocusRestUI();
-  fmRestInt = setInterval(() => {
-    fmRestSec++;
-    const curTarget = getExRestSec(activeSession?.exercises?.[fmEx]);
-    updateFocusRestUI();
-    if (curTarget >= 10 && fmRestSec >= curTarget - 3 && fmRestSec < curTarget) {
-      playBeep(520, 0.08);
-    } else if (fmRestSec === curTarget) {
-      if (statusEl) statusEl.textContent = `${curTarget}s Pause erreicht – bereit!`;
-      toastFn(`⏱️ ${curTarget}s Pause erreicht – nächster Satz!`);
-      playBeep(880, 0.28);
-      vibrate([80, 40, 80], state.settings?.haptics !== false);
-    }
-  }, 1000);
+  fmRestInt = setInterval(syncFocusRestFromClock, 500);
 }
 
 export function resetFocusRest() {
   clearInterval(fmRestInt);
   fmRestInt = null;
+  fmRestStartedAt = null;
+  fmRestNotified = false;
   fmRestSec = 0;
   const statusEl = document.getElementById('fm-rest-status');
   if (statusEl) statusEl.textContent = 'Pausen-Stoppuhr bereit';
@@ -1172,6 +1308,7 @@ function updateFocusRestUI() {
 
 export function completeFocusSet() {
   if (!activeSession) return;
+  stopTempoCoach();
   const ex = activeSession.exercises[fmEx];
   const setObj = ex?.sets?.[fmSet];
   if (!setObj) return;
@@ -1302,9 +1439,14 @@ export function finishActiveWorkout() {
   }
   if (!Array.isArray(state.volumeLogs)) state.volumeLogs = [];
   state.volumeLogs.push(Math.max(Math.round(vol), 250));
+  if (state.mesocycle && typeof state.mesocycle === 'object') {
+    state.mesocycle.workoutsThisWeek = (Number(state.mesocycle.workoutsThisWeek) || 0) + 1;
+  }
 
   activeSession = null;
   activeAddExOpen = false;
+  stopTempoCoach();
+  stopVoiceWorkoutLogger();
   resetFocusRest();
   closeFocusMode();
   releaseWakeLock();
@@ -1349,6 +1491,93 @@ export function openWorkoutSummaryModal(record) {
     .filter(Boolean)
     .join('\n');
   openModal('workout-summary-modal');
+}
+
+export function syncCompletedSessionToTemplate() {
+  const rec = getLastSummaryRecord();
+  if (!rec || !Array.isArray(rec.exercises) || !rec.exercises.length) {
+    toastFn('Keine abgeschlossene Session zum Übernehmen.');
+    return false;
+  }
+  if (!Array.isArray(state.templates)) state.templates = [];
+  const norm = normalizeExName(rec.name || '');
+  const idx = state.templates.findIndex((t) => t && normalizeExName(t.name) === norm);
+  const updatedExercises = rec.exercises.map((ex) => ({
+    name: ex.name,
+    group: ex.group || inferMuscleGroup(ex.name),
+    mode: ex.mode || inferExerciseTrackingMode(ex.name),
+    sets: (ex.sets || []).map((s) => ({
+      w: Number(s.w) || 0,
+      r: Number(s.r) || 10,
+      type: s.type || 'N',
+      done: false
+    }))
+  }));
+  if (idx !== -1) {
+    state.templates[idx] = { ...state.templates[idx], exercises: updatedExercises };
+  } else {
+    state.templates.unshift({
+      id: 'sync_' + Date.now(),
+      name: rec.name || 'Aktualisierter Plan',
+      exercises: updatedExercises
+    });
+  }
+  saveState();
+  toastFn(`💾 Gewichte & Übungen in „${rec.name}“ gespeichert!`);
+  return true;
+}
+
+// =========================================================
+// APEX GYM v9: SCHMERZ- & GELENK-SCHUTZ (SMART SWAP)
+// =========================================================
+export function openJointGuardModal() {
+  if (!activeSession) {
+    toastFn('Starte zuerst ein Workout!');
+    return;
+  }
+  renderJointGuardModal();
+  openModal('joint-guard-modal');
+}
+
+export function selectJointGuard(jointId) {
+  if (JOINT_SAFE_SWAPS[jointId]) selectedJointId = jointId;
+  renderJointGuardModal();
+}
+
+export function applyJointSafeSwap(eIdx, newName) {
+  const ex = activeSession?.exercises?.[eIdx];
+  if (!ex || !newName) return;
+  const oldName = ex.name;
+  ex.name = newName;
+  renderActiveWorkout();
+  if (isModalOpen('focus-mode-modal')) renderFocusMode();
+  renderJointGuardModal();
+  toastFn(`🩹 ${oldName} → ${newName} (gelenkschonend getauscht)`);
+}
+
+export function renderJointGuardModal() {
+  const pills = document.getElementById('jg-joint-pills');
+  const tipEl = document.getElementById('jg-tip');
+  const listEl = document.getElementById('jg-suggestions');
+  const cfg = JOINT_SAFE_SWAPS[selectedJointId] || JOINT_SAFE_SWAPS.shoulder;
+  if (pills) {
+    pills.innerHTML = Object.values(JOINT_SAFE_SWAPS)
+      .map((j) => `<button type="button" onclick="selectJointGuard('${escapeAttr(j.id)}')" class="py-1.5 px-2 rounded-full text-[10px] font-extrabold ${j.id === selectedJointId ? 'accent-bg' : 'surface-soft text-muted'}">${j.icon} ${escapeHtml(j.label)}</button>`)
+      .join('');
+  }
+  if (tipEl) tipEl.textContent = cfg.tip;
+  if (!listEl) return;
+  const matches = getJointSafeSuggestions(selectedJointId, activeSession?.exercises || []);
+  if (!matches.length) {
+    listEl.innerHTML = `<div class="surface-soft p-3 rounded-2xl text-xs text-center text-emerald-500 font-bold">✓ Keine kritischen Übungen für ${escapeHtml(cfg.label)} in diesem Workout!</div>`;
+    return;
+  }
+  listEl.innerHTML = matches.map((m) => `<div class="surface-soft p-3 rounded-2xl space-y-2 text-xs">
+    <div class="font-extrabold">⚠️ ${escapeHtml(m.exerciseName)} <span class="text-[10px] text-muted font-normal">(${escapeHtml(m.group)})</span></div>
+    <div class="flex flex-wrap gap-1.5">
+      ${m.alternatives.map((alt) => `<button type="button" onclick="applyJointSafeSwap(${m.eIdx}, '${escapeAttr(alt)}')" class="px-2.5 py-1 rounded-full surface-card border text-[10px] font-extrabold accent-text">🔄 ${escapeHtml(alt)}</button>`).join('')}
+    </div>
+  </div>`).join('');
 }
 
 export async function copyWorkoutSummary() {
@@ -1655,10 +1884,17 @@ export function logWeightEntry() {
     return toastFn('Bitte gültiges Gewicht (30–250 kg) eingeben.');
   }
   if (!Array.isArray(state.weightLogs)) state.weightLogs = [];
-  state.weightLogs.push(Number(val.toFixed(1)));
+  const rounded = Number(val.toFixed(1));
+  state.weightLogs.push(rounded);
+  if (!Array.isArray(state.weightEntries)) state.weightEntries = [];
+  const todayKey = getTodayKey();
+  const existingIdx = state.weightEntries.findIndex((e) => e && e.date === todayKey);
+  if (existingIdx !== -1) state.weightEntries[existingIdx] = { date: todayKey, w: rounded };
+  else state.weightEntries.push({ date: todayKey, w: rounded });
+  state.weightEntries = state.weightEntries.slice(-90);
   inp.value = '';
   saveState();
-  toastFn(`Gewicht ${val.toFixed(1)} kg gespeichert!`);
+  toastFn(`Gewicht ${rounded.toFixed(1)} kg gespeichert!`);
 }
 
 export function renderWeightChart() {
@@ -1922,6 +2158,782 @@ export function renderTrainingAnalytics() {
       <div class="space-y-1.5">${barsHtml}</div>
     `;
   }
+  renderOvertrainingRadar();
+}
+
+// =========================================================
+// APEX GYM v8: VOICE-WORKOUT-LOGGER (Point 2)
+// =========================================================
+const DE_NUMBER_WORDS = [
+  ['einhundert', '100'], ['hundert', '100'],
+  ['neunzig', '90'], ['achtzig', '80'], ['siebzig', '70'], ['sechzig', '60'],
+  ['fünfzig', '50'], ['vierzig', '40'], ['dreißig', '30'], ['zwanzig', '20'],
+  ['neunzehn', '19'], ['achtzehn', '18'], ['siebzehn', '17'], ['sechzehn', '16'],
+  ['fünfzehn', '15'], ['vierzehn', '14'], ['dreizehn', '13'], ['zwölf', '12'],
+  ['elf', '11'], ['zehn', '10'], ['neun', '9'], ['acht', '8'], ['sieben', '7'],
+  ['sechs', '6'], ['fünf', '5'], ['vier', '4'], ['drei', '3'],
+  ['zwei', '2'], ['zwo', '2'], ['eins', '1'], ['eine', '1'], ['ein', '1']
+];
+
+const EXERCISE_VOICE_STEMS = [
+  'bankdrück', 'schrägbank', 'kniebeug', 'kreuzheb', 'schulterdrück',
+  'seitheb', 'klimmz', 'latzieh', 'ruder', 'bizeps', 'trizeps',
+  'beinpress', 'beinstreck', 'beinbeug', 'hip thrust', 'wadenheb',
+  'skull', 'butterfly', 'face pull', 'crunch', 'plank'
+];
+
+export function parseVoiceWorkoutCommand(transcript = '', activeExercises = []) {
+  const raw = String(transcript || '').trim();
+  if (!raw) return { action: 'unknown', exerciseIdx: null, weight: null, reps: null, rpe: null, raw };
+
+  let norm = raw.toLowerCase().replace(/(\d+),(\d+)/g, '$1.$2');
+  for (const [word, digit] of DE_NUMBER_WORDS) {
+    norm = norm.replace(new RegExp(`(?<![a-zäöüß])${word}(?![a-zäöüß])`, 'g'), digit);
+  }
+
+  // Kontrollbefehle zuerst prüfen
+  if (/\b(pause|timer|stoppuhr)\s*(reset|zurück|neu|stopp)\b/.test(norm)) {
+    return { action: 'reset_rest', exerciseIdx: null, weight: null, reps: null, rpe: null, raw };
+  }
+
+  let rpe = null;
+  const rpeMatch = norm.match(/\brpe\s*(\d+(?:\.\d+)?)\b/);
+  if (rpeMatch) {
+    const val = Number(rpeMatch[1]);
+    if (Number.isFinite(val)) rpe = Math.max(6, Math.min(10, Math.round(val)));
+  }
+
+  let weight = null;
+  const wMatch = norm.match(/(\d+(?:\.\d+)?)\s*(kg|kilo|kilogramm|lb|lbs|pfund)\b/);
+  if (wMatch) {
+    const val = Number(wMatch[1]);
+    const unit = wMatch[2];
+    if (Number.isFinite(val)) {
+      weight = /^(lb|lbs|pfund)$/.test(unit)
+        ? Math.round((val / 2.20462262) * 2) / 2
+        : Number(val.toFixed(1));
+    }
+  }
+
+  let reps = null;
+  const rMatch = norm.match(/(\d+)\s*(mal|wdh|wiederholung(?:en)?|reps?|sekunden?|sek)\b/) || norm.match(/\bx\s*(\d+)\b/);
+  if (rMatch) {
+    const val = Math.round(Number(rMatch[1]));
+    if (Number.isFinite(val) && val > 0) reps = val;
+  }
+
+  // Fallback: Zwei Zahlen wie "70 12" oder "80 und 8"
+  if (weight === null && reps === null) {
+    const stripped = norm.replace(/\brpe\s*\d+(?:\.\d+)?\b/g, ' ');
+    const nums = [...stripped.matchAll(/(\d+(?:\.\d+)?)/g)].map((m) => Number(m[1]));
+    if (nums.length >= 2) {
+      weight = Number(nums[0].toFixed(1));
+      reps = Math.max(1, Math.round(nums[1]));
+    } else if (nums.length === 1 && /\b(mal|wdh|wiederholung|reps?|sek)\b/.test(stripped)) {
+      reps = Math.max(1, Math.round(nums[0]));
+    }
+  }
+
+  // Übungs-Matching gegen aktive Übungen
+  let exerciseIdx = null;
+  if (Array.isArray(activeExercises) && activeExercises.length > 0) {
+    const tokens = norm
+      .replace(/[^a-zäöüß0-9\s-]/g, ' ')
+      .split(/\s+/)
+      .filter((t) => t.length >= 4 && !/^(kilo|kilogramm|pfund|wiederholung|wiederholungen|reps|fertig|nächster|satz|weiter|pause|reset)$/.test(t));
+
+    let bestScore = 0;
+    activeExercises.forEach((ex, idx) => {
+      const exLow = normalizeExName(ex?.name || '');
+      if (!exLow) return;
+      let score = 0;
+      for (const tok of tokens) {
+        if (exLow.includes(tok)) score += tok.length >= 6 ? 4 : 2;
+      }
+      for (const stem of EXERCISE_VOICE_STEMS) {
+        if (norm.includes(stem) && exLow.includes(stem)) score += 6;
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        exerciseIdx = idx;
+      }
+    });
+  }
+
+  if (weight === null && reps === null && rpe === null) {
+    if (/\b(fertig|nächster satz|weiter|abgehakt|erledigt|check|done)\b/.test(norm)) {
+      return { action: 'complete_set', exerciseIdx, weight: null, reps: null, rpe: null, raw };
+    }
+    return { action: 'unknown', exerciseIdx, weight: null, reps: null, rpe: null, raw };
+  }
+
+  return { action: 'log_set', exerciseIdx, weight, reps, rpe, raw };
+}
+
+function setVoiceStatusUI(listening, message = '', showFallback = false) {
+  voiceListening = listening;
+  ['active-voice-btn', 'fm-voice-btn'].forEach((id) => {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    btn.classList.toggle('voice-listening', listening);
+  });
+  ['active-voice-status', 'fm-voice-status'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.classList.toggle('hidden', !message);
+    if (message) el.textContent = message;
+  });
+  if (showFallback) {
+    ['active-voice-fallback', 'fm-voice-fallback'].forEach((id) => {
+      document.getElementById(id)?.classList.remove('hidden');
+    });
+  }
+}
+
+export function stopVoiceWorkoutLogger() {
+  if (voiceRecognition) {
+    try { voiceRecognition.abort(); } catch {}
+    voiceRecognition = null;
+  }
+  setVoiceStatusUI(false, '');
+}
+
+export function applyVoiceCommandText(transcript) {
+  if (!activeSession) {
+    toastFn('Starte zuerst ein Workout!');
+    return { ok: false, parsed: null };
+  }
+  const parsed = parseVoiceWorkoutCommand(transcript, activeSession.exercises);
+  if (parsed.action === 'reset_rest') {
+    resetFocusRest();
+    toastFn('⏱️ Pause zurückgesetzt.');
+    setVoiceStatusUI(false, `✓ "${transcript}" → Pause reset`);
+    return { ok: true, parsed };
+  }
+
+  if (parsed.action === 'complete_set') {
+    if (isModalOpen('focus-mode-modal')) {
+      completeFocusSet();
+    } else {
+      let targetEx = 0;
+      let targetSet = -1;
+      for (let i = 0; i < activeSession.exercises.length; i++) {
+        const idx = activeSession.exercises[i].sets.findIndex((s) => !s.done);
+        if (idx !== -1) { targetEx = i; targetSet = idx; break; }
+      }
+      if (targetSet !== -1) toggleActiveSet(targetEx, targetSet);
+    }
+    setVoiceStatusUI(false, `✓ "${transcript}" → Satz abgehakt`);
+    return { ok: true, parsed };
+  }
+
+  if (parsed.action === 'log_set') {
+    let eIdx = fmEx;
+    let sIdx = fmSet;
+    if (parsed.exerciseIdx !== null && activeSession.exercises[parsed.exerciseIdx]) {
+      eIdx = parsed.exerciseIdx;
+      const exObj = activeSession.exercises[eIdx];
+      const nextUndone = exObj.sets.findIndex((s) => !s.done);
+      sIdx = nextUndone !== -1 ? nextUndone : Math.max(0, exObj.sets.length - 1);
+      fmEx = eIdx;
+      fmSet = sIdx;
+    } else if (!isModalOpen('focus-mode-modal')) {
+      let found = false;
+      for (let i = 0; i < activeSession.exercises.length; i++) {
+        const u = activeSession.exercises[i].sets.findIndex((s) => !s.done);
+        if (u !== -1) { eIdx = i; sIdx = u; found = true; break; }
+      }
+      if (!found) { eIdx = 0; sIdx = 0; }
+    }
+
+    const ex = activeSession.exercises[eIdx];
+    const setObj = ex?.sets?.[sIdx];
+    if (!ex || !setObj) return { ok: false, parsed };
+
+    if (parsed.weight !== null) setObj.w = parsed.weight;
+    if (parsed.reps !== null) setObj.r = parsed.reps;
+    if (parsed.rpe !== null) setObj.rpe = parsed.rpe;
+
+    if (isModalOpen('focus-mode-modal')) {
+      const wIn = document.getElementById('fm-weight');
+      const rIn = document.getElementById('fm-reps');
+      if (wIn) wIn.value = setObj.w;
+      if (rIn) rIn.value = setObj.r;
+      completeFocusSet();
+    } else {
+      if (!setObj.done) toggleActiveSet(eIdx, sIdx);
+      else {
+        refreshSessionPRFlags(ex);
+        persistStateOnly();
+        renderActiveWorkout();
+      }
+    }
+    playBeep(740, 0.12);
+    const summary = `🎙️ ${ex.name}: ${setObj.w} kg × ${setObj.r}${setObj.rpe ? ` • RPE ${setObj.rpe}` : ''}`;
+    toastFn(summary);
+    setVoiceStatusUI(false, summary);
+    return { ok: true, parsed };
+  }
+
+  toastFn(`Nicht erkannt: „${transcript}“. Beispiel: „80 kg 8 mal RPE 8“.`);
+  setVoiceStatusUI(false, 'Beispiel: „Bankdrücken 80 kg 8 mal RPE 8“', true);
+  return { ok: false, parsed };
+}
+
+export function submitManualVoiceCommand(inputId = 'active-voice-input') {
+  const inp = document.getElementById(inputId);
+  const text = String(inp?.value || '').trim();
+  if (!text) return;
+  applyVoiceCommandText(text);
+  inp.value = '';
+}
+
+export function toggleVoiceWorkoutLogger() {
+  if (!activeSession) {
+    toastFn('Starte zuerst ein Workout für den Voice-Logger.');
+    return;
+  }
+  if (voiceListening) {
+    stopVoiceWorkoutLogger();
+    return;
+  }
+  const SR = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
+  if (!SR) {
+    setVoiceStatusUI(false, 'Spracherkennung hier nicht unterstützt – nutze das Textfeld:', true);
+    toastFn('Web Speech nicht verfügbar – Text-Befehl geöffnet!');
+    return;
+  }
+  try {
+    const rec = new SR();
+    voiceRecognition = rec;
+    rec.lang = 'de-DE';
+    rec.interimResults = false;
+    rec.continuous = false;
+    rec.maxAlternatives = 1;
+    setVoiceStatusUI(true, '🎙️ Höre zu… z.B. „80 kg 8 mal RPE 8“');
+    rec.onresult = (ev) => {
+      const text = ev?.results?.[0]?.[0]?.transcript || '';
+      voiceRecognition = null;
+      if (text) applyVoiceCommandText(text);
+      else setVoiceStatusUI(false, 'Nichts verstanden – versuche es erneut.');
+    };
+    rec.onerror = (ev) => {
+      voiceRecognition = null;
+      const reason = ev?.error === 'not-allowed' ? 'Mikrofon blockiert – Text-Befehl nutzen:' : 'Mikrofon-Hinweis – Text-Befehl verfügbar:';
+      setVoiceStatusUI(false, reason, true);
+    };
+    rec.onend = () => {
+      voiceRecognition = null;
+      if (voiceListening) setVoiceStatusUI(false, '');
+    };
+    rec.start();
+  } catch {
+    voiceRecognition = null;
+    setVoiceStatusUI(false, 'Sprach-Start fehlgeschlagen – Text-Befehl nutzen:', true);
+  }
+}
+
+// =========================================================
+// APEX GYM v8: LIVE GHOST-PR RACE & TEMPO-COACH (Point 5)
+// =========================================================
+export function getGhostBenchmark(session) {
+  if (!session || !Array.isArray(session.exercises)) {
+    return { currentVolume: 0, ghostVolume: 0, delta: 0, pct: 0, beaten: false, ghostDate: '', source: 'none' };
+  }
+  const bw = getLatestBodyWeight();
+  let currentVolume = 0;
+  for (const ex of session.exercises) {
+    const mode = getExMode(ex);
+    for (const s of ex.sets || []) {
+      if (!s?.done) continue;
+      if (mode === 'bodyweight') currentVolume += (bw + (Number(s.w) || 0)) * (Number(s.r) || 0);
+      else if (mode === 'weight') currentVolume += (Number(s.w) || 0) * (Number(s.r) || 0);
+    }
+  }
+
+  const history = Array.isArray(state.workoutHistory) ? state.workoutHistory : [];
+  const normName = normalizeExName(session.name || '');
+  let ghostVolume = 0;
+  let ghostDate = '';
+  let source = 'none';
+
+  for (const wo of history) {
+    if (!wo || normalizeExName(wo.name) !== normName) continue;
+    const v = Number(wo.volume) || 0;
+    if (v > ghostVolume) {
+      ghostVolume = v;
+      ghostDate = wo.date || '';
+      source = 'session';
+    }
+  }
+
+  if (ghostVolume === 0 && history.length > 0) {
+    let exSum = 0;
+    for (const ex of session.exercises) {
+      const k = normalizeExName(ex.name);
+      const mode = getExMode(ex);
+      let bestExVol = 0;
+      for (const wo of history) {
+        const match = (wo.exercises || []).find((e) => normalizeExName(e.name) === k);
+        if (!match) continue;
+        const v = (match.sets || []).reduce((acc, s) => {
+          if (mode === 'bodyweight') return acc + (bw + (Number(s.w) || 0)) * (Number(s.r) || 0);
+          if (mode === 'weight') return acc + (Number(s.w) || 0) * (Number(s.r) || 0);
+          return acc;
+        }, 0);
+        if (v > bestExVol) bestExVol = v;
+      }
+      exSum += bestExVol;
+    }
+    if (exSum > 0) {
+      ghostVolume = exSum;
+      ghostDate = 'Übungs-Rekorde';
+      source = 'exercises';
+    }
+  }
+
+  const curRound = Math.round(currentVolume);
+  const ghostRound = Math.round(ghostVolume);
+  const delta = curRound - ghostRound;
+  const pct = ghostRound > 0 ? Math.min(100, Math.round((curRound / ghostRound) * 100)) : (curRound > 0 ? 100 : 0);
+  const beaten = ghostRound > 0 && curRound > ghostRound;
+  return { currentVolume: curRound, ghostVolume: ghostRound, delta, pct, beaten, ghostDate, source };
+}
+
+function renderGhostRaceUI() {
+  if (!activeSession) return;
+  const bench = getGhostBenchmark(activeSession);
+  const activeCard = document.getElementById('active-ghost-card');
+  const fmBar = document.getElementById('fm-ghost-bar');
+
+  const headline = bench.ghostVolume <= 0
+    ? `👻 Erste Referenz-Session: ${bench.currentVolume.toLocaleString('de-DE')} kg`
+    : bench.beaten
+      ? `🏆 +${bench.delta.toLocaleString('de-DE')} kg VOR DEINEM GHOST-REKORD!`
+      : `👻 Noch ${Math.abs(bench.delta).toLocaleString('de-DE')} kg bis Ghost-Rekord (${bench.ghostVolume.toLocaleString('de-DE')} kg)`;
+
+  const barCls = bench.beaten
+    ? 'bg-gradient-to-r from-emerald-400 to-cyan-400'
+    : 'bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400';
+
+  const subTxt = bench.ghostVolume <= 0
+    ? 'Dein Volumen wird automatisch dein nächster Ghost-Gegner.'
+    : `${bench.currentVolume.toLocaleString('de-DE')} / ${bench.ghostVolume.toLocaleString('de-DE')} kg (${bench.pct}%)${bench.ghostDate ? ` • ${bench.ghostDate}` : ''}`;
+
+  if (activeCard) {
+    activeCard.innerHTML = `<div class="flex items-center justify-between gap-2 text-[11px] font-extrabold">
+      <span class="truncate ${bench.beaten ? 'text-emerald-500' : ''}">${escapeHtml(headline)}</span>
+      <span class="font-mono text-[10px] text-muted shrink-0">${bench.pct}%</span>
+    </div>
+    <div class="w-full h-1.5 rounded-full bg-black/10 overflow-hidden">
+      <div class="h-full ${barCls} transition-all duration-300" style="width:${bench.pct}%"></div>
+    </div>
+    <div class="text-[9px] text-muted font-mono">${escapeHtml(subTxt)}</div>`;
+  }
+
+  if (fmBar) {
+    fmBar.innerHTML = `<div class="flex items-center justify-between gap-2 font-extrabold">
+      <span class="truncate ${bench.beaten ? 'text-emerald-300' : 'text-purple-100'}">${escapeHtml(headline)}</span>
+      <span class="font-mono text-[9px] text-white/75 shrink-0">${bench.pct}%</span>
+    </div>
+    <div class="w-full h-1.5 rounded-full bg-white/15 overflow-hidden">
+      <div class="h-full ${barCls} transition-all duration-300" style="width:${bench.pct}%"></div>
+    </div>`;
+  }
+}
+
+function updateTempoUI() {
+  const preset = TEMPO_PRESETS[tempoPresetIdx] || TEMPO_PRESETS[0];
+  const btn = document.getElementById('fm-tempo-btn');
+  const pBtn = document.getElementById('fm-tempo-preset-btn');
+  const phEl = document.getElementById('fm-tempo-phase');
+  if (pBtn) pBtn.textContent = preset.id;
+  if (btn) {
+    btn.textContent = tempoRunning ? '⏹ Stopp' : '🎵 Tempo';
+    btn.className = tempoRunning
+      ? 'px-2.5 py-1 rounded-full bg-rose-500/30 border border-rose-400/50 text-rose-200 text-[10px] font-extrabold shrink-0'
+      : 'px-2.5 py-1 rounded-full bg-white/10 text-[10px] font-extrabold shrink-0';
+  }
+  if (phEl) {
+    if (!tempoRunning) {
+      phEl.textContent = `Bereit (${preset.label})`;
+    } else {
+      const ph = preset.phases[tempoPhaseIdx] || preset.phases[0];
+      phEl.textContent = `${ph.icon} ${ph.name} ${tempoSecLeft} • Wdh ${tempoRepCount}`;
+    }
+  }
+}
+
+export function stopTempoCoach() {
+  clearInterval(tempoInt);
+  tempoInt = null;
+  tempoRunning = false;
+  tempoPhaseIdx = 0;
+  tempoSecLeft = 0;
+  updateTempoUI();
+}
+
+export function cycleTempoPreset() {
+  tempoPresetIdx = (tempoPresetIdx + 1) % TEMPO_PRESETS.length;
+  if (tempoRunning) {
+    const preset = TEMPO_PRESETS[tempoPresetIdx];
+    tempoPhaseIdx = 0;
+    tempoSecLeft = preset.phases[0].sec;
+  }
+  updateTempoUI();
+}
+
+export function toggleTempoCoach() {
+  if (tempoRunning) {
+    stopTempoCoach();
+    return;
+  }
+  const preset = TEMPO_PRESETS[tempoPresetIdx] || TEMPO_PRESETS[0];
+  tempoRunning = true;
+  tempoPhaseIdx = 0;
+  tempoSecLeft = preset.phases[0].sec;
+  tempoRepCount = 1;
+  playBeep(preset.phases[0].freq, 0.08);
+  updateTempoUI();
+
+  tempoInt = setInterval(() => {
+    const cur = TEMPO_PRESETS[tempoPresetIdx] || TEMPO_PRESETS[0];
+    tempoSecLeft -= 1;
+    if (tempoSecLeft <= 0) {
+      tempoPhaseIdx += 1;
+      if (tempoPhaseIdx >= cur.phases.length) {
+        tempoPhaseIdx = 0;
+        tempoRepCount += 1;
+      }
+      tempoSecLeft = cur.phases[tempoPhaseIdx].sec;
+      playBeep(cur.phases[tempoPhaseIdx].freq, 0.08);
+    } else {
+      playBeep(cur.phases[tempoPhaseIdx].freq * 0.85, 0.04);
+    }
+    updateTempoUI();
+  }, 1000);
+}
+
+// =========================================================
+// APEX GYM v8: OVERTRAINING RADAR & 1-CLICK DELOAD (Point 6)
+// =========================================================
+export function computeOvertrainingRadar(now = Date.now()) {
+  const rd = state.readiness || { sleep: 8, energy: 8, fresh: 8 };
+  const rdScore = Math.round((((Number(rd.sleep) || 8) + (Number(rd.energy) || 8) + (Number(rd.fresh) || 8)) / 30) * 100);
+  const rdRisk = Math.max(0, Math.min(35, Math.round((80 - rdScore) * 0.7)));
+
+  const dayMs = 86400000;
+  const cutoff7 = now - 7 * dayMs;
+  const cutoff28 = now - 28 * dayMs;
+  const history = Array.isArray(state.workoutHistory) ? state.workoutHistory : [];
+
+  let rpeSum = 0;
+  let rpeCount = 0;
+  let acuteVol = 0;
+  let chronicVol = 0;
+  let sessionsLast7 = 0;
+
+  for (const w of history) {
+    if (!w) continue;
+    const ts = Number(w.ts) || (w.date ? new Date(w.date + 'T12:00:00').getTime() : 0);
+    if (!ts) continue;
+    const vol = Number(w.volume) || 0;
+    if (ts >= cutoff7) {
+      sessionsLast7++;
+      acuteVol += vol;
+      for (const ex of w.exercises || []) {
+        for (const s of ex.sets || []) {
+          const r = Number(s?.rpe);
+          if (Number.isFinite(r) && r > 0) { rpeSum += r; rpeCount++; }
+        }
+      }
+    } else if (ts >= cutoff28) {
+      chronicVol += vol;
+    }
+  }
+
+  const avgRpe = rpeCount > 0 ? Number((rpeSum / rpeCount).toFixed(1)) : null;
+  const rpeRisk = avgRpe === null ? 0 : (avgRpe >= 9 ? 25 : avgRpe >= 8.5 ? 16 : avgRpe >= 8 ? 8 : 0);
+
+  const chronicWeeklyVol = chronicVol / 3;
+  const acwr = chronicWeeklyVol > 0 ? Number((acuteVol / chronicWeeklyVol).toFixed(2)) : null;
+  let volRisk = acwr === null ? 0 : (acwr >= 1.5 ? 20 : acwr >= 1.3 ? 12 : acwr >= 1.15 ? 5 : 0);
+  if (sessionsLast7 >= 6) volRisk = Math.min(20, volRisk + 8);
+
+  const effMap = getEffectiveMuscleMap(now);
+  const redMuscles = Object.entries(effMap).filter(([, v]) => Number(v) >= 5.5).map(([k]) => k);
+  const fatRisk = Math.min(20, redMuscles.length * 5);
+
+  const riskScore = Math.min(100, rdRisk + rpeRisk + volRisk + fatRisk);
+  let level = 'low';
+  let label = 'Frisch & belastbar';
+  let color = '#10B981';
+  let needsDeload = false;
+  if (riskScore >= 60) {
+    level = 'high';
+    label = 'Deload empfohlen';
+    color = '#EF4444';
+    needsDeload = true;
+  } else if (riskScore >= 32) {
+    level = 'moderate';
+    label = 'Erhöhte Belastung';
+    color = '#F59E0B';
+  }
+
+  const factors = [];
+  if (rdRisk >= 14) factors.push(`Readiness niedrig (${rdScore}%) – Schlaf/Erholung priorisieren.`);
+  if (rpeRisk >= 16) factors.push(`Hoher 7-Tage Ø RPE (${avgRpe}) – ZNS unter starker Spannung.`);
+  if (acwr !== null && acwr >= 1.3) factors.push(`Volumensprung (ACWR ${acwr}× vs. 3-Wochen-Schnitt).`);
+  if (sessionsLast7 >= 6) factors.push(`${sessionsLast7} Workouts in den letzten 7 Tagen.`);
+  if (redMuscles.length > 0) factors.push(`Stark ermüdet (72h): ${redMuscles.slice(0, 4).join(', ')}.`);
+  if (!factors.length) factors.push('Keine Überlastungs-Signale – ideale Basis für Progression!');
+
+  return {
+    riskScore,
+    level,
+    label,
+    color,
+    needsDeload,
+    factors,
+    metrics: { rdScore, avgRpe, acwr, sessionsLast7, redCount: redMuscles.length }
+  };
+}
+
+export function renderOvertrainingRadar() {
+  const card = document.getElementById('overtraining-radar-card');
+  if (!card) return;
+  const r = computeOvertrainingRadar();
+  card.innerHTML = `<div class="flex items-center justify-between gap-2">
+    <div>
+      <div class="text-[10px] font-bold uppercase tracking-wider text-muted">Erholung & Deload</div>
+      <h3 class="text-sm font-black">🧠 Übertrainings-Radar</h3>
+    </div>
+    <span class="px-2.5 py-1 rounded-full text-[10px] font-black" style="background:${r.color}22;color:${r.color};border:1px solid ${r.color}55">${escapeHtml(r.label)}</span>
+  </div>
+  <div class="space-y-1">
+    <div class="flex justify-between text-[10px] font-bold">
+      <span class="text-muted">Risiko-Index</span>
+      <span class="font-mono font-black" style="color:${r.color}">${r.riskScore} / 100</span>
+    </div>
+    <div class="w-full h-2.5 rounded-full bg-black/10 overflow-hidden">
+      <div class="h-full rounded-full transition-all duration-300" style="width:${r.riskScore}%;background:${r.color}"></div>
+    </div>
+  </div>
+  <div class="grid grid-cols-3 gap-2 text-center text-[10px]">
+    <div class="surface-soft p-2 rounded-2xl"><div class="text-muted font-bold">Readiness</div><div class="font-mono font-black text-xs mt-0.5">${r.metrics.rdScore}%</div></div>
+    <div class="surface-soft p-2 rounded-2xl"><div class="text-muted font-bold">7T Ø RPE</div><div class="font-mono font-black text-xs mt-0.5">${r.metrics.avgRpe ?? '—'}</div></div>
+    <div class="surface-soft p-2 rounded-2xl"><div class="text-muted font-bold">Rote Muskeln</div><div class="font-mono font-black text-xs mt-0.5">${r.metrics.redCount}</div></div>
+  </div>
+  <ul class="space-y-1 text-[10px] text-muted">
+    ${r.factors.map((f) => `<li class="flex items-start gap-1.5"><span style="color:${r.color}">•</span><span>${escapeHtml(f)}</span></li>`).join('')}
+  </ul>
+  <div class="grid grid-cols-2 gap-2 pt-0.5">
+    <button type="button" onclick="createDeloadWorkoutPlan(false)" class="py-2 rounded-full surface-soft border text-[11px] font-extrabold text-emerald-500">🌿 Deload-Plan</button>
+    <button type="button" onclick="createDeloadWorkoutPlan(true)" class="py-2 rounded-full accent-bg text-[11px] font-extrabold">⚡ Deload starten</button>
+  </div>`;
+}
+
+export function createDeloadWorkoutPlan(startNow = false) {
+  const templates = Array.isArray(state.templates) ? state.templates : [];
+  const baseTpl = templates.find((t) => t && !/^🌿\s*Deload:/i.test(t.name || ''))
+    || (state.workoutHistory || [])[0]
+    || PRESET_PLANS[0];
+
+  const cleanBaseName = String(baseTpl?.name || 'Training').replace(/^🌿\s*Deload:\s*/i, '').trim();
+  const deloadName = `🌿 Deload: ${cleanBaseName}`;
+
+  const round25 = (w) => Math.max(0, Math.round((w * 0.85) / 2.5) * 2.5);
+  const exercises = (baseTpl?.exercises || []).map((ex) => {
+    const origSets = Array.isArray(ex.sets) && ex.sets.length ? ex.sets : [{ w: 40, r: 10, type: 'N' }];
+    const targetSets = origSets.length >= 3
+      ? Math.max(2, Math.round(origSets.length * 0.65))
+      : Math.max(1, origSets.length > 1 ? origSets.length - 1 : 1);
+    const sets = origSets.slice(0, targetSets).map((s) => ({
+      w: round25(Number(s.w) || 0),
+      r: Number(s.r) || 10,
+      type: s.type === 'W' ? 'W' : 'N',
+      rpe: 7,
+      done: false,
+      isPR: false
+    }));
+    return {
+      name: ex.name,
+      group: mapGroupToHeatmapKey(ex.group || inferMuscleGroup(ex.name)),
+      mode: ex.mode || inferExerciseTrackingMode(ex.name),
+      restSec: getExRestSec(ex),
+      sets
+    };
+  });
+
+  if (!Array.isArray(state.templates)) state.templates = [];
+  const existingIdx = state.templates.findIndex((t) => t && t.name === deloadName);
+  const deloadPlan = {
+    id: existingIdx !== -1 ? state.templates[existingIdx].id : 'deload_' + Date.now(),
+    name: deloadName,
+    exercises
+  };
+  if (existingIdx !== -1) state.templates.splice(existingIdx, 1);
+  state.templates.unshift(deloadPlan);
+  saveState();
+  toastFn('🌿 Deload-Plan erstellt (−15% Gewicht, −35% Sätze, RPE 7)!');
+  if (startNow) {
+    startWorkout(deloadPlan.id);
+  } else {
+    switchTabFn('training');
+  }
+  return deloadPlan;
+}
+
+// =========================================================
+// APEX GYM v10: MESOZYKLUS- & PERIODISIERUNGS-PLANER (Point 2)
+// =========================================================
+export function getCurrentMesocyclePhase(meso = state.mesocycle) {
+  if (!meso || typeof meso !== 'object' || !meso.id) return null;
+  const block = MESOCYCLE_BLOCKS.find((b) => b.id === meso.id) || MESOCYCLE_BLOCKS[0];
+  const curW = Math.max(1, Math.min(block.totalWeeks, Number(meso.currentWeek) || 1));
+  const weekSpec = block.weeks.find((w) => w.week === curW) || block.weeks[0];
+  const pctComplete = Math.round(((curW - 1) / Math.max(1, block.totalWeeks)) * 100);
+  return { block, weekSpec, currentWeek: curW, isDeload: Boolean(weekSpec.isDeload), pctComplete };
+}
+
+export function startMesocycle(blockId = 'hypertrophy_5w') {
+  const block = MESOCYCLE_BLOCKS.find((b) => b.id === blockId) || MESOCYCLE_BLOCKS[0];
+  state.mesocycle = {
+    id: block.id,
+    name: block.name,
+    goal: block.goal,
+    totalWeeks: block.totalWeeks,
+    currentWeek: 1,
+    workoutsPerWeek: Math.max(2, Number(state.settings?.weeklyGoalWorkouts) || 4),
+    workoutsThisWeek: 0,
+    startedDate: getTodayKey(),
+    appliedWeeks: []
+  };
+  saveState();
+  toastFn(`📆 ${block.name} gestartet (Woche 1/${block.totalWeeks})!`);
+  return state.mesocycle;
+}
+
+export function applyMesocycleWeekToPlans() {
+  const phase = getCurrentMesocyclePhase();
+  if (!phase || !state.mesocycle) return false;
+  const applied = Array.isArray(state.mesocycle.appliedWeeks) ? state.mesocycle.appliedWeeks : [];
+  if (applied.includes(phase.currentWeek)) {
+    toastFn('Diese Woche wurde bereits auf deine Pläne angewendet.');
+    return false;
+  }
+  if (phase.isDeload) {
+    createDeloadWorkoutPlan(false);
+  } else {
+    const wDelta = Number(phase.weekSpec.weightDelta) || 0;
+    const sDelta = Number(phase.weekSpec.setDelta) || 0;
+    (state.templates || []).forEach((tpl) => {
+      if (!tpl || /^🌿\s*Deload:/i.test(tpl.name || '')) return;
+      (tpl.exercises || []).forEach((ex, exIdx) => {
+        const mode = ex.mode || inferExerciseTrackingMode(ex.name);
+        if (wDelta > 0 && mode !== 'time') {
+          (ex.sets || []).forEach((s) => {
+            if (s.type !== 'W' && (Number(s.w) || 0) > 0) {
+              s.w = Number(((Number(s.w) || 0) + wDelta).toFixed(1));
+            }
+          });
+        }
+        if (sDelta > 0 && exIdx < 2 && Array.isArray(ex.sets) && ex.sets.length > 0 && ex.sets.length < 6) {
+          const last = ex.sets[ex.sets.length - 1];
+          for (let i = 0; i < sDelta && ex.sets.length < 6; i++) {
+            ex.sets.push({ w: Number(last.w) || 0, r: Number(last.r) || 10, type: 'N', done: false });
+          }
+        }
+      });
+    });
+  }
+  state.mesocycle.appliedWeeks = [...applied, phase.currentWeek];
+  saveState();
+  toastFn(`📈 Woche ${phase.currentWeek} (${phase.weekSpec.title}) auf deine Pläne angewendet!`);
+  return true;
+}
+
+export function advanceMesocycleWeek() {
+  if (!state.mesocycle) return null;
+  const next = (Number(state.mesocycle.currentWeek) || 1) + 1;
+  const total = Number(state.mesocycle.totalWeeks) || 5;
+  const name = state.mesocycle.name || 'Mesozyklus';
+  if (next > total) {
+    state.mesocycle = null;
+    saveState();
+    toastFn(`🏆 Mesozyklus „${name}“ abgeschlossen! Starte deinen nächsten Block.`);
+    return null;
+  }
+  state.mesocycle.currentWeek = next;
+  state.mesocycle.workoutsThisWeek = 0;
+  saveState();
+  const phase = getCurrentMesocyclePhase();
+  toastFn(`➡️ Woche ${next}/${total}: ${phase?.weekSpec?.title || ''}`);
+  return state.mesocycle;
+}
+
+export function resetMesocycle() {
+  state.mesocycle = null;
+  saveState();
+  toastFn('Mesozyklus beendet.');
+}
+
+export function renderMesocycleCard() {
+  const card = document.getElementById('mesocycle-card');
+  if (!card) return;
+  const phase = getCurrentMesocyclePhase();
+  if (!phase) {
+    card.innerHTML = `<div class="flex items-center justify-between gap-2">
+      <div>
+        <div class="text-[10px] font-bold uppercase tracking-wider text-muted">Periodisierung (4–6 Wochen)</div>
+        <h3 class="text-sm font-black">📆 Mesozyklus-Planer</h3>
+      </div>
+    </div>
+    <div class="text-[10px] text-muted">Wähle einen Trainingsblock – automatische Progression &amp; geplante Deload-Woche:</div>
+    <div class="grid grid-cols-3 gap-1.5 text-[10px] font-extrabold">
+      ${MESOCYCLE_BLOCKS.map((b) => `<button type="button" onclick="startMesocycle('${escapeAttr(b.id)}')" class="p-2 rounded-2xl surface-soft border text-center hover:opacity-90 active:scale-95 transition">
+        <div class="text-xs">${escapeHtml(b.badge.split(' ')[0])}</div>
+        <div class="truncate mt-0.5">${escapeHtml(b.name.replace('-Block', ''))}</div>
+        <div class="text-[9px] text-muted font-mono">${b.totalWeeks} Wo.</div>
+      </button>`).join('')}
+    </div>`;
+    return;
+  }
+
+  const m = state.mesocycle;
+  const applied = Array.isArray(m.appliedWeeks) && m.appliedWeeks.includes(phase.currentWeek);
+  const woDone = Number(m.workoutsThisWeek) || 0;
+  const woTarget = Math.max(1, Number(m.workoutsPerWeek) || 4);
+  const woPct = Math.min(100, Math.round((woDone / woTarget) * 100));
+
+  const pills = phase.block.weeks.map((wk) => {
+    const isCur = wk.week === phase.currentWeek;
+    const isDone = wk.week < phase.currentWeek;
+    const cls = isCur
+      ? (wk.isDeload ? 'bg-emerald-500 text-white' : 'accent-bg')
+      : isDone
+        ? 'bg-emerald-500/20 text-emerald-500'
+        : 'surface-soft text-muted';
+    return `<div class="py-1 rounded-full text-[9px] font-mono font-black text-center ${cls}">${wk.isDeload ? '🌿' : 'W' + wk.week}</div>`;
+  }).join('');
+
+  card.innerHTML = `<div class="flex items-center justify-between gap-2">
+    <div class="min-w-0">
+      <div class="text-[10px] font-bold uppercase tracking-wider accent-text">${escapeHtml(phase.block.name)} • Woche ${phase.currentWeek}/${phase.block.totalWeeks}</div>
+      <h3 class="text-sm font-black truncate">${phase.isDeload ? '🌿 ' : '📈 '}${escapeHtml(phase.weekSpec.title)}</h3>
+    </div>
+    <button type="button" onclick="resetMesocycle()" aria-label="Mesozyklus beenden" class="w-7 h-7 rounded-full surface-soft text-[10px] font-bold text-muted shrink-0">✕</button>
+  </div>
+  <div class="grid gap-1" style="grid-template-columns:repeat(${phase.block.totalWeeks},minmax(0,1fr))">${pills}</div>
+  <div class="text-[10px] text-muted font-semibold">${escapeHtml(phase.weekSpec.hint)}</div>
+  <div class="space-y-1">
+    <div class="flex justify-between text-[10px] font-bold"><span class="text-muted">Workouts diese Woche</span><span class="font-mono">${woDone}/${woTarget}</span></div>
+    <div class="h-1.5 rounded-full surface-soft overflow-hidden"><div class="h-full bg-emerald-500 transition-all" style="width:${woPct}%"></div></div>
+  </div>
+  <div class="grid grid-cols-2 gap-1.5 text-[10px] font-extrabold">
+    <button type="button" onclick="applyMesocycleWeekToPlans()" class="py-2 rounded-full ${applied ? 'bg-emerald-500/20 text-emerald-500 border border-emerald-400/35' : 'surface-soft border accent-text'}">${applied ? '✓ Angewendet' : '📈 Woche anwenden'}</button>
+    <button type="button" onclick="advanceMesocycleWeek()" class="py-2 rounded-full accent-bg">${phase.currentWeek >= phase.block.totalWeeks ? '🏆 Block beenden' : 'Nächste Woche →'}</button>
+  </div>`;
 }
 
 export function calc1RM() {

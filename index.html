@@ -85,6 +85,21 @@
                 <div id="home-week-streak" class="grid grid-cols-7 gap-1 pt-1 border-t border-black/5"></div>
             </div>
 
+            <!-- Schritte & Aktivität heute -->
+            <div class="surface-card p-3.5 rounded-[26px] border space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                    <div>
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-muted">👟 Schritte heute</div>
+                        <div class="text-sm font-mono font-black"><span id="home-steps-val">0</span> <span class="text-[10px] font-sans text-muted">/ 8.000 • ~<span id="home-steps-kcal">0</span> kcal</span></div>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button type="button" onclick="addSteps(1000)" class="px-2.5 py-1 rounded-full surface-soft text-[10px] font-extrabold">+1k</button>
+                        <button type="button" onclick="addSteps(2500)" class="px-2.5 py-1 rounded-full accent-bg text-[10px] font-extrabold">+2,5k</button>
+                    </div>
+                </div>
+                <div class="w-full h-1.5 rounded-full surface-soft overflow-hidden"><div id="home-steps-bar" class="h-full bg-emerald-500 transition-all" style="width:0%"></div></div>
+            </div>
+
             <!-- Readiness Check-in -->
             <div class="surface-card p-4 rounded-[28px] border space-y-2.5">
                 <div class="flex items-center justify-between">
@@ -201,6 +216,7 @@
                         <button type="button" onclick="openMobilityFlow()" aria-label="5-Minuten Mobility Flow starten" class="px-2 py-1.5 rounded-full surface-soft text-[10px] font-extrabold accent-text" title="5-Min Mobility Flow">🏃</button>
                     </div>
                 </div>
+                <div id="mesocycle-card" class="surface-card p-4 rounded-[28px] border space-y-2.5"></div>
                 <div id="training-templates-list" class="space-y-2.5"></div>
             </div>
 
@@ -212,10 +228,18 @@
                         <h3 id="active-wo-title" class="text-sm font-black truncate">Workout</h3>
                     </div>
                     <div class="flex gap-1.5 shrink-0">
+                        <button type="button" onclick="openJointGuardModal()" aria-label="Gelenk-Schutz Smart Swap" title="Schmerz-/Gelenk-Schutz" class="w-9 h-9 rounded-full surface-soft text-sm flex items-center justify-center">🩹</button>
+                        <button type="button" id="active-voice-btn" onclick="toggleVoiceWorkoutLogger()" aria-label="Spracheingabe" title="Voice-Logger (Deutsch)" class="w-9 h-9 rounded-full surface-soft text-sm flex items-center justify-center">🎙️</button>
                         <button type="button" onclick="openFocusMode()" class="px-3 py-2 rounded-full surface-soft text-xs font-extrabold accent-text">🎯 Fokus</button>
                         <button type="button" onclick="finishActiveWorkout()" class="px-3.5 py-2 rounded-full accent-bg text-xs font-extrabold">Beenden</button>
                     </div>
                 </div>
+                <div id="active-voice-status" class="hidden surface-card px-3 py-2 rounded-2xl border text-[11px] font-bold flex items-center justify-between gap-2"></div>
+                <div id="active-voice-fallback" class="hidden surface-card p-2.5 rounded-2xl border flex gap-1.5">
+                    <input type="text" id="active-voice-input" onkeydown="if(event.key==='Enter') submitManualVoiceCommand('active-voice-input')" placeholder="z.B. Bankdrücken 80 kg 8 mal RPE 8" aria-label="Sprachbefehl als Text" class="input-field flex-1 rounded-full px-3 py-1.5 text-xs border">
+                    <button type="button" onclick="submitManualVoiceCommand('active-voice-input')" class="px-3 py-1.5 rounded-full accent-bg text-[10px] font-extrabold shrink-0">Log</button>
+                </div>
+                <div id="active-ghost-card" class="surface-card p-3 rounded-[24px] border space-y-1.5"></div>
                 <div class="p-4 rounded-[28px] accent-bg space-y-2 shadow-md">
                     <div class="flex items-center justify-between">
                         <div>
@@ -253,7 +277,7 @@
             <div class="surface-card p-4 rounded-[28px] border space-y-3">
                 <div class="flex items-center justify-between gap-2">
                     <div>
-                        <div class="text-[10px] font-bold uppercase tracking-wider text-muted">Anatomie • 72h Regeneration</div>
+                        <div id="hm-card-subtitle" class="text-[10px] font-bold uppercase tracking-wider text-muted">Anatomie • 72h Regeneration</div>
                         <h3 class="text-sm font-black">3D Muskel-Heatmap</h3>
                     </div>
                     <div class="flex items-center gap-1.5">
@@ -261,9 +285,13 @@
                             <button type="button" id="hm-btn-3d" onclick="switchHeatmapView('3d')" class="px-2.5 py-1 rounded-full accent-bg">3D</button>
                             <button type="button" id="hm-btn-2d" onclick="switchHeatmapView('2d')" class="px-2.5 py-1 rounded-full text-muted">2D</button>
                         </div>
-                        <button type="button" onclick="loadHeatmapDemo()" class="text-[10px] font-bold accent-text px-1.5" title="72h-Thermo-Beispiel anzeigen">Demo</button>
+                        <button type="button" onclick="loadHeatmapDemo()" class="text-[10px] font-bold accent-text px-1.5" title="Demo anzeigen">Demo</button>
                         <button type="button" onclick="resetHeatmap()" class="text-[10px] font-bold text-muted px-1">Reset</button>
                     </div>
+                </div>
+                <div class="grid grid-cols-2 gap-1 p-1 rounded-full surface-soft text-[10px] font-extrabold">
+                    <button type="button" id="hm-mode-fatigue" onclick="setHeatmapColorMode('fatigue')" class="py-1 rounded-full accent-bg">🔥 72h Ermüdung</button>
+                    <button type="button" id="hm-mode-strength" onclick="setHeatmapColorMode('strength')" class="py-1 rounded-full text-muted">🏆 Kraft-Rang</button>
                 </div>
 
                 <!-- 3D Studio Viewport -->
@@ -281,7 +309,7 @@
                     </div>
                     <div class="absolute top-2.5 right-2.5 flex flex-col items-end gap-1 z-10 pointer-events-none">
                         <div class="px-2.5 py-1 rounded-full bg-black/55 backdrop-blur-md border border-white/10 text-[9px] font-mono font-bold text-slate-200">
-                            <span id="hm-total-sets-hud">0</span> eff. Sätze
+                            <span id="hm-total-sets-hud">0</span> <span id="hm-hud-unit">eff. Sätze</span>
                         </div>
                         <div id="hm-model-badge" class="px-2 py-0.5 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-[9px] font-bold text-slate-200">
                             Lade HD-Anatomie...
@@ -333,16 +361,27 @@
                         </svg>
                     </div>
                 </div>
-                <div class="space-y-1">
-                    <div class="h-2 w-full rounded-full bg-gradient-to-r from-slate-300 via-amber-400 via-orange-500 to-red-600"></div>
-                    <div class="flex items-center justify-between text-[9px] font-bold text-muted px-0.5">
-                        <span>Frisch</span>
-                        <span>Leicht</span>
-                        <span>Aktiv</span>
-                        <span class="text-red-500">Max (72h Abbau)</span>
+                <div class="space-y-1.5">
+                    <div id="hm-legend-fatigue" class="space-y-1">
+                        <div class="h-2 w-full rounded-full bg-gradient-to-r from-slate-300 via-amber-400 via-orange-500 to-red-600"></div>
+                        <div class="flex items-center justify-between text-[9px] font-bold text-muted px-0.5">
+                            <span>Frisch</span>
+                            <span>Leicht</span>
+                            <span>Aktiv</span>
+                            <span class="text-red-500">Max (72h Abbau)</span>
+                        </div>
+                    </div>
+                    <div id="hm-legend-strength" class="hidden flex flex-wrap items-center justify-between gap-1 text-[9px] font-bold px-0.5">
+                        <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background:#94A3B8"></span>Untrainiert</span>
+                        <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background:#CD7F32"></span>Bronze</span>
+                        <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background:#CBD5E1"></span>Silber</span>
+                        <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background:#FACC15"></span>Gold</span>
+                        <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background:#38BDF8"></span>Platin</span>
+                        <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background:#A855F7"></span>Elite</span>
                     </div>
                     <div class="text-[9px] text-muted/80 text-center">3D-Anatomie: BodyParts3D © DBCLS (CC BY-SA 2.1 JP)</div>
                 </div>
+                <div id="hm-symmetry-box" class="hidden surface-soft rounded-2xl p-3 space-y-2 text-[11px]"></div>
                 <div class="surface-soft rounded-2xl px-3 py-2.5 flex items-center justify-between gap-2">
                     <div id="hm-info-box" class="text-[11px] font-semibold truncate">Tippe einen 3D-Muskel an für Anatomie & Regeneration.</div>
                     <div id="hm-quick-actions" class="hidden items-center gap-1 shrink-0">
@@ -351,6 +390,9 @@
                     </div>
                 </div>
             </div>
+
+            <!-- Übertrainings-Radar & 1-Klick-Deload -->
+            <div id="overtraining-radar-card" class="surface-card p-4 rounded-[28px] border space-y-3"></div>
 
             <!-- Trainings-Analytics: 12-Wochen-Kalender & Muskel-Balance -->
             <div id="training-analytics-card" class="surface-card p-4 rounded-[28px] border space-y-3">
@@ -466,6 +508,18 @@
                 </div>
                 <div id="rm-warmup" class="text-[10px] font-mono text-muted text-center">Aufwärmsätze: 48 kg × 8 • 67 kg × 4</div>
             </div>
+
+            <!-- Privater Form-Check (Vorher/Nachher-Slider, 100 % lokal) -->
+            <div class="surface-card p-4 rounded-[28px] border space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <div>
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-muted">100 % Lokal • IndexedDB</div>
+                        <h3 class="text-sm font-black">📸 Form-Check (Vorher / Nachher)</h3>
+                    </div>
+                    <label class="cursor-pointer px-3 py-1.5 rounded-full accent-bg text-[10px] font-extrabold shrink-0">+ Foto<input type="file" accept="image/*" class="hidden" onchange="handleFormCheckUpload(event)"></label>
+                </div>
+                <div id="form-check-box" class="space-y-2"></div>
+            </div>
             </div><!-- /train-sub-body -->
         </section>
 
@@ -515,6 +569,9 @@
                 </div>
             </div>
 
+            <!-- Smart Macro-Chef: Tagesziel-Rezepte & Essensideen -->
+            <div id="macro-chef-preview-card" class="surface-card p-4 rounded-[28px] border space-y-2.5"></div>
+
             <div class="surface-card p-4 rounded-[28px] border space-y-2.5">
                 <div class="flex items-center justify-between gap-2">
                     <div>
@@ -528,6 +585,9 @@
                 </div>
                 <div id="nutrition-weekly-chart" class="surface-soft rounded-2xl p-3"></div>
             </div>
+
+            <!-- Selbstkalibrierender TDEE-Rechner (wie MacroFactor) -->
+            <div id="tdee-calibrator-card" class="surface-card p-4 rounded-[28px] border space-y-2.5"></div>
 
             <div class="surface-card p-3.5 rounded-[26px] border flex items-center justify-between gap-2">
                 <div>
@@ -765,6 +825,7 @@
             <div id="ws-muscles" class="flex flex-wrap justify-center gap-1.5"></div>
             <img id="ws-share-preview" alt="Workout Share-Card Vorschau" class="hidden w-full max-h-56 object-contain rounded-2xl border mx-auto bg-slate-950">
             <button type="button" onclick="generateWorkoutShareCard()" class="w-full py-2.5 rounded-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 text-white text-xs font-black shadow-md">🖼️ Share-Card (PNG) erstellen & teilen</button>
+            <button type="button" onclick="syncCompletedSessionToTemplate()" class="w-full py-2 rounded-full surface-soft border text-xs font-extrabold accent-text">💾 Neue Gewichte in Plan übernehmen</button>
             <div class="grid grid-cols-2 gap-2">
                 <button type="button" onclick="copyWorkoutSummary()" class="py-2.5 rounded-full surface-soft text-xs font-extrabold">📋 Kopieren</button>
                 <button type="button" onclick="closeModal('workout-summary-modal')" class="py-2.5 rounded-full accent-bg text-xs font-extrabold">Fertig</button>
@@ -1037,7 +1098,7 @@
     </div>
 
     <!-- MODAL: VOLLBILD WORKOUT FOKUSMODUS -->
-    <div id="focus-mode-modal" data-modal role="dialog" aria-modal="true" aria-label="Workout Fokus-Modus" class="hidden fixed inset-0 z-[95] bg-[#0B0814] text-white flex flex-col justify-between p-5">
+    <div id="focus-mode-modal" data-modal role="dialog" aria-modal="true" aria-label="Workout Fokus-Modus" class="hidden fixed inset-0 z-[95] bg-[#0B0814] text-white flex flex-col justify-between p-4 overflow-y-auto">
         <div class="max-w-md w-full mx-auto flex items-center justify-between gap-2">
             <div class="min-w-0">
                 <div class="flex items-center gap-1.5">
@@ -1046,14 +1107,21 @@
                 </div>
                 <div id="fm-wo-title" class="text-sm font-black truncate">Workout</div>
             </div>
-            <div class="flex gap-1.5 shrink-0">
-                <button type="button" onclick="openExerciseInfoModal()" aria-label="Technik-Tipps" class="px-2.5 py-1.5 rounded-full bg-white/10 text-[11px] font-bold" title="Technik">ℹ️</button>
-                <button type="button" onclick="openPlateModalFromFocus()" aria-label="Hantelscheiben-Rechner" class="px-2.5 py-1.5 rounded-full bg-white/10 text-[11px] font-bold" title="Scheiben">🏋️</button>
-                <button type="button" onclick="swapCurrentExercise()" aria-label="Übung tauschen" class="px-2.5 py-1.5 rounded-full bg-white/10 text-[11px] font-bold">🔄</button>
-                <button type="button" onclick="closeFocusMode()" class="px-3 py-1.5 rounded-full bg-white/10 text-[11px] font-bold">Liste</button>
+            <div class="flex gap-1 shrink-0">
+                <button type="button" onclick="openJointGuardModal()" aria-label="Gelenk-Schutz" title="Gelenk zwickt?" class="px-2 py-1.5 rounded-full bg-white/10 text-[11px] font-bold">🩹</button>
+                <button type="button" id="fm-voice-btn" onclick="toggleVoiceWorkoutLogger()" aria-label="Spracheingabe" title="Sprach-Logger" class="px-2 py-1.5 rounded-full bg-white/10 text-[11px] font-bold">🎙️</button>
+                <button type="button" onclick="openExerciseInfoModal()" aria-label="Technik-Tipps" class="px-2 py-1.5 rounded-full bg-white/10 text-[11px] font-bold" title="Technik">ℹ️</button>
+                <button type="button" onclick="openPlateModalFromFocus()" aria-label="Hantelscheiben-Rechner" class="px-2 py-1.5 rounded-full bg-white/10 text-[11px] font-bold" title="Scheiben">🏋️</button>
+                <button type="button" onclick="swapCurrentExercise()" aria-label="Übung tauschen" class="px-2 py-1.5 rounded-full bg-white/10 text-[11px] font-bold">🔄</button>
+                <button type="button" onclick="closeFocusMode()" class="px-2.5 py-1.5 rounded-full bg-white/10 text-[11px] font-bold">Liste</button>
             </div>
         </div>
-        <div class="max-w-md w-full mx-auto text-center space-y-4 my-auto">
+        <div class="max-w-md w-full mx-auto text-center space-y-2.5 my-auto py-2">
+            <div id="fm-voice-status" class="hidden text-[10px] font-bold text-cyan-200 bg-cyan-500/15 border border-cyan-400/35 rounded-full px-3 py-1"></div>
+            <div id="fm-voice-fallback" class="hidden flex gap-1.5 max-w-xs mx-auto w-full">
+                <input type="text" id="fm-voice-input" onkeydown="if(event.key==='Enter') submitManualVoiceCommand('fm-voice-input')" placeholder="80 kg 8 mal RPE 8" aria-label="Sprachbefehl als Text" class="flex-1 rounded-full px-3 py-1 text-xs bg-white/10 text-white border border-white/20">
+                <button type="button" onclick="submitManualVoiceCommand('fm-voice-input')" class="px-3 py-1 rounded-full accent-bg text-[10px] font-extrabold shrink-0">OK</button>
+            </div>
             <div class="flex items-center justify-center gap-2 flex-wrap">
                 <div id="fm-progress" class="text-xs font-bold uppercase text-purple-300">Übung 1 • Satz 1</div>
                 <button type="button" id="fm-set-type-btn" onclick="cycleFocusSetType()" aria-label="Satztyp wechseln" class="px-2.5 py-0.5 rounded-full border border-purple-400/50 bg-purple-500/20 text-[11px] font-mono font-black">#1</button>
@@ -1061,28 +1129,50 @@
             </div>
             <div>
                 <div id="fm-superset-badge" class="hidden inline-block mb-1 px-2.5 py-0.5 rounded-full bg-violet-500/25 border border-violet-400/45 text-violet-200 text-[10px] font-extrabold"></div>
-                <h2 id="fm-ex-name" class="text-3xl font-black leading-tight">Bankdrücken</h2>
-                <div id="fm-last-perf" class="text-xs font-mono text-purple-200/80 mt-1"></div>
+                <h2 id="fm-ex-name" class="text-2xl font-black leading-tight">Bankdrücken</h2>
+                <div id="fm-last-perf" class="text-xs font-mono text-purple-200/80 mt-0.5"></div>
                 <button type="button" id="fm-progression-btn" onclick="applyProgressionInFocus()" class="hidden mt-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/45 text-emerald-300 text-[10px] font-extrabold"></button>
                 <div id="fm-ex-note" class="hidden text-[11px] text-amber-200/90 mt-1"></div>
             </div>
-            <div class="grid grid-cols-2 gap-3 max-w-xs mx-auto">
-                <label class="bg-white/10 rounded-2xl p-3 text-left"><span id="fm-weight-label" class="text-[10px] text-white/60 block">Gewicht (kg)</span><input type="number" id="fm-weight" class="w-full bg-transparent font-mono text-2xl font-black outline-none"></label>
-                <label class="bg-white/10 rounded-2xl p-3 text-left"><span id="fm-reps-label" class="text-[10px] text-white/60 block">Wdh</span><input type="number" id="fm-reps" class="w-full bg-transparent font-mono text-2xl font-black outline-none"></label>
+            <div class="grid grid-cols-2 gap-2.5 max-w-xs mx-auto">
+                <div class="bg-white/10 rounded-2xl p-2 text-left space-y-1">
+                    <span id="fm-weight-label" class="text-[10px] text-white/60 block">Gewicht (kg)</span>
+                    <div class="flex items-center gap-1">
+                        <button type="button" onclick="stepFocusVal('w',-2.5)" aria-label="Gewicht minus 2,5" class="w-7 h-7 rounded-lg bg-white/10 text-xs font-black shrink-0">−</button>
+                        <input type="number" id="fm-weight" aria-label="Gewicht" class="w-full bg-transparent font-mono text-xl font-black text-center outline-none">
+                        <button type="button" onclick="stepFocusVal('w',2.5)" aria-label="Gewicht plus 2,5" class="w-7 h-7 rounded-lg bg-white/10 text-xs font-black shrink-0">+</button>
+                    </div>
+                </div>
+                <div class="bg-white/10 rounded-2xl p-2 text-left space-y-1">
+                    <span id="fm-reps-label" class="text-[10px] text-white/60 block">Wdh</span>
+                    <div class="flex items-center gap-1">
+                        <button type="button" onclick="stepFocusVal('r',-1)" aria-label="Wdh minus 1" class="w-7 h-7 rounded-lg bg-white/10 text-xs font-black shrink-0">−</button>
+                        <input type="number" id="fm-reps" aria-label="Wiederholungen" class="w-full bg-transparent font-mono text-xl font-black text-center outline-none">
+                        <button type="button" onclick="stepFocusVal('r',1)" aria-label="Wdh plus 1" class="w-7 h-7 rounded-lg bg-white/10 text-xs font-black shrink-0">+</button>
+                    </div>
+                </div>
             </div>
-            <div class="bg-purple-500/10 border border-purple-500/35 rounded-[26px] p-4 space-y-1">
+            <div id="fm-ghost-bar" class="bg-white/5 border border-white/10 rounded-2xl px-3 py-2 text-[10px] space-y-1 text-left"></div>
+            <div class="bg-purple-500/10 border border-purple-500/35 rounded-[24px] p-3 space-y-1">
                 <div class="flex items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-purple-300 flex-wrap">
                     <span id="fm-rest-status">Pausen-Stoppuhr bereit</span>
                     <button type="button" id="fm-rest-target-btn" onclick="cycleFocusRestPreset()" class="px-2 py-0.5 rounded-full bg-white/10 text-cyan-200 font-mono text-[9px] font-bold">⏱️ Ziel 90s</button>
                     <span class="px-2 py-0.5 rounded-full bg-pink-500/25 text-pink-200 font-mono">🔥 <span id="fm-kcal-burned">0</span> kcal</span>
                 </div>
-                <div id="fm-rest-clock" class="font-mono text-5xl font-black tabular-nums">00:00</div>
+                <div id="fm-rest-clock" class="font-mono text-4xl font-black tabular-nums">00:00</div>
             </div>
-            <button type="button" onclick="completeFocusSet()" class="w-full py-4 rounded-full accent-bg text-sm font-black shadow-xl">✓ Satz beenden & Pause starten</button>
+            <div class="bg-white/5 border border-white/10 rounded-2xl px-3 py-2 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 min-w-0">
+                    <button type="button" id="fm-tempo-btn" onclick="toggleTempoCoach()" class="px-2.5 py-1 rounded-full bg-white/10 text-[10px] font-extrabold shrink-0">🎵 Tempo</button>
+                    <button type="button" id="fm-tempo-preset-btn" onclick="cycleTempoPreset()" class="px-2 py-1 rounded-full bg-white/10 font-mono text-[10px] font-bold text-purple-200 shrink-0">3-1-1-0</button>
+                </div>
+                <div id="fm-tempo-phase" class="text-[10px] font-bold text-cyan-200 truncate">Bereit (Hypertrophie)</div>
+            </div>
+            <button type="button" onclick="completeFocusSet()" class="w-full py-3.5 rounded-full accent-bg text-sm font-black shadow-xl">✓ Satz beenden & Pause starten</button>
         </div>
-        <div class="max-w-md w-full mx-auto grid grid-cols-2 gap-2">
-            <button type="button" onclick="resetFocusRest()" class="py-3 rounded-full bg-white/10 text-xs font-bold">Pause reset</button>
-            <button type="button" onclick="finishActiveWorkout()" class="py-3 rounded-full bg-white/15 text-xs font-bold">Workout beenden</button>
+        <div class="max-w-md w-full mx-auto grid grid-cols-2 gap-2 pt-1">
+            <button type="button" onclick="resetFocusRest()" class="py-2.5 rounded-full bg-white/10 text-xs font-bold">Pause reset</button>
+            <button type="button" onclick="finishActiveWorkout()" class="py-2.5 rounded-full bg-white/15 text-xs font-bold">Workout beenden</button>
         </div>
     </div>
 
@@ -1184,7 +1274,7 @@
 
     <!-- MODAL: ÜBUNGS-TECHNIK-GUIDE -->
     <div id="exercise-info-modal" data-modal role="dialog" aria-modal="true" aria-label="Übungstechnik und Tipps" class="hidden fixed inset-0 z-[106] bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
-        <div class="surface-card w-full max-w-sm rounded-[32px] border p-5 space-y-3 shadow-2xl">
+        <div class="surface-card w-full max-w-sm rounded-[32px] border p-5 space-y-3 shadow-2xl max-h-[88vh] overflow-y-auto">
             <div class="flex items-start justify-between gap-2">
                 <div>
                     <div id="ex-info-group" class="text-[10px] font-bold uppercase tracking-wider accent-text">Muskelgruppe</div>
@@ -1192,6 +1282,8 @@
                 </div>
                 <button type="button" onclick="closeModal('exercise-info-modal')" aria-label="Schließen" class="w-7 h-7 rounded-full surface-soft text-xs font-bold shrink-0">✕</button>
             </div>
+            <div id="ex-info-anim-box" class="rounded-2xl overflow-hidden border border-slate-700/40 bg-slate-950 min-h-[148px] flex items-center justify-center"></div>
+            <div id="ex-info-breath-box" class="grid grid-cols-2 gap-2 text-[10px]"></div>
             <div class="grid grid-cols-2 gap-2 text-[10px]">
                 <div class="surface-soft p-2.5 rounded-2xl"><div class="text-muted font-bold">Primär</div><div id="ex-info-primary" class="font-extrabold mt-0.5"></div></div>
                 <div class="surface-soft p-2.5 rounded-2xl"><div class="text-muted font-bold">Sekundär</div><div id="ex-info-secondary" class="font-extrabold mt-0.5"></div></div>
@@ -1393,6 +1485,79 @@
                 <input type="text" id="ps-import-input" placeholder="APEX1:... oder Share-Link" class="input-field w-full rounded-full px-3 py-2 text-[11px] font-mono border">
                 <button type="button" onclick="importSharedPlanFromInput()" class="w-full py-2 rounded-full accent-bg text-xs font-extrabold">📥 Plan importieren</button>
             </div>
+        </div>
+    </div>
+
+    <!-- MODAL: SMART MACRO-CHEF & ESSENSIDEEN -->
+    <div id="macro-chef-modal" data-modal role="dialog" aria-modal="true" aria-label="Smart Macro-Chef und Essensideen" class="hidden fixed inset-0 z-[106] bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="surface-card w-full max-w-sm rounded-[32px] border p-4 space-y-3 shadow-2xl max-h-[88vh] overflow-y-auto">
+            <div class="flex items-center justify-between gap-2">
+                <div>
+                    <div class="text-[10px] font-bold uppercase tracking-wider accent-text">Tagesziel-Füller • Offline + KI</div>
+                    <h3 class="text-sm font-black">👨‍🍳 Smart Macro-Chef & Essensideen</h3>
+                </div>
+                <button type="button" onclick="closeModal('macro-chef-modal')" aria-label="Schließen" class="w-7 h-7 rounded-full surface-soft text-xs font-bold shrink-0">✕</button>
+            </div>
+            <div id="mc-remaining-summary" class="grid grid-cols-4 gap-1.5"></div>
+            <div id="mc-combo-box" class="hidden"></div>
+            <div class="surface-soft p-3 rounded-2xl space-y-2">
+                <div class="text-[10px] font-bold uppercase text-muted">🧊 Was habe ich da? (Kühlschrank-Filter)</div>
+                <div class="flex gap-1.5">
+                    <input type="text" id="mc-fridge-input" oninput="renderMacroChefModal()" placeholder="z.B. Hähnchen, Reis, Skyr..." aria-label="Vorhandene Zutaten" class="input-field flex-1 rounded-full px-3 py-1.5 text-xs border">
+                    <button type="button" onclick="generateAiMacroChefRecipe()" class="px-3 py-1.5 rounded-full accent-bg text-[10px] font-extrabold shrink-0" title="Optional mit Gemini API-Key">✨ KI</button>
+                </div>
+                <div class="flex flex-wrap gap-1 text-[10px] font-bold">
+                    <button type="button" onclick="addMacroChefFridgeChip('Hähnchen')" class="px-2 py-0.5 rounded-full surface-card border">Hähnchen</button>
+                    <button type="button" onclick="addMacroChefFridgeChip('Skyr')" class="px-2 py-0.5 rounded-full surface-card border">Skyr</button>
+                    <button type="button" onclick="addMacroChefFridgeChip('Hafer')" class="px-2 py-0.5 rounded-full surface-card border">Hafer</button>
+                    <button type="button" onclick="addMacroChefFridgeChip('Eier')" class="px-2 py-0.5 rounded-full surface-card border">Eier</button>
+                    <button type="button" onclick="addMacroChefFridgeChip('Thunfisch')" class="px-2 py-0.5 rounded-full surface-card border">Thunfisch</button>
+                    <button type="button" onclick="addMacroChefFridgeChip('Tofu')" class="px-2 py-0.5 rounded-full surface-card border">Tofu</button>
+                </div>
+            </div>
+            <div class="grid grid-cols-5 gap-1 p-1 rounded-full surface-soft text-[9px] font-extrabold">
+                <button type="button" id="mc-slot-all" onclick="setMacroChefSlot('all')" class="py-1 rounded-full accent-bg">Alle</button>
+                <button type="button" id="mc-slot-Frühstück" onclick="setMacroChefSlot('Frühstück')" class="py-1 rounded-full text-muted">Früh</button>
+                <button type="button" id="mc-slot-Mittag" onclick="setMacroChefSlot('Mittag')" class="py-1 rounded-full text-muted">Mittag</button>
+                <button type="button" id="mc-slot-Abend" onclick="setMacroChefSlot('Abend')" class="py-1 rounded-full text-muted">Abend</button>
+                <button type="button" id="mc-slot-Snack" onclick="setMacroChefSlot('Snack')" class="py-1 rounded-full text-muted">Snack</button>
+            </div>
+            <div id="mc-ai-results" class="hidden space-y-2"></div>
+            <div id="mc-suggestions-list" class="space-y-2"></div>
+        </div>
+    </div>
+
+    <!-- MODAL: SCHMERZ- & GELENK-SCHUTZ (SMART SWAP) -->
+    <div id="joint-guard-modal" data-modal role="dialog" aria-modal="true" aria-label="Schmerz- und Gelenk-Schutz" class="hidden fixed inset-0 z-[107] bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="surface-card w-full max-w-sm rounded-[32px] border p-4 space-y-3 shadow-2xl max-h-[86vh] overflow-y-auto">
+            <div class="flex items-center justify-between gap-2">
+                <div>
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-amber-500">Smart Swap</div>
+                    <h3 class="text-sm font-black">🩹 Gelenk-Schutz</h3>
+                </div>
+                <button type="button" onclick="closeModal('joint-guard-modal')" aria-label="Schließen" class="w-7 h-7 rounded-full surface-soft text-xs font-bold">✕</button>
+            </div>
+            <div id="jg-joint-pills" class="grid grid-cols-2 gap-1.5"></div>
+            <div id="jg-tip" class="text-[11px] text-muted surface-soft p-2.5 rounded-2xl"></div>
+            <div id="jg-suggestions" class="space-y-2"></div>
+        </div>
+    </div>
+
+    <!-- MODAL: WOCHEN-MEAL-PREP-PLANER (Mo–So) -->
+    <div id="meal-prep-modal" data-modal role="dialog" aria-modal="true" aria-label="Wochen-Meal-Prep-Planer" class="hidden fixed inset-0 z-[106] bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="surface-card w-full max-w-sm rounded-[32px] border p-4 space-y-3 shadow-2xl max-h-[88vh] overflow-y-auto">
+            <div class="flex items-center justify-between gap-2">
+                <div>
+                    <div class="text-[10px] font-bold uppercase tracking-wider accent-text">Mo–So • Carb-Cycling ready</div>
+                    <h3 class="text-sm font-black">📅 Wochen-Meal-Prep-Plan</h3>
+                </div>
+                <button type="button" onclick="closeModal('meal-prep-modal')" aria-label="Schließen" class="w-7 h-7 rounded-full surface-soft text-xs font-bold shrink-0">✕</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="generateWeeklyMealPlan()" class="py-2 rounded-full surface-soft border text-[11px] font-extrabold">🔄 Neu generieren</button>
+                <button type="button" onclick="addWeeklyPlanToShoppingList()" class="py-2 rounded-full accent-bg text-[11px] font-extrabold">🛒 Woche einkaufen</button>
+            </div>
+            <div id="mp-days-list" class="space-y-2"></div>
         </div>
     </div>
 

@@ -1,4 +1,4 @@
-import { FOODS_DB, FOOD_CATEGORIES, classifyShoppingAisle, getNaturalPortions } from '../data/catalog.js';
+import { FOODS_DB, FOOD_CATEGORIES, SMART_MEAL_IDEAS, classifyShoppingAisle, getNaturalPortions } from '../data/catalog.js';
 import {
   ensureDayLog,
   getDayTotals,
@@ -38,6 +38,12 @@ let recipeDraftIngredients = [];
 
 let html5QrScanner = null;
 let scannerActive = false;
+
+// v8: Smart Macro-Chef State
+let macroChefSlot = 'all';
+let aiChefSuggestions = [];
+let aiChefBusy = false;
+let lastDayComboMeals = [];
 
 export function configureNutrition({ showToast, hasActiveWorkout }) {
   if (typeof showToast === 'function') toastFn = showToast;
@@ -85,6 +91,7 @@ export function shiftNutritionDay(deltaDays) {
   renderSupplements();
   renderSavedMeals();
   renderWeeklyNutritionChart();
+  renderMacroChefPreview();
 }
 
 export function jumpNutritionToday() {
@@ -94,6 +101,7 @@ export function jumpNutritionToday() {
   renderSupplements();
   renderSavedMeals();
   renderWeeklyNutritionChart();
+  renderMacroChefPreview();
 }
 
 // Kalorien- & Makroziele
@@ -996,6 +1004,7 @@ export function setWeeklyChartMetric(metric) {
   if (bp) bp.className = weeklyChartMetric === 'p' ? 'px-2.5 py-1 rounded-full accent-bg' : 'px-2.5 py-1 rounded-full text-muted';
   renderSavedMeals();
   renderWeeklyNutritionChart();
+  renderMacroChefPreview();
 }
 
 export function renderWeeklyNutritionChart() {
@@ -1204,6 +1213,8 @@ export function renderDiaryAndShopping() {
   }
   renderSavedMeals();
   renderWeeklyNutritionChart();
+  renderMacroChefPreview();
+  renderTdeeCalibratorCard();
 }
 
 export function toggleShoppingItem(idx) {
@@ -1260,4 +1271,778 @@ export function renderSupplements() {
     const b = document.getElementById(`sup-${k}`);
     if (b) b.className = log.supplements[k] ? 'py-2 rounded-2xl accent-bg font-extrabold' : 'py-2 rounded-2xl surface-soft';
   });
+}
+
+// =========================================================
+// APEX GYM v8: SMART MACRO-CHEF & TAGESZIEL-REZEPTE (Point 4)
+// =========================================================
+export function getRemainingDayMacros(dateKey = activeDateKey) {
+  const goals = state.nutritionGoals || {
+    kcal: 2400, p: 160, c: 260, fat: 75, water: 2500,
+    includeBurnedKcal: false, carbCycling: false, trainingDayBonusKcal: 250, trainingDayBonusCarbs: 55
+  };
+  const tot = getDayTotals(dateKey);
+  const trainingDay = isTrainingDay(dateKey);
+  const ccBonusKcal = goals.carbCycling && trainingDay ? (Number(goals.trainingDayBonusKcal) || 250) : 0;
+  const ccBonusCarbs = goals.carbCycling && trainingDay ? (Number(goals.trainingDayBonusCarbs) || 55) : 0;
+  const burnedBonus = goals.includeBurnedKcal ? getWorkoutKcalForDate(dateKey) : 0;
+
+  const goalKcal = Math.round(goals.kcal + burnedBonus + ccBonusKcal);
+  const goalP = Math.round(goals.p);
+  const goalC = Math.round(goals.c + ccBonusCarbs);
+  const goalFat = Math.round(goals.fat);
+
+  return {
+    dateKey,
+    goalKcal,
+    goalP,
+    goalC,
+    goalFat,
+    eatenKcal: Math.round(tot.kcal),
+    eatenP: Number(tot.p.toFixed(1)),
+    eatenC: Number(tot.c.toFixed(1)),
+    eatenFat: Number(tot.fat.toFixed(1)),
+    leftKcal: Math.max(0, Math.round(goalKcal - tot.kcal)),
+    leftP: Math.max(0, Number((goalP - tot.p).toFixed(1))),
+    leftC: Math.max(0, Number((goalC - tot.c).toFixed(1))),
+    leftFat: Math.max(0, Number((goalFat - tot.fat).toFixed(1)))
+  };
+}
+
+function scaleMealIdea(meal, scale) {
+  const s = Number(scale) || 1;
+  return {
+    ...meal,
+    scale: s,
+    sKcal: Math.round(meal.kcal * s),
+    sP: Number((meal.p * s).toFixed(1)),
+    sC: Number((meal.c * s).toFixed(1)),
+    sFat: Number((meal.fat * s).toFixed(1)),
+    sF: Number(((meal.f || 0) * s).toFixed(1)),
+    scaledIngredients: (meal.ingredients || []).map((ing) => ({
+      name: ing.name,
+      grams: Math.max(5, Math.round((Number(ing.grams) || 50) * s))
+    }))
+  };
+}
+
+export function suggestMealsForRemainingMacros({
+  dateKey = activeDateKey,
+  fridgeQuery = '',
+  slotFilter = 'all',
+  limit = 6
+} = {}) {
+  const remaining = getRemainingDayMacros(dateKey);
+  const tokens = String(fridgeQuery || '')
+    .toLowerCase()
+    .split(/[,;\s]+/)
+    .map((t) => t.trim())
+    .filter((t) => t.length >= 2);
+
+  const scales = remaining.leftKcal >= 900
+    ? [1, 1.25, 1.5]
+    : remaining.leftKcal <= 180
+      ? [0.5, 0.75, 1]
+      : [0.75, 1, 1.25];
+
+  const pool = SMART_MEAL_IDEAS.filter((m) => slotFilter === 'all' || m.slot === slotFilter);
+
+  const scored = pool.map((meal) => {
+    const haystack = [
+      meal.name,
+      ...(meal.tags || []),
+      ...(meal.ingredients || []).map((i) => i.name)
+    ].join(' ').toLowerCase();
+
+    const matchedIngredients = tokens.filter((t) => haystack.includes(t));
+
+    // Optimale Portionsgröße wählen
+    let bestScaled = scaleMealIdea(meal, 1);
+    let bestScaleScore = -Infinity;
+    for (const sc of scales) {
+      const cand = scaleMealIdea(meal, sc);
+      const overshoot = Math.max(0, cand.sKcal - (remaining.leftKcal + 40));
+      const pCov = remaining.leftP > 0 ? Math.min(1, cand.sP / remaining.leftP) : 0.4;
+      const kcalDiff = Math.abs(cand.sKcal - Math.min(cand.sKcal, remaining.leftKcal));
+      const sScore = pCov * 55 - overshoot * 0.16 - kcalDiff * 0.04 - (sc === 1 ? -4 : 0);
+      if (sScore > bestScaleScore) {
+        bestScaleScore = sScore;
+        bestScaled = cand;
+      }
+    }
+
+    const pDensity = bestScaled.sKcal > 0 ? bestScaled.sP / bestScaled.sKcal : 0; // g P per kcal
+    const pCoverage = remaining.leftP > 0 ? Math.min(1, bestScaled.sP / remaining.leftP) : 0.2;
+    const kcalOver = Math.max(0, bestScaled.sKcal - (remaining.leftKcal + 80));
+    const fatOver = Math.max(0, bestScaled.sFat - (remaining.leftFat + 12));
+
+    let rawScore = 62;
+    if (remaining.leftP >= 15) {
+      rawScore += pCoverage * 24 + Math.min(14, pDensity * 150);
+    } else {
+      rawScore += Math.max(0, 18 - Math.abs(bestScaled.sKcal - Math.max(150, remaining.leftKcal)) * 0.04);
+    }
+    rawScore -= kcalOver * 0.08;
+    rawScore -= fatOver * 0.8;
+    rawScore += matchedIngredients.length * 35;
+
+    const fitPct = Math.max(45, Math.min(99, Math.round(rawScore)));
+    const pSharePct = remaining.leftP > 0 ? Math.min(100, Math.round((bestScaled.sP / remaining.leftP) * 100)) : 0;
+
+    let reason = '⚡ Ausgewogen für dein Tagesziel';
+    if (matchedIngredients.length > 0) {
+      reason = `🧊 Passt zu deinen Zutaten (${matchedIngredients.length} Treffer)`;
+    } else if (remaining.leftP >= 25 && pSharePct >= 40) {
+      reason = `🎯 Deckt ${pSharePct}% deines Rest-Proteins`;
+    } else if (remaining.leftKcal <= 400 && pDensity >= 0.09) {
+      reason = '⚡ High-Protein im knappen Kalorien-Budget';
+    } else if (remaining.leftKcal >= 900 && bestScaled.sKcal >= 550) {
+      reason = '💪 Power-Mahlzeit für dein Tagesziel';
+    }
+
+    return {
+      ...bestScaled,
+      fitPct,
+      matchedIngredients,
+      reason,
+      _sortScore: rawScore
+    };
+  }).sort((a, b) => b._sortScore - a._sortScore);
+
+  // Tagesziel-Kombi (Hauptgericht + Snack) wenn noch ≥ 650 kcal offen und keine Zutatensuche
+  let dayCombo = null;
+  if (remaining.leftKcal >= 650 && tokens.length === 0) {
+    const mains = SMART_MEAL_IDEAS.filter((m) => m.slot !== 'Snack');
+    const snacks = SMART_MEAL_IDEAS.filter((m) => m.slot === 'Snack');
+    let bestComboScore = -Infinity;
+    for (const main of mains) {
+      for (const sn of snacks) {
+        const totKcal = main.kcal + sn.kcal;
+        const totP = Number((main.p + sn.p).toFixed(1));
+        const kcalErr = Math.abs(remaining.leftKcal - totKcal);
+        const pBonus = remaining.leftP > 0 ? Math.min(1.1, totP / remaining.leftP) * 320 : 120;
+        const overshootPen = totKcal > remaining.leftKcal + 90 ? (totKcal - remaining.leftKcal) * 0.6 : 0;
+        const score = pBonus - kcalErr * 0.45 - overshootPen;
+        if (score > bestComboScore) {
+          bestComboScore = score;
+          dayCombo = {
+            meals: [scaleMealIdea(main, 1), scaleMealIdea(sn, 1)],
+            totalKcal: totKcal,
+            totalP: totP,
+            totalC: Math.round(main.c + sn.c),
+            totalFat: Number((main.fat + sn.fat).toFixed(1))
+          };
+        }
+      }
+    }
+  }
+
+  lastDayComboMeals = dayCombo ? dayCombo.meals : [];
+  return {
+    remaining,
+    suggestions: scored.slice(0, limit),
+    dayCombo
+  };
+}
+
+export function renderMacroChefPreview() {
+  const card = document.getElementById('macro-chef-preview-card');
+  if (!card) return;
+  const { remaining, suggestions } = suggestMealsForRemainingMacros({ dateKey: activeDateKey, limit: 1 });
+  const top = suggestions[0];
+  const gapHeadline = remaining.leftKcal <= 80 && remaining.leftP <= 10
+    ? '🎉 Tagesziel fast erreicht! Leichte Protein-Ideen:'
+    : `Noch ${remaining.leftKcal} kcal • ${Math.round(remaining.leftP)}g Protein • ${Math.round(remaining.leftC)}g Carbs`;
+
+  card.innerHTML = `<div class="flex items-center justify-between gap-2">
+    <div>
+      <div class="text-[10px] font-bold uppercase tracking-wider text-muted">Smart Macro-Chef</div>
+      <h3 class="text-sm font-black">👨‍🍳 Essensideen für heute</h3>
+    </div>
+    <span class="px-2 py-0.5 rounded-full surface-soft text-[9px] font-mono font-bold accent-text">${SMART_MEAL_IDEAS.length} Rezepte</span>
+  </div>
+  <div class="text-[11px] font-bold accent-text">${escapeHtml(gapHeadline)}</div>
+  ${top ? `<div class="surface-soft p-2.5 rounded-2xl flex items-center justify-between gap-2 text-xs">
+    <div class="min-w-0 flex-1">
+      <div class="font-extrabold truncate">${escapeHtml(top.name)}${top.scale !== 1 ? ` (${top.scale}×)` : ''}</div>
+      <div class="text-[10px] font-mono text-muted">${top.sKcal} kcal • P:${top.sP}g • KH:${top.sC}g • ${top.prepMin} Min</div>
+    </div>
+    <button type="button" onclick="logMacroChefMeal('${escapeAttr(top.id)}', ${top.scale})" class="px-3 py-1.5 rounded-full accent-bg text-[10px] font-extrabold shrink-0">+ Loggen</button>
+  </div>` : ''}
+  <div class="grid grid-cols-2 gap-1.5">
+    <button type="button" onclick="openMacroChefModal()" class="py-2 rounded-full surface-soft border text-[11px] font-extrabold accent-text">👨‍🍳 Essensideen</button>
+    <button type="button" onclick="openMealPrepModal()" class="py-2 rounded-full accent-bg text-[11px] font-extrabold">📅 Wochenplan</button>
+  </div>`;
+}
+
+export function openMacroChefModal() {
+  macroChefSlot = 'all';
+  renderMacroChefModal();
+  openModal('macro-chef-modal');
+}
+
+export function setMacroChefSlot(slot) {
+  macroChefSlot = slot || 'all';
+  renderMacroChefModal();
+}
+
+export function addMacroChefFridgeChip(word) {
+  const inp = document.getElementById('mc-fridge-input');
+  if (!inp) return;
+  const cur = inp.value.trim();
+  const low = cur.toLowerCase();
+  if (!low.includes(String(word).toLowerCase())) {
+    inp.value = cur ? `${cur}, ${word}` : word;
+  }
+  renderMacroChefModal();
+}
+
+export function logMacroChefMeal(mealId, scale = 1) {
+  const meal = SMART_MEAL_IDEAS.find((m) => m.id === mealId);
+  if (!meal) return;
+  const sc = scaleMealIdea(meal, scale);
+  const log = ensureDayLog(activeDateKey);
+  log.diary.unshift({
+    meal: meal.slot || selectedMealSlot || 'Mittag',
+    foodId: meal.id,
+    name: `👨‍🍳 ${meal.name}${sc.scale !== 1 ? ` (${sc.scale}×)` : ''}`,
+    kcal: sc.sKcal,
+    p: sc.sP,
+    c: sc.sC,
+    fat: sc.sFat,
+    f: sc.sF
+  });
+  vibrate([20], state.settings?.haptics !== false);
+  saveState();
+  renderMacroChefModal();
+  toastFn(`🍽️ "${meal.name}" (+${sc.sKcal} kcal, ${sc.sP}g P) geloggt!`);
+}
+
+export function logMacroChefCombo() {
+  if (!lastDayComboMeals.length) return;
+  const log = ensureDayLog(activeDateKey);
+  let totKcal = 0;
+  for (const m of lastDayComboMeals) {
+    log.diary.unshift({
+      meal: m.slot || 'Mittag',
+      foodId: m.id,
+      name: `👨‍🍳 ${m.name}`,
+      kcal: m.sKcal,
+      p: m.sP,
+      c: m.sC,
+      fat: m.sFat,
+      f: m.sF
+    });
+    totKcal += m.sKcal;
+  }
+  vibrate([25, 30, 25], state.settings?.haptics !== false);
+  saveState();
+  renderMacroChefModal();
+  toastFn(`🎯 Tagesziel-Kombi (+${totKcal} kcal) komplett geloggt!`);
+}
+
+export function addMacroChefToShopping(mealId, scale = 1) {
+  const meal = SMART_MEAL_IDEAS.find((m) => m.id === mealId);
+  if (!meal) return 0;
+  const sc = scaleMealIdea(meal, scale);
+  let added = 0;
+  for (const ing of sc.scaledIngredients) {
+    const label = `${ing.name} (${ing.grams}g)`;
+    const aisle = classifyShoppingAisle(ing.name, '');
+    const exists = state.shoppingList.some((x) => x && x.name.toLowerCase().startsWith(ing.name.toLowerCase()));
+    if (!exists) {
+      state.shoppingList.unshift({ name: label, aisle, done: false });
+      added++;
+    }
+  }
+  saveState();
+  toastFn(added > 0 ? `🛒 ${added} Zutaten auf die Einkaufsliste gesetzt!` : 'Alle Zutaten stehen bereits auf der Liste.');
+  return added;
+}
+
+export function renderMacroChefModal() {
+  const fridgeQuery = document.getElementById('mc-fridge-input')?.value || '';
+  const { remaining, suggestions, dayCombo } = suggestMealsForRemainingMacros({
+    dateKey: activeDateKey,
+    fridgeQuery,
+    slotFilter: macroChefSlot,
+    limit: 6
+  });
+
+  ['all', 'Frühstück', 'Mittag', 'Abend', 'Snack'].forEach((s) => {
+    const btn = document.getElementById(`mc-slot-${s}`);
+    if (btn) btn.className = s === macroChefSlot ? 'py-1 rounded-full accent-bg' : 'py-1 rounded-full text-muted';
+  });
+
+  const remBox = document.getElementById('mc-remaining-summary');
+  if (remBox) {
+    remBox.innerHTML = `
+      <div class="surface-soft p-2 rounded-xl text-center"><div class="text-[9px] text-muted font-bold">Offen</div><div class="font-mono font-black text-xs accent-text">${remaining.leftKcal} kcal</div></div>
+      <div class="surface-soft p-2 rounded-xl text-center"><div class="text-[9px] text-muted font-bold">Protein</div><div class="font-mono font-black text-xs text-emerald-500">${Math.round(remaining.leftP)}g</div></div>
+      <div class="surface-soft p-2 rounded-xl text-center"><div class="text-[9px] text-muted font-bold">Carbs</div><div class="font-mono font-black text-xs text-indigo-500">${Math.round(remaining.leftC)}g</div></div>
+      <div class="surface-soft p-2 rounded-xl text-center"><div class="text-[9px] text-muted font-bold">Fett</div><div class="font-mono font-black text-xs text-amber-500">${Math.round(remaining.leftFat)}g</div></div>
+    `;
+  }
+
+  const comboBox = document.getElementById('mc-combo-box');
+  if (comboBox) {
+    if (dayCombo) {
+      comboBox.classList.remove('hidden');
+      comboBox.innerHTML = `<div class="p-3 rounded-2xl bg-emerald-500/12 border border-emerald-400/35 space-y-2 text-xs">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-extrabold text-emerald-500">🎯 Perfekte 2-Mahlzeiten-Kombi für heute</span>
+          <span class="font-mono text-[10px] font-black">${dayCombo.totalKcal} kcal • P:${dayCombo.totalP}g</span>
+        </div>
+        <div class="text-[11px] font-semibold">
+          ${dayCombo.meals.map((m) => `${escapeHtml(m.slot)}: <b>${escapeHtml(m.name)}</b>`).join(' + ')}
+        </div>
+        <button type="button" onclick="logMacroChefCombo()" class="w-full py-1.5 rounded-full bg-emerald-500 text-white text-[10px] font-black">+ Kombi komplett loggen</button>
+      </div>`;
+    } else {
+      comboBox.classList.add('hidden');
+    }
+  }
+
+  const aiBox = document.getElementById('mc-ai-results');
+  if (aiBox) {
+    if (aiChefBusy) {
+      aiBox.innerHTML = `<div class="surface-soft p-3 rounded-2xl text-[11px] text-center font-bold accent-text">✨ Gemini kreiert Rezepte für deine Rest-Makros…</div>`;
+      aiBox.classList.remove('hidden');
+    } else if (aiChefSuggestions.length > 0) {
+      aiBox.classList.remove('hidden');
+      aiBox.innerHTML = `<div class="text-[10px] font-bold uppercase text-muted px-1">✨ KI-Vorschläge</div>` +
+        aiChefSuggestions.map((r, idx) => `<div class="surface-soft p-3 rounded-2xl border border-purple-400/35 space-y-1.5 text-xs">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-extrabold truncate">✨ ${escapeHtml(r.name)}</span>
+            <span class="font-mono text-[10px] font-black accent-text shrink-0">${r.kcal} kcal</span>
+          </div>
+          <div class="text-[10px] font-mono text-muted">P:${r.p}g • KH:${r.c}g • F:${r.fat}g • ${escapeHtml(r.slot || 'Mittag')}</div>
+          <div class="text-[10px] text-muted">${escapeHtml(r.steps || '')}</div>
+          <div class="grid grid-cols-2 gap-1.5 pt-0.5">
+            <button type="button" onclick="logAiMacroChefRecipe(${idx})" class="py-1.5 rounded-full accent-bg text-[10px] font-extrabold">+ Ins Tagebuch</button>
+            <button type="button" onclick="addAiMacroChefToShopping(${idx})" class="py-1.5 rounded-full surface-card border text-[10px] font-extrabold">🛒 Zutaten</button>
+          </div>
+        </div>`).join('');
+    } else {
+      aiBox.classList.add('hidden');
+      aiBox.innerHTML = '';
+    }
+  }
+
+  const list = document.getElementById('mc-suggestions-list');
+  if (!list) return;
+  if (!suggestions.length) {
+    list.innerHTML = `<div class="text-xs text-muted text-center py-3">Keine Rezepte in dieser Kategorie gefunden.</div>`;
+    return;
+  }
+
+  list.innerHTML = suggestions.map((m) => {
+    const ingTxt = m.scaledIngredients.map((i) => `${i.name} (${i.grams}g)`).join(', ');
+    return `<div class="surface-soft p-3 rounded-2xl space-y-1.5 text-xs border">
+      <div class="flex items-start justify-between gap-2">
+        <div class="min-w-0">
+          <div class="font-extrabold truncate">${escapeHtml(m.name)}${m.scale !== 1 ? ` <span class="text-muted">(${m.scale}×)</span>` : ''}</div>
+          <div class="text-[10px] text-muted">${escapeHtml(m.slot)} • ⏱️ ${m.prepMin} Min • ${escapeHtml(m.reason)}</div>
+        </div>
+        <span class="px-2 py-0.5 rounded-full surface-card font-mono text-[10px] font-black text-emerald-500 shrink-0">${m.fitPct}% Fit</span>
+      </div>
+      <div class="text-[10px] font-mono font-bold accent-text">${m.sKcal} kcal • P:${m.sP}g • KH:${m.sC}g • Fett:${m.sFat}g</div>
+      <div class="text-[10px] text-muted"><b>Zutaten:</b> ${escapeHtml(ingTxt)}</div>
+      <div class="text-[10px] text-muted"><b>Kurz-Rezept:</b> ${escapeHtml(m.steps)}</div>
+      <div class="grid grid-cols-2 gap-1.5 pt-0.5">
+        <button type="button" onclick="logMacroChefMeal('${escapeAttr(m.id)}', ${m.scale})" class="py-1.5 rounded-full accent-bg text-[10px] font-extrabold">+ Ins Tagebuch</button>
+        <button type="button" onclick="addMacroChefToShopping('${escapeAttr(m.id)}', ${m.scale})" class="py-1.5 rounded-full surface-card border text-[10px] font-extrabold">🛒 Zutaten</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+export async function generateAiMacroChefRecipe() {
+  const apiKey = (integrations?.ai?.apiKey || '').trim();
+  if (!apiKey) {
+    toastFn('Ohne API-Key nutzen wir die 22 Offline-Fitness-Rezepte! Key optional in ⚙️.');
+    return;
+  }
+  const fridgeQuery = document.getElementById('mc-fridge-input')?.value || '';
+  const rem = getRemainingDayMacros(activeDateKey);
+  aiChefBusy = true;
+  renderMacroChefModal();
+  try {
+    const model = integrations?.ai?.model || 'gemini-2.0-flash';
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const prompt = `Erstelle genau 2 schnelle, leckere deutsche Fitness-Rezepte passend zu diesen restlichen Tagesmakros: ${rem.leftKcal} kcal, ${rem.leftP}g Protein, ${rem.leftC}g Carbs, ${rem.leftFat}g Fett. Vorhandene Zutaten: ${fridgeQuery || 'beliebig'}. Antworte AUSSCHLIESSLICH als JSON-Array ohne Markdown: [{"name":"","slot":"Mittag","kcal":500,"p":45,"c":45,"fat":12,"f":6,"ingredients":[{"name":"","grams":150}],"steps":"Kurzbeschreibung"}]`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    const match = rawText.match(/\[[\s\S]*\]/);
+    if (!match) throw new Error('Kein JSON-Array');
+    const parsed = JSON.parse(match[0]);
+    aiChefSuggestions = (Array.isArray(parsed) ? parsed : []).slice(0, 2).map((r) => ({
+      name: String(r.name || 'KI-Fitness-Rezept').slice(0, 54),
+      slot: String(r.slot || 'Mittag'),
+      kcal: Math.max(50, Math.round(Number(r.kcal) || 400)),
+      p: Math.max(0, Number((Number(r.p) || 0).toFixed(1))),
+      c: Math.max(0, Number((Number(r.c) || 0).toFixed(1))),
+      fat: Math.max(0, Number((Number(r.fat) || 0).toFixed(1))),
+      f: Math.max(0, Number((Number(r.f) || 0).toFixed(1))),
+      ingredients: Array.isArray(r.ingredients) ? r.ingredients.slice(0, 8) : [],
+      steps: String(r.steps || '').slice(0, 240)
+    }));
+    toastFn(`✨ ${aiChefSuggestions.length} KI-Rezepte generiert!`);
+  } catch {
+    toastFn('KI-Rezept-Abfrage fehlgeschlagen – Offline-Rezepte bleiben aktiv.');
+  } finally {
+    aiChefBusy = false;
+    renderMacroChefModal();
+  }
+}
+
+export function logAiMacroChefRecipe(idx) {
+  const r = aiChefSuggestions[idx];
+  if (!r) return;
+  const log = ensureDayLog(activeDateKey);
+  log.diary.unshift({
+    meal: r.slot || selectedMealSlot || 'Mittag',
+    foodId: 'ai_mc_' + Date.now(),
+    name: `✨ ${r.name}`,
+    kcal: r.kcal,
+    p: r.p,
+    c: r.c,
+    fat: r.fat,
+    f: r.f
+  });
+  saveState();
+  renderMacroChefModal();
+  toastFn(`✨ "${r.name}" (+${r.kcal} kcal) geloggt!`);
+}
+
+export function addAiMacroChefToShopping(idx) {
+  const r = aiChefSuggestions[idx];
+  if (!r || !Array.isArray(r.ingredients)) return 0;
+  let added = 0;
+  for (const ing of r.ingredients) {
+    const name = String(ing?.name || '').trim();
+    if (!name) continue;
+    const grams = Math.round(Number(ing?.grams) || 100);
+    const aisle = classifyShoppingAisle(name, '');
+    if (!state.shoppingList.some((x) => x && x.name.toLowerCase().startsWith(name.toLowerCase()))) {
+      state.shoppingList.unshift({ name: `${name} (${grams}g)`, aisle, done: false });
+      added++;
+    }
+  }
+  saveState();
+  toastFn(added > 0 ? `🛒 ${added} KI-Zutaten hinzugefügt!` : 'Zutaten stehen bereits auf der Liste.');
+  return added;
+}
+
+// =========================================================
+// APEX GYM v9: WOCHEN-MEAL-PREP-PLANER (Mo–So) & SCHRITTE
+// =========================================================
+const WEEKDAYS_DE = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+
+export function generateWeeklyMealPlan() {
+  const goals = state.nutritionGoals || { kcal: 2400, p: 160, c: 260, fat: 75, carbCycling: false, trainingDayBonusKcal: 250 };
+  const trainDaysCount = Math.max(1, Math.min(7, Number(state.settings?.weeklyGoalWorkouts) || 4));
+  const bySlot = {
+    Frühstück: SMART_MEAL_IDEAS.filter((m) => m.slot === 'Frühstück'),
+    Mittag: SMART_MEAL_IDEAS.filter((m) => m.slot === 'Mittag'),
+    Abend: SMART_MEAL_IDEAS.filter((m) => m.slot === 'Abend'),
+    Snack: SMART_MEAL_IDEAS.filter((m) => m.slot === 'Snack')
+  };
+
+  const days = WEEKDAYS_DE.map((dayLabel, idx) => {
+    const isTrain = idx < trainDaysCount;
+    const targetKcal = Math.round(goals.kcal + (goals.carbCycling && isTrain ? (Number(goals.trainingDayBonusKcal) || 250) : 0));
+    const meals = [
+      bySlot.Frühstück[idx % bySlot.Frühstück.length],
+      bySlot.Mittag[idx % bySlot.Mittag.length],
+      bySlot.Abend[idx % bySlot.Abend.length],
+      bySlot.Snack[(isTrain ? idx : idx + 1) % bySlot.Snack.length]
+    ].filter(Boolean);
+
+    const baseKcal = meals.reduce((s, m) => s + (m.kcal || 0), 0) || 1;
+    const scale = Math.max(0.75, Math.min(1.4, Number((targetKcal / baseKcal).toFixed(2))));
+    const scaledMeals = meals.map((m) => scaleMealIdea(m, scale));
+
+    return {
+      day: dayLabel,
+      isTrain,
+      targetKcal,
+      totalKcal: scaledMeals.reduce((s, m) => s + m.sKcal, 0),
+      totalP: Number(scaledMeals.reduce((s, m) => s + m.sP, 0).toFixed(1)),
+      meals: scaledMeals.map((m) => ({
+        id: m.id,
+        name: m.name,
+        slot: m.slot,
+        scale: m.scale,
+        kcal: m.sKcal,
+        p: m.sP,
+        c: m.sC,
+        fat: m.sFat,
+        f: m.sF,
+        ingredients: m.scaledIngredients
+      }))
+    };
+  });
+
+  state.weeklyMealPlan = { generatedAt: Date.now(), days };
+  saveState();
+  renderWeeklyMealPlanModal();
+  toastFn('📅 7-Tage Meal-Prep-Plan erstellt!');
+  return state.weeklyMealPlan;
+}
+
+export function openMealPrepModal() {
+  if (!state.weeklyMealPlan || !Array.isArray(state.weeklyMealPlan.days) || !state.weeklyMealPlan.days.length) {
+    generateWeeklyMealPlan();
+  } else {
+    renderWeeklyMealPlanModal();
+  }
+  openModal('meal-prep-modal');
+}
+
+export function logWeeklyPlanDay(dayIdx) {
+  const day = state.weeklyMealPlan?.days?.[dayIdx];
+  if (!day || !Array.isArray(day.meals)) return 0;
+  const log = ensureDayLog(activeDateKey);
+  for (const m of day.meals) {
+    log.diary.unshift({
+      meal: m.slot || 'Mittag',
+      foodId: m.id,
+      name: `📅 ${m.name}`,
+      kcal: m.kcal,
+      p: m.p,
+      c: m.c,
+      fat: m.fat,
+      f: m.f || 0
+    });
+  }
+  vibrate([25], state.settings?.haptics !== false);
+  saveState();
+  toastFn(`📅 ${day.day}-Plan (${day.totalKcal} kcal, ${day.totalP}g P) geloggt!`);
+  return day.meals.length;
+}
+
+export function addWeeklyPlanToShoppingList() {
+  const days = state.weeklyMealPlan?.days;
+  if (!Array.isArray(days) || !days.length) return 0;
+  const totals = new Map();
+  for (const d of days) {
+    for (const m of d.meals || []) {
+      for (const ing of m.ingredients || []) {
+        const key = String(ing.name || '').trim().toLowerCase();
+        if (!key) continue;
+        const prev = totals.get(key) || { name: ing.name, grams: 0 };
+        prev.grams += Number(ing.grams) || 0;
+        totals.set(key, prev);
+      }
+    }
+  }
+  let added = 0;
+  for (const [, item] of totals.entries()) {
+    const qty = item.grams >= 1000 ? `${(item.grams / 1000).toFixed(1)} kg` : `${Math.round(item.grams)} g`;
+    const label = `${item.name} (${qty})`;
+    const aisle = classifyShoppingAisle(item.name, '');
+    const idx = state.shoppingList.findIndex((x) => x && x.name.toLowerCase().startsWith(item.name.toLowerCase()));
+    if (idx !== -1) {
+      state.shoppingList[idx] = { name: label, aisle, done: false };
+    } else {
+      state.shoppingList.unshift({ name: label, aisle, done: false });
+      added++;
+    }
+  }
+  saveState();
+  toastFn(`🛒 Wochen-Einkaufsliste aktualisiert (${totals.size} Zutaten gebündelt)!`);
+  return totals.size;
+}
+
+export function renderWeeklyMealPlanModal() {
+  const box = document.getElementById('mp-days-list');
+  if (!box) return;
+  const days = state.weeklyMealPlan?.days || [];
+  if (!days.length) {
+    box.innerHTML = `<div class="text-xs text-muted text-center py-4">Tippe auf „Neu generieren“, um deinen 7-Tage-Plan zu erstellen.</div>`;
+    return;
+  }
+  box.innerHTML = days.map((d, idx) => `<div class="surface-soft p-3 rounded-2xl space-y-1.5 text-xs border">
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center gap-1.5">
+        <span class="font-black">${escapeHtml(d.day)}</span>
+        <span class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold ${d.isTrain ? 'bg-amber-500/20 text-amber-500' : 'surface-card text-muted'}">${d.isTrain ? '⚡ Training' : '🛌 Ruhetag'}</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <span class="font-mono text-[10px] font-bold accent-text">${d.totalKcal} kcal • P:${d.totalP}g</span>
+        <button type="button" onclick="logWeeklyPlanDay(${idx})" class="px-2 py-0.5 rounded-full accent-bg text-[9px] font-extrabold">+ Log</button>
+      </div>
+    </div>
+    <div class="space-y-0.5 text-[10px] text-muted">
+      ${d.meals.map((m) => `<div><b>${escapeHtml(m.slot)}:</b> ${escapeHtml(m.name)} <span class="font-mono">(${m.kcal} kcal)</span></div>`).join('')}
+    </div>
+  </div>`).join('');
+}
+
+export function addSteps(delta) {
+  const log = ensureDayLog(getTodayKey());
+  log.steps = Math.max(0, Math.min(60000, (Number(log.steps) || 0) + (Number(delta) || 0)));
+  vibrate([12], state.settings?.haptics !== false);
+  saveState();
+}
+
+export function setStepsManual(val) {
+  const log = ensureDayLog(getTodayKey());
+  const n = Math.max(0, Math.min(60000, Math.round(Number(val) || 0)));
+  log.steps = n;
+  saveState();
+  toastFn(`👟 ${n.toLocaleString('de-DE')} Schritte gespeichert (~${Math.round(n * 0.04)} kcal).`);
+}
+
+// =========================================================
+// APEX GYM v10: SELBSTKALIBRIERENDER TDEE-RECHNER (Point 1)
+// =========================================================
+export function computeAdaptiveTdee(days = 14) {
+  const curW = (Array.isArray(state.weightLogs) && state.weightLogs.length
+    ? Number(state.weightLogs[state.weightLogs.length - 1])
+    : 78) || 78;
+  const kfa = computeBodyFatValue(state.bodyStats);
+  const leanMass = Math.max(30, curW * (1 - kfa / 100));
+  const goals = state.nutritionGoals || { kcal: 2400, p: 160, c: 260, fat: 75, goalMode: 'maintain', activity: 1.55 };
+  const act = Number(goals.activity) || 1.55;
+  const bmr = 370 + 21.6 * leanMass;
+  const baselineTdee = Math.round(bmr * act);
+
+  const todayKey = getTodayKey();
+  const keys = getLastNDaysKeys(todayKey, days);
+  const loggedKcalVals = keys
+    .map((k) => Math.round(getDayTotals(k).kcal))
+    .filter((v) => v >= 500);
+  const loggedDaysCount = loggedKcalVals.length;
+  const avgKcal = loggedDaysCount > 0
+    ? Math.round(loggedKcalVals.reduce((a, b) => a + b, 0) / loggedDaysCount)
+    : 0;
+
+  let weightDeltaKg = 0;
+  let spanDays = 0;
+  const cutoff28 = parseDateKey(todayKey);
+  cutoff28.setDate(cutoff28.getDate() - 28);
+  const cutoff28Key = formatLocalDateKey(cutoff28);
+
+  const datedEntries = (Array.isArray(state.weightEntries) ? state.weightEntries : [])
+    .filter((e) => e && e.date && Number.isFinite(Number(e.w)) && e.date >= cutoff28Key)
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  if (datedEntries.length >= 2) {
+    const mid = Math.max(1, Math.floor(datedEntries.length / 2));
+    const firstHalf = datedEntries.slice(0, mid);
+    const secondHalf = datedEntries.slice(datedEntries.length - mid);
+    const avg1 = firstHalf.reduce((s, e) => s + Number(e.w), 0) / firstHalf.length;
+    const avg2 = secondHalf.reduce((s, e) => s + Number(e.w), 0) / secondHalf.length;
+    weightDeltaKg = avg2 - avg1;
+    const d1 = parseDateKey(datedEntries[0].date).getTime();
+    const d2 = parseDateKey(datedEntries[datedEntries.length - 1].date).getTime();
+    spanDays = Math.max(3, Math.round((d2 - d1) / 86400000));
+  } else if (Array.isArray(state.weightLogs) && state.weightLogs.length >= 2) {
+    weightDeltaKg = Number(state.weightLogs[state.weightLogs.length - 1]) - Number(state.weightLogs[0]);
+    spanDays = Math.max(7, Math.min(14, (state.weightLogs.length - 1) * 3));
+  }
+
+  let mode = 'baseline';
+  let confidence = 'low';
+  let estimatedTdee = Math.round(baselineTdee / 10) * 10;
+
+  if (loggedDaysCount >= 3 && spanDays >= 3) {
+    const dailyImbalance = (weightDeltaKg * 7700) / spanDays;
+    const rawTdee = Math.round(avgKcal - dailyImbalance);
+    const clamped = Math.max(
+      1200,
+      Math.min(4800, Math.max(baselineTdee - 650, Math.min(baselineTdee + 650, rawTdee)))
+    );
+    estimatedTdee = Math.round(clamped / 10) * 10;
+    mode = 'calibrated';
+    confidence = (loggedDaysCount >= 7 && spanDays >= 7) ? 'high' : 'medium';
+  }
+
+  const goalMode = goals.goalMode || 'maintain';
+  const adj = goalMode === 'cut' ? -400 : goalMode === 'bulk' ? 280 : 0;
+  const recommendedKcal = Math.max(1300, Math.round((estimatedTdee + adj) / 10) * 10);
+  const recommendedP = Math.round(curW * (goalMode === 'cut' ? 2.2 : 2.0));
+  const recommendedFat = Math.round(curW * 0.85);
+  const recommendedC = Math.round(Math.max(200, recommendedKcal - recommendedP * 4 - recommendedFat * 9) / 4);
+  const currentGoalKcal = Number(goals.kcal) || 2400;
+  const kcalDiff = recommendedKcal - currentGoalKcal;
+
+  const deltaRounded = Number(weightDeltaKg.toFixed(2));
+  const deltaStr = `${deltaRounded > 0 ? '+' : ''}${deltaRounded.toFixed(1)} kg`;
+  const summaryText = mode === 'calibrated'
+    ? `Ø ${avgKcal.toLocaleString('de-DE')} kcal über ${loggedDaysCount} Tage bei ${deltaStr} Trend (${spanDays}T) → dein echter Verbrauch liegt bei ~${estimatedTdee.toLocaleString('de-DE')} kcal.`
+    : `Basis-Formel (${curW} kg, ${kfa.toFixed(1)}% KFA). Tracke mind. 3 Tage Kalorien + Gewicht, dann kalibriert sich dein echter Verbrauch automatisch!`;
+
+  return {
+    mode,
+    confidence,
+    loggedDaysCount,
+    avgKcal,
+    weightDeltaKg: deltaRounded,
+    spanDays,
+    estimatedTdee,
+    recommendedKcal,
+    recommendedP,
+    recommendedC,
+    recommendedFat,
+    currentGoalKcal,
+    kcalDiff,
+    summaryText
+  };
+}
+
+export function applyCalibratedTdee() {
+  const res = computeAdaptiveTdee(14);
+  if (!state.nutritionGoals) state.nutritionGoals = {};
+  state.nutritionGoals.kcal = res.recommendedKcal;
+  state.nutritionGoals.p = res.recommendedP;
+  state.nutritionGoals.c = res.recommendedC;
+  state.nutritionGoals.fat = res.recommendedFat;
+  vibrate([20], state.settings?.haptics !== false);
+  saveState();
+  toastFn(`🧠 Ziel auf ${res.recommendedKcal} kcal kalibriert (TDEE ~${res.estimatedTdee} kcal)!`);
+  return res;
+}
+
+export function renderTdeeCalibratorCard() {
+  const card = document.getElementById('tdee-calibrator-card');
+  if (!card) return;
+  const res = computeAdaptiveTdee(14);
+  const badgeText = res.mode === 'calibrated'
+    ? (res.confidence === 'high' ? 'Kalibriert • Hoch' : 'Kalibriert • Mittel')
+    : 'Basis-Formel';
+  const badgeCls = res.mode === 'calibrated'
+    ? (res.confidence === 'high' ? 'bg-emerald-500/20 text-emerald-500' : 'bg-amber-500/20 text-amber-500')
+    : 'surface-soft text-muted';
+  const trendStr = `${res.weightDeltaKg > 0 ? '+' : ''}${res.weightDeltaKg.toFixed(1)} kg`;
+  const diffStr = res.kcalDiff === 0
+    ? 'bereits optimal'
+    : `${res.kcalDiff > 0 ? '+' : ''}${res.kcalDiff} kcal vs. aktuell`;
+
+  card.innerHTML = `<div class="flex items-center justify-between gap-2">
+    <div>
+      <div class="text-[10px] font-bold uppercase tracking-wider text-muted">Adaptive Kalorien (14 Tage)</div>
+      <h3 class="text-sm font-black">🧠 Echter Verbrauch (TDEE)</h3>
+    </div>
+    <span class="px-2 py-0.5 rounded-full text-[9px] font-extrabold shrink-0 ${badgeCls}">${escapeHtml(badgeText)}</span>
+  </div>
+  <div class="grid grid-cols-3 gap-1.5 text-center text-[10px]">
+    <div class="surface-soft p-2 rounded-2xl"><div class="text-muted font-bold">Ø Zufuhr</div><div class="font-mono font-black text-xs mt-0.5">${res.avgKcal > 0 ? res.avgKcal.toLocaleString('de-DE') : '—'}</div></div>
+    <div class="surface-soft p-2 rounded-2xl"><div class="text-muted font-bold">Trend</div><div class="font-mono font-black text-xs mt-0.5">${escapeHtml(trendStr)}</div></div>
+    <div class="surface-soft p-2 rounded-2xl"><div class="text-muted font-bold">Echter TDEE</div><div class="font-mono font-black text-xs mt-0.5 accent-text">${res.estimatedTdee.toLocaleString('de-DE')}</div></div>
+  </div>
+  <p class="text-[11px] text-muted leading-snug">${escapeHtml(res.summaryText)}</p>
+  <div class="flex items-center justify-between gap-2 surface-soft px-3 py-2 rounded-2xl text-[11px]">
+    <span class="font-bold">Empfohlen: <b class="font-mono accent-text">${res.recommendedKcal} kcal</b></span>
+    <span class="text-[10px] font-mono text-muted">${escapeHtml(diffStr)}</span>
+  </div>
+  <button type="button" onclick="applyCalibratedTdee()" class="w-full py-2 rounded-full accent-bg text-[11px] font-extrabold">✨ Ziel automatisch anpassen (${res.recommendedKcal} kcal)</button>`;
 }

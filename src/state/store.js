@@ -45,6 +45,10 @@ export function createDefaultState() {
     dailyLogs: {},
     shoppingList: [],
     savedMeals: [],
+    weeklyMealPlan: null,
+    stepGoal: 8000,
+    weightEntries: [],
+    mesocycle: null,
     weightLogs: [78.8, 78.4, 78.0, 77.6],
     volumeLogs: [1200, 1550, 1800, 2150],
     workoutHistory: [],
@@ -146,11 +150,12 @@ export function notifyStateChange() {
 export function ensureDayLog(dateKey = getTodayKey()) {
   if (!state.dailyLogs || typeof state.dailyLogs !== 'object') state.dailyLogs = {};
   if (!state.dailyLogs[dateKey]) {
-    state.dailyLogs[dateKey] = { diary: [], waterMl: 0, supplements: {} };
+    state.dailyLogs[dateKey] = { diary: [], waterMl: 0, supplements: {}, steps: 0 };
   }
   const log = state.dailyLogs[dateKey];
   if (!Array.isArray(log.diary)) log.diary = [];
   if (typeof log.waterMl !== 'number') log.waterMl = 0;
+  if (typeof log.steps !== 'number') log.steps = 0;
   if (!log.supplements || typeof log.supplements !== 'object') log.supplements = {};
   return log;
 }
@@ -191,6 +196,12 @@ export function migrateStateShape() {
   if (!Array.isArray(state.matches)) state.matches = [];
   if (!Array.isArray(state.shoppingList)) state.shoppingList = [];
   if (!Array.isArray(state.savedMeals)) state.savedMeals = [];
+  if (!Number.isFinite(Number(state.stepGoal)) || Number(state.stepGoal) < 1000) state.stepGoal = 8000;
+  if (state.weeklyMealPlan && !Array.isArray(state.weeklyMealPlan.days)) state.weeklyMealPlan = null;
+  if (!Array.isArray(state.weightEntries)) state.weightEntries = [];
+  if (state.mesocycle && (typeof state.mesocycle !== 'object' || !state.mesocycle.id || !Number.isFinite(Number(state.mesocycle.totalWeeks)))) {
+    state.mesocycle = null;
+  }
   if (!Array.isArray(state.templates)) state.templates = [];
   if (!Array.isArray(state.workoutHistory)) state.workoutHistory = [];
   if (!Array.isArray(state.favoriteFoodIds)) state.favoriteFoodIds = [];
