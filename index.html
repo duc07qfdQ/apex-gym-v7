@@ -152,6 +152,7 @@
                     <h2 data-i18n="train.plans" class="text-base font-black">Trainingspläne</h2>
                     <div class="flex gap-1">
                         <button type="button" onclick="openAutopilotModal()" class="px-2 py-1.5 rounded-full surface-soft border text-[10px] font-extrabold accent-text" title="Smart Session Autopilot">🤖 Auto</button>
+                        <button type="button" onclick="openPoseCoachModal('squat')" class="px-2 py-1.5 rounded-full surface-soft border text-[10px] font-extrabold" title="Kamera Form-Coach & Rep-Counter">📹</button>
                         <button type="button" onclick="openNewWorkoutModal()" data-i18n="train.new" class="px-2.5 py-1.5 rounded-full accent-bg text-[10px] font-extrabold">+ Neu</button>
                         <button type="button" onclick="openTemplatesModal()" data-i18n="train.templates" class="px-2.5 py-1.5 rounded-full surface-soft text-[10px] font-extrabold accent-text">📋 Vorlagen</button>
                         <button type="button" onclick="openPlanImportModal()" class="px-2.5 py-1.5 rounded-full surface-soft text-[10px] font-extrabold" title="Plan-Code importieren">📥 Code</button>
@@ -650,10 +651,16 @@
                 </div>
             </div>
 
+            <!-- Mikronährstoffe, Elektrolyte & Koffein (Empfehlungen) -->
+            <div id="food-micros-card" class="surface-card p-4 rounded-[28px] border space-y-2.5"></div>
+
             <div class="surface-card p-4 rounded-[28px] border space-y-2">
-                <div class="flex items-center justify-between">
+                <div class="flex items-center justify-between gap-2">
                     <h3 class="text-sm font-black">🛒 Einkaufsliste</h3>
-                    <button type="button" onclick="clearShoppingList()" class="text-[10px] font-bold text-muted">Leeren</button>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="shareShoppingListChecklist()" class="text-[10px] font-extrabold accent-text">📋 Teilen</button>
+                        <button type="button" onclick="clearShoppingList()" class="text-[10px] font-bold text-muted">Leeren</button>
+                    </div>
                 </div>
                 <div id="shopping-list-box" class="space-y-1.5 text-xs"></div>
             </div>
@@ -692,14 +699,22 @@
             </div>
 
             <div id="social-panel-swipe" class="space-y-3">
+                <div class="flex items-center justify-between gap-1.5">
+                    <button type="button" onclick="openPersonalityQuizModal()" class="flex-1 py-1.5 px-2.5 rounded-full accent-bg text-[10px] font-black truncate">🧠 3-Min MBTI-Test</button>
+                    <button type="button" onclick="openMySocialProfile()" class="py-1.5 px-3 rounded-full surface-card border text-[10px] font-extrabold shrink-0">👤 Mein IG</button>
+                    <button type="button" onclick="openEditSocialProfileModal()" class="py-1.5 px-2.5 rounded-full surface-soft border text-[10px] font-bold shrink-0" title="Profil bearbeiten">✏️</button>
+                </div>
+                <div id="social-sort-bar" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
                 <div class="relative overflow-hidden rounded-[32px]">
-                    <div id="buddy-card" class="swipe-card relative rounded-[32px] p-4 min-h-[410px] flex flex-col justify-between gap-2 text-white shadow-xl bg-gradient-to-br from-slate-900 via-indigo-950 to-purple-950 border border-white/15 cursor-grab active:cursor-grabbing"></div>
+                    <div id="buddy-card" class="swipe-card relative rounded-[32px] p-3.5 min-h-[378px] flex flex-col justify-between gap-1 text-white shadow-xl bg-gradient-to-br from-slate-900 via-indigo-950 to-purple-950 border border-white/15 cursor-grab active:cursor-grabbing"></div>
                 </div>
-                <div class="text-[10px] text-center text-muted font-semibold">Tippen für Details • ← Skip • Match →</div>
+                <div class="text-[10px] text-center text-muted font-semibold">Foto antippen für Instagram-Profil • ← Skip • Match →</div>
                 <div class="grid grid-cols-2 gap-3">
-                    <button type="button" onclick="triggerBuddySwipe(false)" class="py-3.5 rounded-full surface-card border border-red-500/40 text-red-500 text-xs font-black">✕ Skip</button>
-                    <button type="button" onclick="triggerBuddySwipe(true)" class="py-3.5 rounded-full accent-bg text-xs font-black">✓ Match</button>
+                    <button type="button" onclick="triggerBuddySwipe(false)" class="py-3 rounded-full surface-card border border-red-500/40 text-red-400 text-xs font-black">✕ Skip</button>
+                    <button type="button" onclick="triggerBuddySwipe(true)" class="py-3 rounded-full accent-bg text-xs font-black">✓ Match</button>
                 </div>
+                <!-- ROUNDED INSTAGRAM/TIKTOK "ALTERNATIVE MATCHES / BUDDIES" WIDGET -->
+                <div id="social-alt-matches" class="surface-card p-3.5 rounded-[28px] border space-y-2.5"></div>
             </div>
             <div id="social-panel-matches" class="hidden space-y-2.5">
                 <div id="matches-list" class="space-y-2"></div>
@@ -1122,6 +1137,10 @@
                 <div data-i18n="native.title" class="text-[10px] font-bold uppercase text-muted">📱 Native App (Capacitor) & Wearables</div>
                 <p class="text-[10px] text-muted">iOS/Android App-Store-ready via <code>capacitor.config.json</code> (<code>npm run cap:sync</code>). Live-Pulsgurte & Health-Exporte direkt im Health Hub:</p>
                 <button type="button" onclick="closeSettingsModal();openHealthHubModal()" class="w-full py-2 rounded-full accent-bg text-[11px] font-extrabold">❤️ Wearables & Health Hub öffnen</button>
+                <div class="pt-2 border-t border-white/10 space-y-1.5">
+                    <div id="vault-status-box" class="text-[10px] font-semibold text-muted">IndexedDB Hybrid-Vault aktiv.</div>
+                    <button type="button" onclick="restoreFromVaultUI()" class="w-full py-1.5 rounded-full surface-card border text-[10px] font-bold">↺ Letzten Vault-Snapshot prüfen</button>
+                </div>
             </div>
             </div>
 
@@ -1362,6 +1381,7 @@
             </div>
             <div class="flex gap-1 shrink-0">
                 <button type="button" onclick="toggleFocusCustomizePopup()" aria-label="Fokus-Modus anpassen" title="Fokus-Modus anpassen" class="w-7 h-7 rounded-full bg-white/15 border border-white/15 text-[11px] font-bold flex items-center justify-center">🎛️</button>
+                <button type="button" onclick="openPoseCoachModal()" aria-label="Kamera Form-Coach" title="Auto-Rep Form-Coach" class="w-7 h-7 rounded-full bg-white/10 text-[11px] font-bold flex items-center justify-center">📹</button>
                 <button type="button" onclick="openJointGuardModal()" aria-label="Gelenk-Schutz" title="Gelenk zwickt?" class="w-7 h-7 rounded-full bg-white/10 text-[11px] font-bold flex items-center justify-center">🩹</button>
                 <button type="button" id="fm-voice-btn" onclick="toggleVoiceWorkoutLogger()" aria-label="Spracheingabe" title="Sprach-Logger" class="w-7 h-7 rounded-full bg-white/10 text-[11px] font-bold flex items-center justify-center">🎙️</button>
                 <button type="button" onclick="openExerciseInfoModal()" aria-label="Technik-Tipps" class="w-7 h-7 rounded-full bg-white/10 text-[11px] font-bold flex items-center justify-center" title="Technik">ℹ️</button>
@@ -1544,6 +1564,7 @@
                     <button type="button" onclick="lookupBarcode('4001724819806')" class="px-2.5 py-1 rounded-full surface-soft text-[10px] font-bold">Pizza</button>
                     <button type="button" onclick="lookupBarcode('4311501641590')" class="px-2.5 py-1 rounded-full surface-soft text-[10px] font-bold">Skyr</button>
                 </div>
+                <div id="barcode-history-chips" class="flex flex-wrap gap-1 pt-1"></div>
             </div>
             <div id="barcode-result-box" class="hidden surface-soft p-3 rounded-2xl text-xs space-y-1.5"></div>
         </div>
@@ -1606,29 +1627,51 @@
         </div>
     </div>
 
-    <!-- MODAL: BUDDY PROFIL DETAILS -->
-    <div id="buddy-detail-modal" data-modal role="dialog" aria-modal="true" aria-label="Athleten-Profil" class="hidden fixed inset-0 z-[106] bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
-        <div class="surface-card w-full max-w-sm rounded-[32px] border overflow-hidden shadow-2xl">
-            <div class="relative h-52 w-full">
-                <div id="bd-artwork" class="w-full h-full"></div>
-                <button type="button" onclick="closeModal('buddy-detail-modal')" aria-label="Schließen" class="absolute top-3 right-3 w-8 h-8 rounded-full bg-slate-950/65 backdrop-blur-md text-white text-xs font-bold border border-white/20">✕</button>
-                <div id="bd-match" class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black"></div>
-                <div class="absolute inset-x-0 bottom-0 p-4 bg-gradient-to-t from-slate-950/90 to-transparent text-white">
-                    <h3 id="bd-name" class="text-2xl font-black"></h3>
-                    <div id="bd-gym" class="text-xs font-bold opacity-90"></div>
-                </div>
-            </div>
+    <!-- MODAL: INSTAGRAM-STYLE FULL PROFILE (legacy bd-* IDs preserved) -->
+    <div id="buddy-detail-modal" data-modal role="dialog" aria-modal="true" aria-label="Instagram-Profil" class="hidden fixed inset-0 z-[106] bg-black/88 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="surface-card w-full max-w-sm rounded-[32px] border overflow-hidden shadow-2xl max-h-[90vh] overflow-y-auto">
             <div class="p-4 space-y-3">
-                <div class="grid grid-cols-2 gap-2 text-[10px]">
-                    <div class="surface-soft p-2.5 rounded-2xl"><div class="text-muted font-bold">Trainingsziel</div><div id="bd-goal" class="font-extrabold mt-0.5"></div></div>
-                    <div class="surface-soft p-2.5 rounded-2xl"><div class="text-muted font-bold">Zeiten</div><div id="bd-schedule" class="font-extrabold mt-0.5"></div></div>
-                    <div class="col-span-2 surface-soft p-2.5 rounded-2xl"><div class="text-muted font-bold">🏆 Highlight / PR</div><div id="bd-pr" class="font-extrabold mt-0.5 accent-text"></div></div>
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span id="bd-handle" class="text-xs font-mono font-black truncate">@apex_athlete</span>
+                        <span id="bd-match" class="px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[9px] font-black shrink-0"></span>
+                    </div>
+                    <button type="button" onclick="closeModal('buddy-detail-modal')" aria-label="Schließen" class="w-7 h-7 rounded-full surface-soft text-xs font-bold shrink-0">✕</button>
                 </div>
-                <p id="bd-bio" class="text-xs text-muted leading-relaxed"></p>
-                <div id="bd-tags" class="flex flex-wrap gap-1.5"></div>
-                <div class="grid grid-cols-2 gap-2 pt-1">
-                    <button type="button" onclick="triggerBuddySwipeFromDetail(false)" class="py-3 rounded-full surface-soft border border-red-500/40 text-red-500 text-xs font-black">✕ Skip</button>
-                    <button type="button" onclick="triggerBuddySwipeFromDetail(true)" class="py-3 rounded-full accent-bg text-xs font-black">✓ Match</button>
+                <div class="flex items-center gap-3">
+                    <div class="w-20 h-20 rounded-full p-[3px] bg-gradient-to-tr from-indigo-500 via-pink-500 to-amber-400 shrink-0">
+                        <div id="bd-artwork" class="w-full h-full rounded-full overflow-hidden border-2 border-slate-950"></div>
+                    </div>
+                    <div id="bd-ig-stats" class="flex-1 grid grid-cols-3 text-center"></div>
+                </div>
+                <div class="space-y-0.5">
+                    <h3 id="bd-name" class="text-base font-black"></h3>
+                    <div id="bd-gym" class="text-[11px] font-bold text-muted"></div>
+                    <div id="bd-mbti-badge" class="inline-block mt-1 px-2.5 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/35 text-[10px] font-extrabold accent-text"></div>
+                    <p id="bd-bio" class="text-xs leading-relaxed pt-1"></p>
+                </div>
+                <div class="grid grid-cols-3 gap-1.5 text-[10px]">
+                    <div class="surface-soft p-2 rounded-2xl"><div class="text-muted font-bold">Ziel</div><div id="bd-goal" class="font-extrabold mt-0.5 truncate"></div></div>
+                    <div class="surface-soft p-2 rounded-2xl"><div class="text-muted font-bold">Plan/Zeit</div><div id="bd-schedule" class="font-extrabold mt-0.5 truncate"></div></div>
+                    <div class="surface-soft p-2 rounded-2xl"><div class="text-muted font-bold">PR</div><div id="bd-pr" class="font-extrabold mt-0.5 accent-text truncate"></div></div>
+                </div>
+                <div class="space-y-1">
+                    <div class="text-[10px] font-bold uppercase text-muted">Gemeinsame Interessen & Hobbys</div>
+                    <div id="bd-interests" class="flex flex-wrap gap-1.5"></div>
+                </div>
+                <div class="space-y-1">
+                    <div class="text-[10px] font-bold uppercase text-muted">Übungen & Gewichtsklassen-Vergleich</div>
+                    <div id="bd-exercise-compare" class="space-y-1.5"></div>
+                </div>
+                <div id="bd-tags" class="flex flex-wrap gap-1"></div>
+                <div class="space-y-1.5">
+                    <div class="text-[10px] font-bold uppercase text-muted">Highlights</div>
+                    <div id="bd-ig-grid" class="grid grid-cols-3 gap-1.5"></div>
+                    <div id="bd-post-caption" class="text-[10px] text-muted italic text-center px-2"></div>
+                </div>
+                <div id="bd-action-bar" class="grid grid-cols-2 gap-2 pt-1">
+                    <button type="button" onclick="triggerBuddySwipeFromDetail(false)" class="py-2.5 rounded-full surface-soft border border-red-500/40 text-red-400 text-xs font-black">✕ Skip</button>
+                    <button type="button" onclick="triggerBuddySwipeFromDetail(true)" class="py-2.5 rounded-full accent-bg text-xs font-black">✓ Match</button>
                 </div>
             </div>
         </div>
@@ -1778,7 +1821,10 @@
             <div id="mc-remaining-summary" class="grid grid-cols-4 gap-1.5"></div>
             <div id="mc-combo-box" class="hidden"></div>
             <div class="surface-soft p-3 rounded-2xl space-y-2">
-                <div class="text-[10px] font-bold uppercase text-muted">🧊 Was habe ich da? (Kühlschrank-Filter)</div>
+                <div class="flex items-center justify-between gap-2">
+                    <div class="text-[10px] font-bold uppercase text-muted">🧊 Was habe ich da?</div>
+                    <button type="button" onclick="openFridgeScannerModal()" class="px-2 py-0.5 rounded-full surface-card border text-[9px] font-extrabold accent-text">📷 Foto / Bon</button>
+                </div>
                 <div class="flex gap-1.5">
                     <input type="text" id="mc-fridge-input" oninput="renderMacroChefModal()" placeholder="z.B. Hähnchen, Reis, Skyr..." aria-label="Vorhandene Zutaten" class="input-field flex-1 rounded-full px-3 py-1.5 text-xs border">
                     <button type="button" onclick="generateAiMacroChefRecipe()" class="px-3 py-1.5 rounded-full accent-bg text-[10px] font-extrabold shrink-0" title="Optional mit Gemini API-Key">✨ KI</button>
@@ -2069,6 +2115,117 @@
             <div id="wrapped-summary-line" class="text-[10px] font-bold text-center text-muted"></div>
             <img id="wrapped-preview-img" alt="APEX Wrapped Story-Card Vorschau" class="hidden w-full max-h-[390px] object-contain rounded-2xl border bg-slate-950 mx-auto">
             <button type="button" onclick="shareWrappedStoryCard()" data-i18n="wrapped.sharePng" class="w-full py-2.5 rounded-full accent-bg text-xs font-black">📤 Wrapped Story-Card teilen / PNG</button>
+        </div>
+    </div>
+
+    <!-- MODAL: LOCAL CAMERA FORM-COACH & AUTO-REP-COUNTER -->
+    <div id="pose-coach-modal" data-modal role="dialog" aria-modal="true" aria-label="Kamera Form-Coach und Rep-Counter" class="hidden fixed inset-0 z-[108] bg-black/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="surface-card w-full max-w-sm rounded-[32px] border p-4 space-y-3 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between gap-2">
+                <div>
+                    <div class="text-[10px] font-bold uppercase tracking-wider accent-text">On-Device • 0% Upload</div>
+                    <h3 class="text-sm font-black">📹 Form-Coach & Rep-Counter</h3>
+                </div>
+                <button type="button" onclick="closePoseCoachModal()" aria-label="Schließen" class="w-7 h-7 rounded-full surface-soft text-xs font-bold shrink-0">✕</button>
+            </div>
+            <div id="pose-ex-chips" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+            <div class="relative rounded-[24px] overflow-hidden border border-white/15 bg-slate-950">
+                <canvas id="pose-canvas" width="360" height="270" class="w-full h-auto block"></canvas>
+                <div class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-black/70 border border-white/15 font-mono text-xs font-black text-white">
+                    <span id="pose-rep-count" class="text-emerald-400 text-lg">0</span> <span class="text-[10px]">Wdh</span>
+                </div>
+                <div id="pose-depth-badge" class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-black/70 border border-white/15 text-[10px] font-extrabold text-cyan-300">—</div>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5 text-center text-[10px]">
+                <div class="surface-soft p-2 rounded-2xl"><div class="text-muted font-bold">Winkel</div><div id="pose-angle-val" class="font-mono font-black text-sm mt-0.5">—</div></div>
+                <div class="surface-soft p-2 rounded-2xl"><div class="text-muted font-bold">Bar-Speed</div><div id="pose-speed-val" class="font-mono font-black text-sm mt-0.5">—</div></div>
+                <div class="surface-soft p-2 rounded-2xl"><div class="text-muted font-bold">Tempo</div><div id="pose-vel-label" class="font-extrabold text-[10px] mt-1 truncate">Bereit</div></div>
+            </div>
+            <div id="pose-tip-text" class="surface-soft p-2.5 rounded-2xl text-[11px] font-semibold accent-text text-center">Tipp: Starte die Kamera oder den Demo-Athleten.</div>
+            <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="startPoseCamera()" class="py-2 rounded-full surface-soft border text-[11px] font-extrabold">📷 Kamera</button>
+                <button type="button" id="pose-demo-btn" onclick="togglePoseDemo()" class="py-2 rounded-full accent-bg text-[11px] font-black">🎮 Demo-Athlet</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="resetPoseCounter()" class="py-2 rounded-full surface-soft border text-[11px] font-bold">↺ Reset</button>
+                <button type="button" onclick="applyPoseRepsToWorkout()" class="py-2 rounded-full bg-emerald-500 text-slate-950 text-[11px] font-black">✓ Wdh übernehmen</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: KÜHLSCHRANK- & KASSENBON-SCANNER -->
+    <div id="fridge-scan-modal" data-modal role="dialog" aria-modal="true" aria-label="Kühlschrank und Kassenbon Scanner" class="hidden fixed inset-0 z-[108] bg-black/88 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="surface-card w-full max-w-sm rounded-[32px] border p-4 space-y-3 shadow-2xl max-h-[88vh] overflow-y-auto">
+            <div class="flex items-center justify-between gap-2">
+                <div>
+                    <div class="text-[10px] font-bold uppercase tracking-wider accent-text">Macro-Chef Input</div>
+                    <h3 class="text-sm font-black">🧊 Kühlschrank- & Bon-Scanner</h3>
+                </div>
+                <button type="button" onclick="closeModal('fridge-scan-modal')" aria-label="Schließen" class="w-7 h-7 rounded-full surface-soft text-xs font-bold shrink-0">✕</button>
+            </div>
+            <label class="cursor-pointer block w-full py-2.5 rounded-full accent-bg text-center text-xs font-black">
+                📷 Foto aufnehmen / hochladen
+                <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleFridgePhotoFile(event)">
+            </label>
+            <img id="fs-preview" alt="Kühlschrank Vorschau" class="hidden w-full max-h-40 object-cover rounded-2xl border">
+            <div id="fs-status" class="text-[10px] text-center text-muted font-semibold">Tipp: Wähle deine vorhandenen Zutaten auch direkt per Tap aus!</div>
+            <div id="fs-chips-box" class="flex flex-wrap gap-1.5"></div>
+            <button type="button" onclick="applyFridgeIngredientsToChef()" class="w-full py-2.5 rounded-full accent-bg text-xs font-black">👨‍🍳 Passende Rezepte im Macro-Chef finden</button>
+        </div>
+    </div>
+
+    <!-- MODAL: 3-MINUTEN MBTI + GYM PERSÖNLICHKEITSTEST -->
+    <div id="personality-quiz-modal" data-modal role="dialog" aria-modal="true" aria-label="MBTI Gym Persönlichkeitstest" class="hidden fixed inset-0 z-[109] bg-black/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="surface-card w-full max-w-sm rounded-[32px] border p-5 space-y-3.5 shadow-2xl max-h-[88vh] overflow-y-auto">
+            <div class="flex items-center justify-between gap-2">
+                <div>
+                    <div id="pq-step-label" class="text-[10px] font-bold uppercase tracking-wider accent-text">Frage 1 / 10</div>
+                    <h3 class="text-sm font-black">🧠 3-Min MBTI & Gym-Vibe Test</h3>
+                </div>
+                <button type="button" onclick="closeModal('personality-quiz-modal')" aria-label="Schließen" class="w-7 h-7 rounded-full surface-soft text-xs font-bold shrink-0">✕</button>
+            </div>
+            <div class="w-full h-1.5 rounded-full surface-soft overflow-hidden"><div id="pq-progress" class="h-full accent-bg transition-all duration-300" style="width:10%"></div></div>
+            <div id="pq-body"></div>
+        </div>
+    </div>
+
+    <!-- MODAL: EIGENES INSTAGRAM-PROFIL BEARBEITEN -->
+    <div id="edit-social-profile-modal" data-modal role="dialog" aria-modal="true" aria-label="Instagram Profil bearbeiten" class="hidden fixed inset-0 z-[109] bg-black/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="surface-card w-full max-w-sm rounded-[32px] border p-4 space-y-3 shadow-2xl max-h-[90vh] overflow-y-auto text-xs">
+            <div class="flex items-center justify-between gap-2">
+                <h3 class="text-sm font-black">✏️ Dein Instagram-Profil</h3>
+                <button type="button" onclick="closeModal('edit-social-profile-modal')" aria-label="Schließen" class="w-7 h-7 rounded-full surface-soft text-xs font-bold shrink-0">✕</button>
+            </div>
+            <div class="flex items-center gap-3">
+                <div class="w-16 h-16 rounded-full p-[2px] bg-gradient-to-tr from-indigo-500 to-pink-500 shrink-0">
+                    <div id="esp-avatar-preview" class="w-full h-full rounded-full overflow-hidden border-2 border-slate-950"></div>
+                </div>
+                <label class="cursor-pointer px-3 py-2 rounded-full surface-soft border text-[11px] font-extrabold">
+                    📸 Profilbild wählen
+                    <input type="file" accept="image/*" class="hidden" onchange="handleSocialAvatarUpload(event)">
+                </label>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <label class="font-bold text-muted text-[10px]">@Handle<input type="text" id="esp-handle" class="input-field w-full mt-0.5 rounded-full px-3 py-1.5 text-xs border"></label>
+                <label class="font-bold text-muted text-[10px]">Anzeigename<input type="text" id="esp-name" class="input-field w-full mt-0.5 rounded-full px-3 py-1.5 text-xs border"></label>
+                <label class="font-bold text-muted text-[10px]">Dein Gym<input type="text" id="esp-gym" class="input-field w-full mt-0.5 rounded-full px-3 py-1.5 text-xs border"></label>
+                <label class="font-bold text-muted text-[10px]">Trainings-Split
+                    <select id="esp-split" class="input-field w-full mt-0.5 rounded-full px-2.5 py-1.5 text-xs font-bold border">
+                        <option value="Push/Pull/Legs">Push/Pull/Legs</option>
+                        <option value="Upper/Lower">Upper/Lower</option>
+                        <option value="Ganzkörper">Ganzkörper</option>
+                        <option value="Hybrid">Hybrid</option>
+                    </select>
+                </label>
+            </div>
+            <label class="block font-bold text-muted text-[10px]">Bio
+                <textarea id="esp-bio" rows="2" class="input-field w-full mt-0.5 rounded-2xl px-3 py-1.5 text-xs border"></textarea>
+            </label>
+            <div class="space-y-1">
+                <div class="text-[10px] font-bold uppercase text-muted">Deine Hobbys & Interessen</div>
+                <div id="esp-interests-box" class="flex flex-wrap gap-1.5"></div>
+            </div>
+            <button type="button" onclick="saveSocialProfileEdits()" class="w-full py-2.5 rounded-full accent-bg text-xs font-black">💾 Profil speichern</button>
         </div>
     </div>
 

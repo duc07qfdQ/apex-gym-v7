@@ -123,94 +123,7 @@ import {
   updateActiveSetVal,
   updateExerciseNote
 } from './modules/training.js';
-import {
-  addAiMacroChefToShopping,
-  addMacroChefFridgeChip,
-  addMacroChefToShopping,
-  addRecipeIngredientByIdx,
-  addRecipeToShoppingList,
-  addSelectedToShoppingList,
-  addSteps,
-  addWater,
-  addWeeklyPlanToShoppingList,
-  applyCalibratedTdee,
-  autoCalculateNutritionGoals,
-  checkDayRollover,
-  clearShoppingList,
-  closeBarcodeScanner,
-  closeCustomFoodModal,
-  closeNutritionGoalsModal,
-  configureNutrition,
-  copyYesterdayMeals,
-  deleteCustomFoodDisplayed,
-  deleteSavedMeal,
-  generateAiMacroChefRecipe,
-  generateWeeklyMealPlan,
-  handleFoodPhotoFile,
-  jumpNutritionToday,
-  logAiMacroChefRecipe,
-  logMacroChefCombo,
-  logMacroChefMeal,
-  logSavedMeal,
-  logScannedPhotoFood,
-  logSelectedFood,
-  logWeeklyPlanDay,
-  lookupBarcode,
-  openBarcodeScanner,
-  openCustomFoodModal,
-  openFoodPhotoModal,
-  openMacroChefModal,
-  openMealPrepModal,
-  openNutritionGoalsModal,
-  removeDiaryItem,
-  removeRecipeIngredient,
-  renderDiaryAndShopping,
-  renderFoodCategories,
-  renderFoodList,
-  renderMacroChefModal,
-  renderPortionChips,
-  renderRecipeSuggestions,
-  renderSavedMeals,
-  renderSupplements,
-  renderWeeklyNutritionChart,
-  saveMealSlotAsFavorite,
-  saveNutritionGoals,
-  saveRecipe,
-  saveSingleCustomFood,
-  searchFoodOnline,
-  selectDisplayedFood,
-  selectMealSlot,
-  setCalcGrams,
-  setFoodCategoryByIdx,
-  setMacroChefSlot,
-  setStepsManual,
-  setWeeklyChartMetric,
-  shiftNutritionDay,
-  switchCustomFoodTab,
-  toggleFasting,
-  toggleFavoriteDisplayedFood,
-  toggleShoppingItem,
-  toggleSupplement,
-  updateFastingUI,
-  updateFoodCalc
-} from './modules/nutrition.js';
-import {
-  closeMatchChat,
-  configureSocial,
-  initBuddySwipeGestures,
-  openBuddyDetailModal,
-  openChatFromMatchPopup,
-  openMatchChatByIdx,
-  refreshCloudSocial,
-  renderBuddyCard,
-  renderLeague,
-  renderMatches,
-  sendMatchChat,
-  switchBuddyMode,
-  switchSocialTab,
-  triggerBuddySwipe,
-  triggerBuddySwipeFromDetail
-} from './modules/social.js';
+import { getStorageVaultStats, restoreStateFromVault } from './utils/storageVault.js';
 import {
   SUPABASE_SQL_SETUP,
   configureCloud,
@@ -226,14 +139,113 @@ import {
   signOutCloud,
   signUpCloud
 } from './modules/cloud.js';
-import {
-  askCoachPreset,
-  configureCoach,
-  generatePlanInCoach,
-  saveLastGeneratedPlan,
-  sendCoachMsg,
-  updateCoachModeBadge
-} from './modules/coach.js';
+// v15 Lazy-loaded Coach, Nutrition, Social, Pose & Micros (Bundle Turbo < 200 kB!)
+let nutritionModPromise = null;
+let nutritionModCache = null;
+function getNutritionMod() {
+  if (!nutritionModPromise) {
+    nutritionModPromise = import('./modules/nutrition.js').then((mod) => {
+      nutritionModCache = mod;
+      mod.configureNutrition({ showToast, hasActiveWorkout: () => Boolean(getActiveSessionMeta()) });
+      return mod;
+    });
+  }
+  return nutritionModPromise;
+}
+
+let socialModPromise = null;
+let socialModCache = null;
+function getSocialMod() {
+  if (!socialModPromise) {
+    socialModPromise = import('./modules/social.js').then((mod) => {
+      socialModCache = mod;
+      mod.configureSocial({
+        showToast,
+        cloudProvider: { isConnected, fetchSocialData },
+        onDuelsTabOpen: () => getChallengesMod().then((c) => c.renderChallengesPanel()),
+        onLiveTabOpen: () => getLiveHubMod().then((l) => l.renderLiveHubPanel())
+      });
+      mod.initBuddySwipeGestures();
+      return mod;
+    });
+  }
+  return socialModPromise;
+}
+
+let coachModPromise = null;
+let coachModCache = null;
+function getCoachMod() {
+  if (!coachModPromise) {
+    coachModPromise = import('./modules/coach.js').then((mod) => {
+      coachModCache = mod;
+      mod.configureCoach({ showToast });
+      return mod;
+    });
+  }
+  return coachModPromise;
+}
+
+let poseCoachModPromise = null;
+function getPoseCoachMod() {
+  if (!poseCoachModPromise) {
+    poseCoachModPromise = import('./modules/poseCoach.js').then((mod) => {
+      mod.configurePoseCoach({ showToast });
+      return mod;
+    });
+  }
+  return poseCoachModPromise;
+}
+
+let microsModPromise = null;
+let microsModCache = null;
+function getMicrosMod() {
+  if (!microsModPromise) {
+    microsModPromise = import('./modules/microsNutri.js').then((mod) => {
+      microsModCache = mod;
+      mod.configureMicros({
+        showToast,
+        openMacroChefWithIngredients: (ingText) => {
+          getNutritionMod().then((n) => {
+            n.openMacroChefModal();
+            setTimeout(() => {
+              const inp = document.getElementById('mc-fridge-input');
+              if (inp && ingText) { inp.value = ingText; n.renderMacroChefModal(); }
+            }, 60);
+          });
+        }
+      });
+      return mod;
+    });
+  }
+  return microsModPromise;
+}
+
+let lastDayKeySeen = getTodayKey();
+function checkDayRollover() {
+  const nowKey = getTodayKey();
+  if (nowKey !== lastDayKeySeen) {
+    lastDayKeySeen = nowKey;
+    nutritionModCache?.checkDayRollover?.();
+    return true;
+  }
+  return false;
+}
+
+async function restoreFromVaultUI() {
+  const snap = await restoreStateFromVault();
+  if (!snap) {
+    showToast('Noch kein IndexedDB-Snapshot vorhanden — erst etwas speichern.');
+    return;
+  }
+  try {
+    importBackupObject(snap);
+    applyThemeCalibration();
+    renderAll();
+    showToast('✓ Zustand aus IndexedDB-Vault wiederhergestellt!');
+  } catch {
+    showToast('Vault-Wiederherstellung fehlgeschlagen.');
+  }
+}
 import {
   applyThemeCalibration,
   resetThemeCalibration,
@@ -371,7 +383,7 @@ function getLiveHubMod() {
         showToast,
         onCloudApplied: () => {
           initCloud().then(() => {
-            if (isConnected()) refreshCloudSocial();
+            if (isConnected()) socialModCache?.refreshCloudSocial?.();
           });
         }
       });
@@ -607,11 +619,16 @@ function switchTab(tab) {
   } else {
     heatmapModCache?.stopHeatmap3DLoop?.();
   }
+  if (tab === 'nutrition') {
+    getNutritionMod().then((n) => n.renderNutritionTabAll());
+    getMicrosMod().then((m) => m.renderMicrosCard());
+  }
   if (tab === 'social') {
-    renderBuddyCard();
-    renderMatches();
-    renderLeague();
-    refreshCloudSocial();
+    getSocialMod().then((s) => {
+      s.initBuddySwipeGestures();
+      s.renderSocialAll();
+      s.refreshCloudSocial();
+    });
   }
   if (tab === 'audio') {
     getAudioMod().then((a) => a.renderMusicStudioUI());
@@ -929,6 +946,11 @@ function openSettingsModal() {
 
   switchSettingsTab('studio');
   syncThemeControlsUI();
+  const vs = getStorageVaultStats('apex_gym_complete_single_v1', state);
+  const vbox = document.getElementById('vault-status-box');
+  if (vbox) {
+    vbox.textContent = `Speicher: ${vs.localStorageKb} kB • ${vs.workoutsCount} Workouts • ${vs.indexedDbSupported ? 'IndexedDB Vault aktiv ✓' : 'Nur LocalStorage'}`;
+  }
   getI18nMod().then((m) => m.applyLanguageToDom(state.settings?.lang || 'de'));
   openModal('settings-modal');
 }
@@ -980,7 +1002,7 @@ async function handleCloudSignIn() {
   try {
     await signInCloud(email, pw);
     showToast('In Cloud angemeldet!');
-    await refreshCloudSocial();
+    await socialModCache?.refreshCloudSocial?.();
   } catch (err) {
     showToast(`Login-Fehler: ${err.message || err}`);
   }
@@ -1027,7 +1049,7 @@ function handleSaveAiConfig() {
       model: String(document.getElementById('ai-model')?.value || 'gemini-2.0-flash').trim()
     }
   });
-  updateCoachModeBadge();
+  coachModCache?.updateCoachModeBadge?.();
   showToast('KI-Coach-Konfiguration gespeichert.');
 }
 
@@ -1080,6 +1102,7 @@ function renderAll() {
   }
   syncUiModeButtons();
 
+  setTxt('home-kcal-badge', Math.round(getDayTotals(getTodayKey()).kcal || 0));
   renderHomeDashboard();
   renderOnboardingBanner();
   renderTemplates();
@@ -1088,20 +1111,12 @@ function renderAll() {
   renderWorkoutHistory();
   renderTrainingAnalytics();
   renderExerciseProgress();
-  renderFoodCategories();
-  renderFoodList();
-  renderPortionChips();
-  updateFoodCalc();
-  renderDiaryAndShopping();
-  renderSavedMeals();
-  renderWeeklyNutritionChart();
-  renderSupplements();
-  updateFastingUI();
+  nutritionModCache?.renderNutritionTabAll?.();
+  microsModCache?.renderMicrosCard?.();
   renderWeightChart();
   renderBodyHistoryChart();
   heatmapModCache?.renderHeatmap?.();
-  renderMatches();
-  renderLeague();
+  socialModCache?.renderSocialAll?.();
   challengesModCache?.renderChallengesPanel?.();
   wrappedModCache?.renderBodyAnalyticsCards?.();
   healthModCache?.renderBodyHealthCard?.();
@@ -1110,7 +1125,7 @@ function renderAll() {
   updateBackupHealthBadge();
   calc1RM();
   updateGlobalTimerUI();
-  updateCoachModeBadge();
+  coachModCache?.updateCoachModeBadge?.();
   updateActiveWorkoutBanner();
   createIcons({ icons: APP_ICONS });
 }
@@ -1176,7 +1191,6 @@ Object.assign(window, {
   applyMesocycleWeekToPlans,
   advanceMesocycleWeek,
   resetMesocycle,
-  applyCalibratedTdee,
   openPlanShareModal,
   openPlanImportModal,
   copySharedPlanCode,
@@ -1239,81 +1253,112 @@ Object.assign(window, {
   calcBodyFat,
   setBodyHistoryMetric,
   calc1RM,
-  // Ernährung
-  shiftNutritionDay,
-  jumpNutritionToday,
-  openMacroChefModal,
-  renderMacroChefModal,
-  setMacroChefSlot,
-  addMacroChefFridgeChip,
-  logMacroChefMeal,
-  logMacroChefCombo,
-  addMacroChefToShopping,
-  generateAiMacroChefRecipe,
-  logAiMacroChefRecipe,
-  addAiMacroChefToShopping,
-  openMealPrepModal,
-  generateWeeklyMealPlan,
-  logWeeklyPlanDay,
-  addWeeklyPlanToShoppingList,
-  addSteps,
-  setStepsManual,
+  // Ernährung (Lazy-loaded Bundle Turbo)
+  shiftNutritionDay: (d) => getNutritionMod().then((n) => n.shiftNutritionDay(d)),
+  jumpNutritionToday: () => getNutritionMod().then((n) => n.jumpNutritionToday()),
+  openMacroChefModal: () => getNutritionMod().then((n) => n.openMacroChefModal()),
+  renderMacroChefModal: () => getNutritionMod().then((n) => n.renderMacroChefModal()),
+  setMacroChefSlot: (s) => getNutritionMod().then((n) => n.setMacroChefSlot(s)),
+  addMacroChefFridgeChip: (c) => getNutritionMod().then((n) => n.addMacroChefFridgeChip(c)),
+  logMacroChefMeal: (id, sc) => getNutritionMod().then((n) => n.logMacroChefMeal(id, sc)),
+  logMacroChefCombo: () => getNutritionMod().then((n) => n.logMacroChefCombo()),
+  addMacroChefToShopping: (id) => getNutritionMod().then((n) => n.addMacroChefToShopping(id)),
+  generateAiMacroChefRecipe: () => getNutritionMod().then((n) => n.generateAiMacroChefRecipe()),
+  logAiMacroChefRecipe: (i) => getNutritionMod().then((n) => n.logAiMacroChefRecipe(i)),
+  addAiMacroChefToShopping: (i) => getNutritionMod().then((n) => n.addAiMacroChefToShopping(i)),
+  openMealPrepModal: () => getNutritionMod().then((n) => n.openMealPrepModal()),
+  generateWeeklyMealPlan: () => getNutritionMod().then((n) => n.generateWeeklyMealPlan()),
+  logWeeklyPlanDay: (i) => getNutritionMod().then((n) => n.logWeeklyPlanDay(i)),
+  addWeeklyPlanToShoppingList: () => getNutritionMod().then((n) => n.addWeeklyPlanToShoppingList()),
+  addSteps: (nVal) => getNutritionMod().then((n) => n.addSteps(nVal)),
+  setStepsManual: (v) => getNutritionMod().then((n) => n.setStepsManual(v)),
+  applyCalibratedTdee: () => getNutritionMod().then((n) => n.applyCalibratedTdee()),
+  shareShoppingListChecklist: () => getNutritionMod().then((n) => n.shareShoppingListChecklist()),
   // Form-Check (IndexedDB)
   handleFormCheckUpload,
   setFormCheckCompare,
   updateFormCheckSlider,
   deleteFormCheckPhoto,
-  openNutritionGoalsModal,
-  closeNutritionGoalsModal,
-  autoCalculateNutritionGoals,
-  saveNutritionGoals,
-  setFoodCategoryByIdx,
-  renderFoodList,
-  selectMealSlot,
-  addWater,
-  selectDisplayedFood,
-  toggleFavoriteDisplayedFood,
-  deleteCustomFoodDisplayed,
-  searchFoodOnline,
-  setCalcGrams,
-  updateFoodCalc,
-  logSelectedFood,
-  copyYesterdayMeals,
-  saveMealSlotAsFavorite,
-  logSavedMeal,
-  deleteSavedMeal,
-  removeDiaryItem,
-  addSelectedToShoppingList,
-  addRecipeToShoppingList,
-  openFoodPhotoModal,
-  handleFoodPhotoFile,
-  logScannedPhotoFood,
-  toggleShoppingItem,
-  clearShoppingList,
-  openCustomFoodModal,
-  closeCustomFoodModal,
-  switchCustomFoodTab,
-  saveSingleCustomFood,
-  renderRecipeSuggestions,
-  addRecipeIngredientByIdx,
-  removeRecipeIngredient,
-  saveRecipe,
-  openBarcodeScanner,
-  closeBarcodeScanner,
-  lookupBarcode,
-  setWeeklyChartMetric,
-  toggleFasting,
-  toggleSupplement,
-  // Social
-  switchBuddyMode,
-  switchSocialTab,
-  triggerBuddySwipe,
-  openBuddyDetailModal,
-  triggerBuddySwipeFromDetail,
-  openChatFromMatchPopup,
-  openMatchChatByIdx,
-  closeMatchChat,
-  sendMatchChat,
+  openNutritionGoalsModal: () => getNutritionMod().then((n) => n.openNutritionGoalsModal()),
+  closeNutritionGoalsModal: () => getNutritionMod().then((n) => n.closeNutritionGoalsModal()),
+  autoCalculateNutritionGoals: () => getNutritionMod().then((n) => n.autoCalculateNutritionGoals()),
+  saveNutritionGoals: () => getNutritionMod().then((n) => n.saveNutritionGoals()),
+  setFoodCategoryByIdx: (i) => getNutritionMod().then((n) => n.setFoodCategoryByIdx(i)),
+  renderFoodList: () => getNutritionMod().then((n) => n.renderFoodList()),
+  selectMealSlot: (s) => getNutritionMod().then((n) => n.selectMealSlot(s)),
+  addWater: (ml) => getNutritionMod().then((n) => n.addWater(ml)),
+  selectDisplayedFood: (i) => getNutritionMod().then((n) => n.selectDisplayedFood(i)),
+  toggleFavoriteDisplayedFood: () => getNutritionMod().then((n) => n.toggleFavoriteDisplayedFood()),
+  deleteCustomFoodDisplayed: () => getNutritionMod().then((n) => n.deleteCustomFoodDisplayed()),
+  searchFoodOnline: () => getNutritionMod().then((n) => n.searchFoodOnline()),
+  setCalcGrams: (g) => getNutritionMod().then((n) => n.setCalcGrams(g)),
+  updateFoodCalc: () => getNutritionMod().then((n) => n.updateFoodCalc()),
+  logSelectedFood: () => getNutritionMod().then((n) => n.logSelectedFood()),
+  copyYesterdayMeals: () => getNutritionMod().then((n) => n.copyYesterdayMeals()),
+  saveMealSlotAsFavorite: (s) => getNutritionMod().then((n) => n.saveMealSlotAsFavorite(s)),
+  logSavedMeal: (id) => getNutritionMod().then((n) => n.logSavedMeal(id)),
+  deleteSavedMeal: (id) => getNutritionMod().then((n) => n.deleteSavedMeal(id)),
+  removeDiaryItem: (i) => getNutritionMod().then((n) => n.removeDiaryItem(i)),
+  addSelectedToShoppingList: () => getNutritionMod().then((n) => n.addSelectedToShoppingList()),
+  addRecipeToShoppingList: () => getNutritionMod().then((n) => n.addRecipeToShoppingList()),
+  openFoodPhotoModal: () => getNutritionMod().then((n) => n.openFoodPhotoModal()),
+  handleFoodPhotoFile: (e) => getNutritionMod().then((n) => n.handleFoodPhotoFile(e)),
+  logScannedPhotoFood: () => getNutritionMod().then((n) => n.logScannedPhotoFood()),
+  toggleShoppingItem: (i) => getNutritionMod().then((n) => n.toggleShoppingItem(i)),
+  clearShoppingList: () => getNutritionMod().then((n) => n.clearShoppingList()),
+  openCustomFoodModal: () => getNutritionMod().then((n) => n.openCustomFoodModal()),
+  closeCustomFoodModal: () => getNutritionMod().then((n) => n.closeCustomFoodModal()),
+  switchCustomFoodTab: (t) => getNutritionMod().then((n) => n.switchCustomFoodTab(t)),
+  saveSingleCustomFood: () => getNutritionMod().then((n) => n.saveSingleCustomFood()),
+  renderRecipeSuggestions: () => getNutritionMod().then((n) => n.renderRecipeSuggestions()),
+  addRecipeIngredientByIdx: (i) => getNutritionMod().then((n) => n.addRecipeIngredientByIdx(i)),
+  removeRecipeIngredient: (i) => getNutritionMod().then((n) => n.removeRecipeIngredient(i)),
+  saveRecipe: () => getNutritionMod().then((n) => n.saveRecipe()),
+  openBarcodeScanner: () => getNutritionMod().then((n) => n.openBarcodeScanner()),
+  closeBarcodeScanner: () => getNutritionMod().then((n) => n.closeBarcodeScanner()),
+  lookupBarcode: (c) => getNutritionMod().then((n) => n.lookupBarcode(c)),
+  setWeeklyChartMetric: (m) => getNutritionMod().then((n) => n.setWeeklyChartMetric(m)),
+  toggleFasting: () => getNutritionMod().then((n) => n.toggleFasting()),
+  toggleSupplement: (s) => getNutritionMod().then((n) => n.toggleSupplement(s)),
+  // Social (Lazy-loaded Bundle Turbo + IG/MBTI Overhaul)
+  switchBuddyMode: (m) => getSocialMod().then((s) => s.switchBuddyMode(m)),
+  switchSocialTab: (t) => getSocialMod().then((s) => s.switchSocialTab(t)),
+  triggerBuddySwipe: (l) => getSocialMod().then((s) => s.triggerBuddySwipe(l)),
+  openBuddyDetailModal: (p) => getSocialMod().then((s) => s.openBuddyDetailModal(p)),
+  triggerBuddySwipeFromDetail: (l) => getSocialMod().then((s) => s.triggerBuddySwipeFromDetail(l)),
+  openChatFromMatchPopup: () => getSocialMod().then((s) => s.openChatFromMatchPopup()),
+  openMatchChatByIdx: (i) => getSocialMod().then((s) => s.openMatchChatByIdx(i)),
+  closeMatchChat: () => getSocialMod().then((s) => s.closeMatchChat()),
+  sendMatchChat: () => getSocialMod().then((s) => s.sendMatchChat()),
+  setSocialSort: (k) => getSocialMod().then((s) => s.setSocialSort(k)),
+  setSocialFilterTag: (t) => getSocialMod().then((s) => s.setSocialFilterTag(t)),
+  matchAlternativeProfile: (id) => getSocialMod().then((s) => s.matchAlternativeProfile(id)),
+  openMySocialProfile: () => getSocialMod().then((s) => s.openMySocialProfile()),
+  openMatchedProfileByIdx: (i) => getSocialMod().then((s) => s.openMatchedProfileByIdx(i)),
+  showIgPostCaption: (i) => getSocialMod().then((s) => s.showIgPostCaption(i)),
+  openPersonalityQuizModal: () => getSocialMod().then((s) => s.openPersonalityQuizModal()),
+  answerQuizQuestion: (q, c) => getSocialMod().then((s) => s.answerQuizQuestion(q, c)),
+  toggleQuizInterest: (t) => getSocialMod().then((s) => s.toggleQuizInterest(t)),
+  finishPersonalityQuiz: () => getSocialMod().then((s) => s.finishPersonalityQuiz()),
+  openEditSocialProfileModal: () => getSocialMod().then((s) => s.openEditSocialProfileModal()),
+  handleSocialAvatarUpload: (e) => getSocialMod().then((s) => s.handleSocialAvatarUpload(e)),
+  toggleEditInterest: (t) => getSocialMod().then((s) => s.toggleEditInterest(t)),
+  saveSocialProfileEdits: () => getSocialMod().then((s) => s.saveSocialProfileEdits()),
+  // v15 Pose Coach, Micros, Fridge Scan & Vault
+  restoreFromVaultUI,
+  openPoseCoachModal: (ex) => getPoseCoachMod().then((p) => p.openPoseCoachModal(ex)),
+  closePoseCoachModal: () => getPoseCoachMod().then((p) => p.closePoseCoachModal()),
+  selectPoseExercise: (ex) => getPoseCoachMod().then((p) => p.selectPoseExercise(ex)),
+  startPoseCamera: () => getPoseCoachMod().then((p) => p.startPoseCamera()),
+  togglePoseDemo: () => getPoseCoachMod().then((p) => p.togglePoseDemo()),
+  resetPoseCounter: () => getPoseCoachMod().then((p) => p.resetPoseCounter()),
+  applyPoseRepsToWorkout: () => getPoseCoachMod().then((p) => p.applyPoseRepsToWorkout()),
+  addMicroPreset: (id) => getMicrosMod().then((m) => m.addMicroPreset(id)),
+  resetTodayMicros: () => getMicrosMod().then((m) => m.resetTodayMicros()),
+  openFridgeScannerModal: () => getMicrosMod().then((m) => m.openFridgeScannerModal()),
+  handleFridgePhotoFile: (e) => getMicrosMod().then((m) => m.handleFridgePhotoFile(e)),
+  toggleFridgeDetectedChip: (n) => getMicrosMod().then((m) => m.toggleFridgeDetectedChip(n)),
+  applyFridgeIngredientsToChef: () => getMicrosMod().then((m) => m.applyFridgeIngredientsToChef()),
   // v14 Health / Wearables, Wrapped & Live P2P Hub (Lazy-loaded)
   setHistorySearch,
   setHistoryFilter,
@@ -1378,11 +1423,11 @@ Object.assign(window, {
   dismissMusicWidget: () => getAudioMod().then((a) => a.dismissMusicWidget()),
   openMusicStudioFromWidget: () => getAudioMod().then((a) => a.openMusicStudioFromWidget()),
   openFocusFromMusicWidget: () => getAudioMod().then((a) => a.openFocusFromMusicWidget()),
-  // Coach
-  askCoachPreset,
-  sendCoachMsg,
-  generatePlanInCoach,
-  saveLastGeneratedPlan,
+  // Coach (Lazy-loaded Bundle Turbo)
+  askCoachPreset: (q) => getCoachMod().then((c) => c.askCoachPreset(q)),
+  sendCoachMsg: () => getCoachMod().then((c) => c.sendCoachMsg()),
+  generatePlanInCoach: () => getCoachMod().then((c) => c.generatePlanInCoach()),
+  saveLastGeneratedPlan: () => getCoachMod().then((c) => c.saveLastGeneratedPlan()),
   // IRON RUSH Arcade (Lazy-loaded)
   openArcadeGame: () => getArcadeMod().then((a) => a.openArcadeGame()),
   closeArcadeGame: () => getArcadeMod().then((a) => a.closeArcadeGame()),
@@ -1441,7 +1486,6 @@ function boot() {
     onWorkoutSetBroadcast: (ev) => liveHubModCache?.broadcastLiveWorkoutEvent?.(ev),
     onProChartRender: (ex) => getWrappedMod().then((w) => w.renderProExerciseChart(ex))
   });
-  configureNutrition({ showToast, hasActiveWorkout: () => Boolean(getActiveSessionMeta()) });
   configureEngagement({
     showToast,
     onUpdate: () => renderAll(),
@@ -1449,14 +1493,7 @@ function boot() {
       if (heatmapModCache) heatmapModCache.setHeatmapBodyType(gender);
     }
   });
-  configureCoach({ showToast });
   configureCloud({ showToast, onStatusChange: renderCloudStatusUI });
-  configureSocial({
-    showToast,
-    cloudProvider: { isConnected, fetchSocialData },
-    onDuelsTabOpen: () => getChallengesMod().then((c) => c.renderChallengesPanel()),
-    onLiveTabOpen: () => getLiveHubMod().then((l) => l.renderLiveHubPanel())
-  });
   configureFormCheck({ showToast });
 
   loadState();
@@ -1487,12 +1524,11 @@ function boot() {
   } catch {}
   updateReadiness(true);
   syncBodyStatsInputs();
-  initBuddySwipeGestures();
   updateOfflineBadge();
   renderAll();
   handleShortcutFromUrl();
   initCloud().then(() => {
-    if (isConnected()) refreshCloudSocial();
+    if (isConnected()) getSocialMod().then((s) => s.refreshCloudSocial());
   });
 
   try {
@@ -1505,7 +1541,7 @@ function boot() {
   } catch {}
 
   setInterval(() => {
-    updateFastingUI();
+    nutritionModCache?.updateFastingUI?.();
     updateActiveWorkoutBanner();
     checkReminders();
     if (checkDayRollover()) renderAll();
@@ -1524,7 +1560,7 @@ function handleShortcutFromUrl() {
     switchTab('nutrition');
   } else if (sc === 'chef') {
     switchTab('nutrition');
-    openMacroChefModal();
+    getNutritionMod().then((n) => n.openMacroChefModal());
   } else if (sc === '3d') {
     currentTrainingSubTab = 'analytics';
     switchTab('training');
@@ -1548,7 +1584,7 @@ window.addEventListener('appinstalled', () => {
 window.addEventListener('online', () => {
   updateOfflineBadge();
   showToast('🌐 Wieder online!');
-  if (isConnected()) refreshCloudSocial();
+  if (isConnected()) socialModCache?.refreshCloudSocial?.();
 });
 window.addEventListener('offline', () => {
   updateOfflineBadge();

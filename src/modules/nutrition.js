@@ -902,6 +902,7 @@ export async function openBarcodeScanner() {
   const resBox = document.getElementById('barcode-result-box');
   if (resBox) resBox.classList.add('hidden');
   if (msg) msg.textContent = 'Kamera wird gestartet (iOS / Android / Desktop)...';
+  renderBarcodeHistoryChips();
 
   openModal('barcode-modal', () => {
     stopQrScannerSafe();
@@ -978,6 +979,13 @@ export async function lookupBarcode(rawCode) {
         f: Number(Number(n.fiber_100g || 0).toFixed(1))
       };
       onlineFoods = [item, ...onlineFoods.filter((x) => x.id !== item.id)].slice(0, 30);
+      if (!Array.isArray(state.barcodeHistory)) state.barcodeHistory = [];
+      state.barcodeHistory = [
+        { ean, name: item.name, kcal: item.kcal, p: item.p, c: item.c, fat: item.fat },
+        ...state.barcodeHistory.filter((x) => x.ean !== ean)
+      ].slice(0, 8);
+      saveState();
+      renderBarcodeHistoryChips();
       selectFood(item.id);
       renderFoodList();
       if (resBox) {
@@ -1004,6 +1012,54 @@ export function setWeeklyChartMetric(metric) {
   if (bp) bp.className = weeklyChartMetric === 'p' ? 'px-2.5 py-1 rounded-full accent-bg' : 'px-2.5 py-1 rounded-full text-muted';
   renderSavedMeals();
   renderWeeklyNutritionChart();
+  renderMacroChefPreview();
+}
+
+export function renderBarcodeHistoryChips() {
+  const box = document.getElementById('barcode-history-chips');
+  if (!box) return;
+  const list = Array.isArray(state.barcodeHistory) ? state.barcodeHistory : [];
+  if (!list.length) {
+    box.innerHTML = '';
+    return;
+  }
+  box.innerHTML = list
+    .map((h) => `<button type="button" onclick="lookupBarcode('${escapeAttr(h.ean)}')" class="px-2 py-0.5 rounded-full surface-soft border text-[9px] font-bold truncate max-w-[140px]">🕒 ${escapeHtml(h.name)}</button>`)
+    .join('');
+}
+
+export async function shareShoppingListChecklist() {
+  const list = Array.isArray(state.shoppingList) ? state.shoppingList : [];
+  if (!list.length) {
+    toastFn('Deine Einkaufsliste ist noch leer.');
+    return;
+  }
+  const text = `🛒 APEX GYM Einkaufsliste\n` + list.map((it) => `${it.done ? '☑' : '☐'} ${it.name}${it.grams ? ` (${it.grams}g)` : ''}`).join('\n');
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: 'APEX GYM Einkaufsliste', text });
+      toastFn('📋 Einkaufsliste geteilt!');
+      return;
+    }
+  } catch {}
+  try {
+    await navigator.clipboard.writeText(text);
+    toastFn('📋 Einkaufsliste als Checkliste kopiert (WhatsApp / Notizen)!');
+  } catch {
+    toastFn('Teilen fehlgeschlagen.');
+  }
+}
+
+export function renderNutritionTabAll() {
+  renderFoodCategories();
+  renderFoodList();
+  renderPortionChips();
+  updateFoodCalc();
+  renderDiaryAndShopping();
+  renderSavedMeals();
+  renderWeeklyNutritionChart();
+  renderSupplements();
+  updateFastingUI();
   renderMacroChefPreview();
 }
 

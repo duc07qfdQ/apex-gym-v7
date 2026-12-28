@@ -1,5 +1,6 @@
 import { PRESET_PLANS } from '../data/catalog.js';
 import { getTodayKey } from '../utils/helpers.js';
+import { mirrorStateToVault } from '../utils/storageVault.js';
 
 export const STORAGE_KEY = 'apex_gym_complete_single_v1';
 export const INTEGRATIONS_KEY = 'apex_gym_integrations_v1';
@@ -123,6 +124,27 @@ export function createDefaultState() {
     favoriteFoodIds: [],
     recentFoodIds: [],
     customFoods: [],
+    barcodeHistory: [],
+    socialProfile: {
+      handle: '@apex_athlete',
+      displayName: '',
+      bio: 'Krafttraining, gute Musik & konstante Progression 💪',
+      gym: 'Mein Gym',
+      avatarDataUrl: '',
+      palette: ['#6366F1', '#38BDF8', '#EC4899'],
+      mbti: '',
+      mbtiArchetype: '',
+      gymVibe: 'push_hard',
+      split: 'Push/Pull/Legs',
+      interests: ['Musik', 'Kaffee', 'Reisen'],
+      topExercises: ['Bankdrücken', 'Kniebeugen', 'Klimmzüge'],
+      posts: [
+        { icon: '🏋️', title: 'Push Session', caption: 'Fokus auf saubere Technik & konstante Progression!' },
+        { icon: '🧬', title: '3D Anatomie', caption: '72h Muskel-Regeneration immer im Blick.' },
+        { icon: '☕', title: 'Post-Workout', caption: 'Shake & Kaffee nach einer starken Einheit.' }
+      ],
+      quizCompleted: false
+    },
     fastingStart: null,
     readiness: { sleep: 8, energy: 8, fresh: 8 },
     bodyStats: { gender: 'm', height: 180, neck: 39, waist: 84, hip: 96, bicep: 36, chest: 100 },
@@ -232,13 +254,22 @@ export function notifyStateChange() {
 export function ensureDayLog(dateKey = getTodayKey()) {
   if (!state.dailyLogs || typeof state.dailyLogs !== 'object') state.dailyLogs = {};
   if (!state.dailyLogs[dateKey]) {
-    state.dailyLogs[dateKey] = { diary: [], waterMl: 0, supplements: {}, steps: 0 };
+    state.dailyLogs[dateKey] = {
+      diary: [],
+      waterMl: 0,
+      supplements: {},
+      steps: 0,
+      micros: { caffeineMg: 0, caffeineLastHour: null, magnesiumMg: 0, sodiumMg: 0, potassiumMg: 0, vitDIu: 0, omega3Mg: 0 }
+    };
   }
   const log = state.dailyLogs[dateKey];
   if (!Array.isArray(log.diary)) log.diary = [];
   if (typeof log.waterMl !== 'number') log.waterMl = 0;
   if (typeof log.steps !== 'number') log.steps = 0;
   if (!log.supplements || typeof log.supplements !== 'object') log.supplements = {};
+  if (!log.micros || typeof log.micros !== 'object') {
+    log.micros = { caffeineMg: 0, caffeineLastHour: null, magnesiumMg: 0, sodiumMg: 0, potassiumMg: 0, vitDIu: 0, omega3Mg: 0 };
+  }
   return log;
 }
 
@@ -290,6 +321,20 @@ export function migrateStateShape() {
   if (!Array.isArray(state.favoriteFoodIds)) state.favoriteFoodIds = [];
   if (!Array.isArray(state.recentFoodIds)) state.recentFoodIds = [];
   if (!Array.isArray(state.customFoods)) state.customFoods = [];
+  if (!Array.isArray(state.barcodeHistory)) state.barcodeHistory = [];
+  if (!state.socialProfile || typeof state.socialProfile !== 'object') {
+    state.socialProfile = createDefaultState().socialProfile;
+  } else {
+    const defSp = createDefaultState().socialProfile;
+    state.socialProfile = {
+      ...defSp,
+      ...state.socialProfile,
+      interests: Array.isArray(state.socialProfile.interests) ? state.socialProfile.interests : defSp.interests,
+      topExercises: Array.isArray(state.socialProfile.topExercises) ? state.socialProfile.topExercises : defSp.topExercises,
+      palette: Array.isArray(state.socialProfile.palette) && state.socialProfile.palette.length >= 2 ? state.socialProfile.palette : defSp.palette,
+      posts: Array.isArray(state.socialProfile.posts) && state.socialProfile.posts.length ? state.socialProfile.posts : defSp.posts
+    };
+  }
   if (!Array.isArray(state.weightLogs) || state.weightLogs.length === 0) state.weightLogs = [78.0];
   if (!Array.isArray(state.volumeLogs)) state.volumeLogs = [];
   if (!state.exercisePRs || typeof state.exercisePRs !== 'object') state.exercisePRs = {};
@@ -549,6 +594,9 @@ export function persistStateOnly({ bumpUpdatedAt = true, skipSync = false } = {}
   if (bumpUpdatedAt) state.updatedAt = Date.now();
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (e) {}
+  try {
+    mirrorStateToVault(state)?.catch?.(() => {});
   } catch (e) {}
   if (!skipSync) {
     persistListeners.forEach((fn) => {

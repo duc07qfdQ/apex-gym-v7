@@ -512,7 +512,7 @@ export function renderLiveHubPanel() {
           <div class="h-full accent-bg transition-all duration-300" style="width:${myPct}%"></div>
         </div>
       </div>
-      <div class="h-44 overflow-y-auto space-y-1.5 pr-1">${feedHtml}</div>
+      <div class="h-44 overflow-y-auto space-y-1.5 pr-3">${feedHtml}</div>
       <div class="flex gap-1.5">
         <input type="text" id="live-chat-input" onkeydown="if(event.key==='Enter') sendLiveRoomChat()" placeholder="Live-Nachricht..." class="input-field flex-1 rounded-full px-3 py-1.5 text-xs border">
         <button type="button" onclick="sendLiveRoomChat()" class="px-3.5 py-1.5 rounded-full accent-bg text-xs font-extrabold">OK</button>
