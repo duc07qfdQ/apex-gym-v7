@@ -216,6 +216,8 @@ import {
   pushCloudState,
   saveCloudConfig,
   signInCloud,
+  signInWithGoogle,
+  signInWithMagicLink,
   signOutCloud,
   signUpCloud
 } from './modules/cloud.js';
@@ -343,6 +345,67 @@ function toggleDarkMode() {
   state.darkMode = !state.darkMode;
   document.documentElement.classList.toggle('dark-mode', state.darkMode);
   saveState();
+}
+
+function setUiMode(mode = 'simple') {
+  const next = mode === 'pro' ? 'pro' : 'simple';
+  if (!state.settings) state.settings = {};
+  state.settings.uiMode = next;
+  document.documentElement.classList.toggle('ui-simple', next === 'simple');
+  syncUiModeButtons();
+  saveState();
+  showToast(next === 'pro' ? '⚡ Pro-Modus: Alle Experten-Tools eingeblendet.' : '✨ Einfach-Modus: Schlanke, ruhige Ansicht.');
+}
+
+function syncUiModeButtons() {
+  const isPro = state.settings?.uiMode === 'pro';
+  const bs = document.getElementById('uimode-simple');
+  const bp = document.getElementById('uimode-pro');
+  if (bs) bs.className = !isPro ? 'px-2.5 py-1 rounded-full accent-bg' : 'px-2.5 py-1 rounded-full text-muted';
+  if (bp) bp.className = isPro ? 'px-2.5 py-1 rounded-full accent-bg' : 'px-2.5 py-1 rounded-full text-muted';
+}
+
+function startNextWorkout() {
+  if (getActiveSessionMeta()) {
+    switchTab('training');
+    return;
+  }
+  if ((state.templates || []).length > 0) {
+    startWorkoutByIdx(0);
+  } else {
+    switchTab('training');
+  }
+}
+
+function openProfileHubModal(tab = 'progress') {
+  switchProfileHubTab(tab);
+  openModal('profile-hub-modal');
+}
+
+function switchProfileHubTab(tab = 'progress') {
+  const isAcc = tab === 'account';
+  document.getElementById('ph-panel-progress')?.classList.toggle('hidden', isAcc);
+  document.getElementById('ph-panel-account')?.classList.toggle('hidden', !isAcc);
+  const bp = document.getElementById('ph-tab-progress');
+  const ba = document.getElementById('ph-tab-account');
+  if (bp) bp.className = !isAcc ? 'py-1.5 rounded-full accent-bg' : 'py-1.5 rounded-full text-muted';
+  if (ba) ba.className = isAcc ? 'py-1.5 rounded-full accent-bg' : 'py-1.5 rounded-full text-muted';
+}
+
+function toggleFounderProPlan() {
+  if (!state.profile) state.profile = {};
+  state.profile.plan = state.profile.plan === 'free' ? 'pro' : 'free';
+  saveState();
+  showToast(state.profile.plan === 'pro' ? '✨ APEX Pro (Founder Beta) aktiv!' : 'Free-Plan Vorschau aktiv.');
+}
+
+async function handleCloudGoogleSignIn() {
+  await signInWithGoogle();
+}
+
+async function handleCloudMagicLink() {
+  const email = document.getElementById('ph-magic-email')?.value || '';
+  await signInWithMagicLink(email);
 }
 
 function switchTrainingSubTab(sub = 'workouts') {
@@ -830,6 +893,16 @@ function renderAll() {
   setTxt('home-volume-total', formatVolume(state.totalVolume || 0, state.settings?.weightUnit || 'kg'));
   setTxt('home-arcade-best', state.flappyHighScore || 0);
   setTxt('home-shakes', state.shakes || 0);
+  setTxt('home-next-wo-name', state.templates?.[0]?.name || 'Ersten Plan erstellen');
+  const proBadge = document.getElementById('pro-plan-badge');
+  if (proBadge) {
+    const isPro = state.profile?.plan !== 'free';
+    proBadge.textContent = isPro ? 'PRO • Beta' : 'FREE';
+    proBadge.className = isPro
+      ? 'px-2 py-0.5 rounded-full accent-bg text-[9px] font-black'
+      : 'px-2 py-0.5 rounded-full surface-card border text-[9px] font-black text-muted';
+  }
+  syncUiModeButtons();
 
   renderHomeDashboard();
   renderOnboardingBanner();
@@ -865,6 +938,13 @@ Object.assign(window, {
   showToast,
   triggerPwaInstall,
   toggleDarkMode,
+  setUiMode,
+  startNextWorkout,
+  openProfileHubModal,
+  switchProfileHubTab,
+  toggleFounderProPlan,
+  handleCloudGoogleSignIn,
+  handleCloudMagicLink,
   switchTab,
   updateReadiness,
   openTimerModal,
@@ -1119,6 +1199,7 @@ function boot() {
   onStateChange(() => renderAll());
 
   if (state.darkMode) document.documentElement.classList.add('dark-mode');
+  document.documentElement.classList.toggle('ui-simple', (state.settings?.uiMode || 'simple') === 'simple');
   updateReadiness(true);
   syncBodyStatsInputs();
   initBuddySwipeGestures();

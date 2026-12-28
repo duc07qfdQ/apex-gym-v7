@@ -27,7 +27,8 @@ export function createDefaultState() {
       onboarded: false,
       goal: 'maintain',
       level: 'intermediate',
-      trainingDays: 4
+      trainingDays: 4,
+      plan: 'pro'
     },
     streak: 1,
     lastWorkoutDate: null,
@@ -100,7 +101,8 @@ export function createDefaultState() {
       barbellWeight: 20,
       weeklyGoalWorkouts: 4,
       bodyType: 'm',
-      weightUnit: 'kg'
+      weightUnit: 'kg',
+      uiMode: 'simple'
     },
     matches: [],
     updatedAt: 0
@@ -120,7 +122,8 @@ export function createDefaultIntegrations() {
     },
     ai: {
       apiKey: '',
-      model: 'gemini-2.0-flash'
+      model: 'gemini-2.0-flash',
+      proxyUrl: env.VITE_AI_PROXY_URL || ''
     }
   };
 }
@@ -229,6 +232,7 @@ export function migrateStateShape() {
     if (!state.profile.goal) state.profile.goal = state.nutritionGoals?.goalMode || 'maintain';
     if (!state.profile.level) state.profile.level = 'intermediate';
     if (!Number.isFinite(Number(state.profile.trainingDays))) state.profile.trainingDays = Number(state.settings?.weeklyGoalWorkouts) || 4;
+    if (state.profile.plan !== 'free' && state.profile.plan !== 'pro') state.profile.plan = 'pro';
   }
   if (!state.quests || typeof state.quests !== 'object') {
     state.quests = { xp: 0, claimedDaily: {}, claimedWeekly: {} };
@@ -290,6 +294,7 @@ export function migrateStateShape() {
     }
     if (state.settings.bodyType !== 'f' && state.settings.bodyType !== 'm') state.settings.bodyType = 'm';
     if (state.settings.weightUnit !== 'lb' && state.settings.weightUnit !== 'kg') state.settings.weightUnit = 'kg';
+    if (state.settings.uiMode !== 'simple' && state.settings.uiMode !== 'pro') state.settings.uiMode = 'simple';
   }
   if (!state.readiness || typeof state.readiness !== 'object') {
     state.readiness = { sleep: 8, energy: 8, fresh: 8 };

@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>APEX GYM — All-in-One Fitness-App mit echter 3D-Anatomie</title>
+  <meta name="description" content="Krafttraining, 177-Muskel 3D-Anatomie, Voice-Logger, Smart Macro-Chef & TDEE-Kalibrator. 100 % offline nutzbar als PWA.">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <style>
+    :root { color-scheme: dark; --bg: #09090B; --card: #111118; --border: rgba(255,255,255,0.09); --text: #F8FAFC; --muted: #94A3B8; --accent: #4F46E5; --accent2: #6366F1; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: radial-gradient(circle at top center, #1E1B4B 0%, var(--bg) 42%); color: var(--text); line-height: 1.55; }
+    .wrap { max-width: 960px; margin: 0 auto; padding: 24px 20px 64px; }
+    nav { display: flex; align-items: center; justify-content: space-between; padding: 8px 0 40px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 16px; letter-spacing: -0.02em; }
+    .logo { width: 34px; height: 34px; border-radius: 11px; background: linear-gradient(135deg, var(--accent), var(--accent2)); display: grid; place-items: center; font-size: 12px; font-weight: 900; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 20px; border-radius: 999px; font-weight: 800; font-size: 13px; text-decoration: none; border: 1px solid var(--border); color: var(--text); background: var(--card); transition: transform .15s ease, opacity .15s ease; }
+    .btn:hover { opacity: 0.92; transform: translateY(-1px); }
+    .btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); border-color: transparent; color: #fff; box-shadow: 0 10px 30px -10px rgba(79,70,229,0.65); }
+    .hero { text-align: center; padding: 28px 0 48px; }
+    .pill { display: inline-block; padding: 5px 12px; border-radius: 999px; font-size: 11px; font-weight: 700; color: #C7D2FE; background: rgba(79,70,229,0.18); border: 1px solid rgba(129,140,248,0.3); margin-bottom: 18px; }
+    h1 { font-size: clamp(32px, 6vw, 52px); line-height: 1.08; letter-spacing: -0.03em; font-weight: 900; max-width: 760px; margin: 0 auto 16px; }
+    .sub { color: var(--muted); font-size: clamp(15px, 2.5vw, 18px); max-width: 600px; margin: 0 auto 28px; }
+    .ctas { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin: 28px 0 56px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 24px; padding: 22px; }
+    .card h3 { font-size: 15px; font-weight: 800; margin: 10px 0 6px; }
+    .card p { font-size: 13px; color: var(--muted); }
+    .icon { font-size: 24px; }
+    .pricing { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-top: 20px; }
+    .pro-card { border-color: rgba(129,140,248,0.55); box-shadow: 0 20px 50px -24px rgba(79,70,229,0.45); }
+    .price { font-size: 32px; font-weight: 900; margin: 8px 0 14px; letter-spacing: -0.02em; }
+    .price span { font-size: 14px; font-weight: 600; color: var(--muted); }
+    ul { list-style: none; display: grid; gap: 8px; font-size: 13px; color: #E2E8F0; margin-bottom: 18px; }
+    li::before { content: "✓ "; color: #818CF8; font-weight: 900; }
+    section h2 { text-align: center; font-size: 24px; font-weight: 900; letter-spacing: -0.02em; margin-bottom: 6px; }
+    .sec-sub { text-align: center; color: var(--muted); font-size: 13px; margin-bottom: 12px; }
+    footer { text-align: center; margin-top: 56px; padding-top: 24px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <div class="brand"><div class="logo">AG</div><span>APEX GYM</span></div>
+      <a href="./" class="btn">App öffnen →</a>
+    </nav>
+
+    <header class="hero">
+      <div class="pill">Offline-first PWA • Keine Werbung • Kein Abo-Zwang</div>
+      <h1>Die All-in-One Fitness-App mit echter 3D-Anatomie.</h1>
+      <p class="sub">Trainings-Tracker, 177-Muskel-Heatmap, Kraft-Rang, Voice-Logger und Smart Macro-Chef – minimalistisch, blitzschnell und direkt auf deinem Handy.</p>
+      <div class="ctas">
+        <a href="./" class="btn btn-primary">Jetzt kostenlos starten →</a>
+        <a href="#pricing" class="btn">Free vs. APEX Pro</a>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <div class="icon">🧬</div>
+        <h3>177-Muskel 3D-Anatomie</h3>
+        <p>Echte medizinische 3D-Muskeln mit 72h-Regeneration, Kraft-Rang (Bronze bis Apex-Elite) und Symmetrie-Analyse.</p>
+      </div>
+      <div class="card">
+        <div class="icon">👨‍🍳</div>
+        <h3>Macro-Chef & TDEE-Kalibrator</h3>
+        <p>22 Fitness-Rezepte für deine offenen Rest-Makros, 7-Tage-Meal-Prep und selbstkalibrierender Kalorienrechner.</p>
+      </div>
+      <div class="card">
+        <div class="icon">🎙️</div>
+        <h3>Voice-Logger & Ghost-PR</h3>
+        <p>Sätze per Sprache eintragen, live gegen deinen Bestwert antreten und Gelenke mit Smart Swap schützen.</p>
+      </div>
+      <div class="card">
+        <div class="icon">📴</div>
+        <h3>100 % Offline & Privat</h3>
+        <p>Fortschrittsfotos bleiben in IndexedDB auf deinem Gerät. Kein Cloud-Zwang – Sync & Login komplett optional.</p>
+      </div>
+    </div>
+
+    <section id="pricing">
+      <h2>Fair & transparent</h2>
+      <p class="sec-sub">Alle Kern-Features bleiben kostenlos. APEX Pro für datengetriebene Athleten.</p>
+      <div class="pricing">
+        <div class="card">
+          <h3>Free</h3>
+          <div class="price">0 € <span>/ für immer</span></div>
+          <ul>
+            <li>Unbegrenzte Workouts & Fokus-Modus</li>
+            <li>3D-Muskel-Heatmap (72h-Regeneration)</li>
+            <li>310+ Lebensmittel & Barcode-Scanner</li>
+            <li>100 % Offline & lokaler Form-Check</li>
+          </ul>
+          <a href="./" class="btn" style="width:100%">Kostenlos starten</a>
+        </div>
+        <div class="card pro-card">
+          <h3>APEX Pro</h3>
+          <div class="price">4,99 € <span>/ Monat</span></div>
+          <ul>
+            <li>3D Kraft-Rang & Symmetrie-Analyse</li>
+            <li>Mesozyklus- & Übertrainings-Radar</li>
+            <li>Selbstkalibrierender TDEE-Rechner</li>
+            <li>KI-Foto-Scanner & Cloud-Sync (Google Login)</li>
+          </ul>
+          <a href="./" class="btn btn-primary" style="width:100%">Founder Beta kostenlos testen →</a>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      APEX GYM • Privacy-First Fitness PWA • 3D-Anatomie: BodyParts3D © DBCLS (CC BY-SA 2.1 JP)
+    </footer>
+  </div>
+</body>
+</html>

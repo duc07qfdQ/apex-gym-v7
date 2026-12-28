@@ -152,6 +152,54 @@ export async function signOutCloud() {
   toastFn('Aus der Cloud abgemeldet.');
 }
 
+export async function signInWithGoogle() {
+  if (!supabaseClient) {
+    toastFn('Supabase ist noch nicht eingerichtet – trage URL & Key in ⚙️ ein.');
+    return false;
+  }
+  try {
+    const redirectTo = typeof window !== 'undefined'
+      ? `${window.location.origin}${window.location.pathname}`
+      : undefined;
+    const { error } = await supabaseClient.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo }
+    });
+    if (error) throw error;
+    return true;
+  } catch (err) {
+    toastFn(`Google-Login fehlgeschlagen: ${err.message || err}`);
+    return false;
+  }
+}
+
+export async function signInWithMagicLink(email) {
+  const clean = String(email || '').trim();
+  if (!clean || !clean.includes('@')) {
+    toastFn('Bitte eine gültige E-Mail-Adresse eingeben.');
+    return false;
+  }
+  if (!supabaseClient) {
+    toastFn('Supabase ist noch nicht eingerichtet – trage URL & Key in ⚙️ ein.');
+    return false;
+  }
+  try {
+    const emailRedirectTo = typeof window !== 'undefined'
+      ? `${window.location.origin}${window.location.pathname}`
+      : undefined;
+    const { error } = await supabaseClient.auth.signInWithOtp({
+      email: clean,
+      options: { emailRedirectTo }
+    });
+    if (error) throw error;
+    toastFn('✉️ Magic-Link gesendet – prüfe dein Postfach!');
+    return true;
+  } catch (err) {
+    toastFn(`Magic-Link-Fehler: ${err.message || err}`);
+    return false;
+  }
+}
+
 export async function pushCloudState() {
   if (!supabaseClient || !currentUser) throw new Error('Nicht in der Cloud angemeldet.');
   const payload = getExportableBackupObject();

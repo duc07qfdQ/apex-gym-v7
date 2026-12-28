@@ -33,7 +33,7 @@
                 <button type="button" onclick="openTimerModal()" aria-label="Pausen-Timer öffnen" class="px-2.5 py-1.5 rounded-full surface-card border text-[11px] font-mono font-bold shadow-sm active:scale-95 transition flex items-center gap-1">
                     ⏱️ <span id="header-timer-badge">01:30</span>
                 </button>
-                <button type="button" onclick="openArcadeGame()" aria-label="IRON RUSH Arcade öffnen" class="px-2.5 py-1.5 rounded-full accent-bg text-[11px] font-bold shadow-sm active:scale-95 transition">Rush</button>
+                <button type="button" onclick="openProfileHubModal('progress')" aria-label="Profil, Erfolge & Pro öffnen" title="Profil & Erfolge" class="px-2.5 py-1.5 rounded-full surface-card border text-[11px] font-bold shadow-sm active:scale-95 transition">👤 Profil</button>
                 <button type="button" onclick="openSettingsModal()" aria-label="Einstellungen, Cloud-Sync & KI-Coach öffnen" class="w-8 h-8 rounded-full surface-card border flex items-center justify-center active:scale-95 transition" title="Einstellungen">
                     <i data-lucide="settings" class="w-4 h-4"></i>
                 </button>
@@ -51,10 +51,10 @@
             </button>
         </div>
 
-        <!-- TAB 1: HOME -->
+        <!-- TAB 1: HOME (Minimalistisch & fokussiert) -->
         <section id="tab-home" class="tab-content px-4 pt-4 space-y-4">
             <!-- Android / Desktop PWA 1-Klick-Install-Banner -->
-            <button type="button" id="pwa-install-banner" onclick="triggerPwaInstall()" class="hidden w-full p-3.5 rounded-[24px] bg-emerald-600 text-white flex items-center justify-between gap-2 shadow-lg active:scale-[0.98] transition text-left">
+            <button type="button" id="pwa-install-banner" onclick="triggerPwaInstall()" class="hidden w-full p-3.5 rounded-[24px] bg-emerald-600 text-white flex items-center justify-between gap-2 shadow-sm active:scale-[0.98] transition text-left">
                 <div>
                     <div class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-100">Als echte App nutzen</div>
                     <div class="text-xs font-black">📲 APEX GYM auf dem Handy installieren</div>
@@ -63,135 +63,73 @@
             </button>
 
             <!-- 60s Onboarding CTA (wird ausgeblendet nach Abschluss) -->
-            <button type="button" id="onboarding-cta-card" onclick="openOnboardingModal()" class="hidden w-full p-4 rounded-[28px] bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-500 text-white flex items-center justify-between gap-3 shadow-lg border border-white/20 active:scale-[0.98] transition text-left">
+            <button type="button" id="onboarding-cta-card" onclick="openOnboardingModal()" class="hidden w-full p-4 rounded-[28px] accent-bg flex items-center justify-between gap-3 active:scale-[0.98] transition text-left">
                 <div>
-                    <div class="text-[10px] font-extrabold uppercase tracking-[0.18em] text-amber-200">In 60 Sekunden fertig</div>
+                    <div class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-indigo-100">In 60 Sekunden fertig</div>
                     <div class="text-sm font-black mt-0.5">✨ Profil, Ziele & Plan einrichten</div>
-                    <div class="text-[11px] opacity-90">Automatisch Kalorien, Split & 3D-Modell anpassen</div>
                 </div>
                 <span class="px-3 py-1.5 rounded-full bg-white text-slate-950 text-[11px] font-black shrink-0">Start →</span>
             </button>
 
-            <!-- Pro Tages-Dashboard: 4 Fortschrittsringe + Wochen-Streak -->
-            <div class="surface-card p-4 rounded-[28px] border space-y-3">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <div class="text-[10px] font-bold uppercase tracking-wider text-muted">Heute im Überblick</div>
-                        <h2 class="text-sm font-black">Tagesziele & Wochen-Streak</h2>
+            <!-- 1) Hero Workout CTA + Einfach/Pro-Schalter -->
+            <div class="surface-card p-5 rounded-[28px] border space-y-4">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-muted">Heute</span>
+                    <div class="p-0.5 rounded-full surface-soft flex text-[10px] font-extrabold">
+                        <button type="button" id="uimode-simple" onclick="setUiMode('simple')" class="px-2.5 py-1 rounded-full accent-bg">Einfach</button>
+                        <button type="button" id="uimode-pro" onclick="setUiMode('pro')" class="px-2.5 py-1 rounded-full text-muted">Pro</button>
                     </div>
-                    <button type="button" onclick="openNutritionGoalsModal()" aria-label="Ziele anpassen" class="text-[10px] font-bold accent-text">Anpassen</button>
+                </div>
+                <div class="space-y-1">
+                    <h2 class="text-xl font-black tracking-tight leading-tight">Bereit fürs Training?</h2>
+                    <div class="text-xs text-muted font-medium">Nächster Plan: <b id="home-next-wo-name" class="text-current">Push Day (Basis)</b></div>
+                </div>
+                <button type="button" onclick="startNextWorkout()" class="w-full py-3.5 rounded-full accent-bg text-sm font-black active:scale-[0.98] transition">🏋️ Workout starten</button>
+            </div>
+
+            <!-- 2) Einziger Tages-Überblick: Ringe + Wochen-Streak + Schritte -->
+            <div class="surface-card p-4 rounded-[28px] border space-y-3.5">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-black">Tagesziele & Streak</h3>
+                    <button type="button" onclick="openNutritionGoalsModal()" aria-label="Ziele anpassen" class="text-[11px] font-bold accent-text">Anpassen</button>
                 </div>
                 <div id="home-rings-grid" class="grid grid-cols-4 gap-1"></div>
-                <div id="home-week-streak" class="grid grid-cols-7 gap-1 pt-1 border-t border-black/5"></div>
+                <div id="home-week-streak" class="grid grid-cols-7 gap-1 pt-2 border-t border-black/5"></div>
+                <div class="pt-2 border-t border-black/5 space-y-1.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="text-[11px] font-mono font-bold">👟 <span id="home-steps-val">0</span> <span class="text-[10px] font-sans text-muted">/ 8.000 • ~<span id="home-steps-kcal">0</span> kcal</span></div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button type="button" onclick="addSteps(1000)" class="px-2 py-0.5 rounded-full surface-soft text-[10px] font-extrabold">+1k</button>
+                            <button type="button" onclick="addSteps(2500)" class="px-2 py-0.5 rounded-full surface-soft text-[10px] font-extrabold accent-text">+2,5k</button>
+                        </div>
+                    </div>
+                    <div class="w-full h-1.5 rounded-full surface-soft overflow-hidden"><div id="home-steps-bar" class="h-full bg-emerald-500 transition-all" style="width:0%"></div></div>
+                </div>
             </div>
 
-            <!-- Schritte & Aktivität heute -->
-            <div class="surface-card p-3.5 rounded-[26px] border space-y-2">
-                <div class="flex items-center justify-between gap-2">
-                    <div>
-                        <div class="text-[10px] font-bold uppercase tracking-wider text-muted">👟 Schritte heute</div>
-                        <div class="text-sm font-mono font-black"><span id="home-steps-val">0</span> <span class="text-[10px] font-sans text-muted">/ 8.000 • ~<span id="home-steps-kcal">0</span> kcal</span></div>
+            <!-- 3) Eingeklappter Readiness Check-in -->
+            <details class="surface-card rounded-[24px] border overflow-hidden">
+                <summary class="px-4 py-3 flex items-center justify-between cursor-pointer list-none">
+                    <span class="text-xs font-extrabold">🔋 Readiness Check-in</span>
+                    <div class="flex items-center gap-2">
+                        <span id="readiness-score-badge" class="px-2.5 py-0.5 rounded-full surface-soft text-[11px] font-mono font-black accent-text">80%</span>
+                        <span class="text-[10px] text-muted">▾</span>
                     </div>
-                    <div class="flex items-center gap-1 shrink-0">
-                        <button type="button" onclick="addSteps(1000)" class="px-2.5 py-1 rounded-full surface-soft text-[10px] font-extrabold">+1k</button>
-                        <button type="button" onclick="addSteps(2500)" class="px-2.5 py-1 rounded-full accent-bg text-[10px] font-extrabold">+2,5k</button>
+                </summary>
+                <div class="px-4 pb-4 pt-1 space-y-2.5 border-t border-black/5">
+                    <div class="grid grid-cols-3 gap-2 text-[10px] font-bold text-muted">
+                        <label>Schlaf (<span id="rd-sleep-val">8</span>)<input type="range" id="rd-sleep" min="1" max="10" value="8" oninput="updateReadiness()" class="w-full accent-indigo-500 mt-1"></label>
+                        <label>Energie (<span id="rd-energy-val">8</span>)<input type="range" id="rd-energy" min="1" max="10" value="8" oninput="updateReadiness()" class="w-full accent-indigo-500 mt-1"></label>
+                        <label>Frische (<span id="rd-fresh-val">8</span>)<input type="range" id="rd-fresh" min="1" max="10" value="8" oninput="updateReadiness()" class="w-full accent-indigo-500 mt-1"></label>
                     </div>
+                    <div id="readiness-advice" class="text-[11px] font-semibold text-muted">Top-Form heute – perfekter Tag für einen neuen PR!</div>
                 </div>
-                <div class="w-full h-1.5 rounded-full surface-soft overflow-hidden"><div id="home-steps-bar" class="h-full bg-emerald-500 transition-all" style="width:0%"></div></div>
-            </div>
+            </details>
 
-            <!-- Readiness Check-in -->
-            <div class="surface-card p-4 rounded-[28px] border space-y-2.5">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <div class="text-[10px] font-bold uppercase tracking-wider text-muted">Readiness Check-in</div>
-                        <h2 class="text-sm font-black">Wie fit bist du heute?</h2>
-                    </div>
-                    <span id="readiness-score-badge" class="px-3 py-1 rounded-full accent-bg text-xs font-mono font-black">80%</span>
-                </div>
-                <div class="grid grid-cols-3 gap-2 text-[10px] font-bold text-muted">
-                    <label>Schlaf (<span id="rd-sleep-val">8</span>)<input type="range" id="rd-sleep" min="1" max="10" value="8" oninput="updateReadiness()" class="w-full accent-indigo-500 mt-1"></label>
-                    <label>Energie (<span id="rd-energy-val">8</span>)<input type="range" id="rd-energy" min="1" max="10" value="8" oninput="updateReadiness()" class="w-full accent-indigo-500 mt-1"></label>
-                    <label>Frische (<span id="rd-fresh-val">8</span>)<input type="range" id="rd-fresh" min="1" max="10" value="8" oninput="updateReadiness()" class="w-full accent-indigo-500 mt-1"></label>
-                </div>
-                <div id="readiness-advice" class="text-[11px] font-semibold text-muted">Top-Form heute – perfekter Tag für einen neuen PR!</div>
-            </div>
-
-            <!-- Schnellzugriff -->
-            <div class="grid grid-cols-2 gap-3">
-                <button type="button" onclick="switchTab('training')" class="surface-card p-4 rounded-[28px] border text-left space-y-1 active:scale-95 transition">
-                    <div class="text-lg">🏋️</div>
-                    <div class="text-xs font-extrabold">Training & Heatmap</div>
-                    <div class="text-[11px] text-muted"><span id="home-volume-total">0 kg</span> Volumen →</div>
-                </button>
-                <button type="button" onclick="switchTab('nutrition')" class="surface-card p-4 rounded-[28px] border text-left space-y-1 active:scale-95 transition">
-                    <div class="text-lg">🥗</div>
-                    <div class="text-xs font-extrabold">Ernährung & Fasten</div>
-                    <div class="text-[11px] text-muted"><span id="home-kcal-badge">0</span> kcal heute →</div>
-                </button>
-                <button type="button" onclick="switchTab('social')" class="surface-card p-4 rounded-[28px] border text-left space-y-1 active:scale-95 transition">
-                    <div class="text-lg">🤝</div>
-                    <div class="text-xs font-extrabold">Buddy & Gym-Date</div>
-                    <div class="text-[11px] text-muted">Swipe & Match →</div>
-                </button>
-                <button type="button" onclick="switchTab('audio')" class="surface-card p-4 rounded-[28px] border text-left space-y-1 active:scale-95 transition">
-                    <div class="text-lg">🎧</div>
-                    <div class="text-xs font-extrabold">Musik & Beats</div>
-                    <div class="text-[11px] text-muted">Spotify / Apple / MP3 →</div>
-                </button>
-            </div>
-
-            <!-- IRON RUSH Arcade Banner -->
-            <button type="button" onclick="openArcadeGame()" class="w-full p-4 rounded-[28px] bg-gradient-to-r from-indigo-600 via-violet-600 to-rose-500 text-white flex items-center justify-between shadow-lg active:scale-[0.98] transition border border-white/15">
-                <div class="text-left">
-                    <div class="text-[10px] font-extrabold uppercase tracking-[0.18em] text-cyan-200">High-Speed Arena Arcade</div>
-                    <div class="text-base font-black tracking-tight mt-0.5">IRON RUSH ⚡</div>
-                    <div class="text-[11px] opacity-90">Rekord: <span id="home-arcade-best" class="font-mono font-bold">0</span> • 🥤 <span id="home-shakes">0</span> Shakes • Schild-Orbs</div>
-                </div>
-                <div class="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center text-2xl shadow-inner">⚡</div>
-            </button>
-
-            <!-- Schnellstart Workouts -->
-            <div class="surface-card p-4 rounded-[28px] border space-y-3">
-                <div class="flex items-center justify-between gap-2">
-                    <h3 class="text-sm font-black">Schnellstart Workouts</h3>
-                    <div class="flex gap-2">
-                        <button type="button" onclick="openNewWorkoutModal()" class="px-2.5 py-1 rounded-full accent-bg text-[10px] font-extrabold">+ Eigenes</button>
-                        <button type="button" onclick="switchTab('training')" class="text-[11px] font-bold accent-text">Alle →</button>
-                    </div>
-                </div>
-                <div id="home-templates-list" class="space-y-2"></div>
-            </div>
-
-            <!-- Trophäen-Vitrine -->
-            <div class="surface-card p-4 rounded-[28px] border space-y-2.5">
-                <div class="flex items-center justify-between">
-                    <h3 class="text-sm font-black">🏆 Trophäen & Meilensteine</h3>
-                    <span id="trophy-count" class="text-[10px] font-mono font-bold accent-text">0/6</span>
-                </div>
-                <div id="trophy-grid" class="grid grid-cols-3 gap-2 text-center"></div>
-            </div>
-
-            <!-- Quests, XP & Level-System -->
-            <div id="quests-card" class="surface-card p-4 rounded-[28px] border space-y-3"></div>
-
-            <!-- Backup Export / Import + CSV / PDF -->
-            <div class="surface-card p-4 rounded-[28px] border space-y-2.5">
-                <div class="flex items-center justify-between gap-2">
-                    <div>
-                        <div class="text-xs font-black">Daten-Backup & Exporte</div>
-                        <div class="text-[10px] text-muted">JSON-Backup, CSV-Tabellen & PDF-Report</div>
-                    </div>
-                    <div class="flex gap-1.5">
-                        <button type="button" onclick="exportBackup()" class="px-3 py-1.5 rounded-full surface-soft text-[11px] font-bold">Export</button>
-                        <label class="cursor-pointer px-3 py-1.5 rounded-full accent-bg text-[11px] font-bold">Import<input type="file" accept=".json" class="hidden" onchange="importBackup(event)"></label>
-                    </div>
-                </div>
-                <div class="grid grid-cols-3 gap-1.5 text-[10px] font-extrabold">
-                    <button type="button" onclick="exportWorkoutsCsv()" class="py-1.5 rounded-full surface-soft">📊 Training CSV</button>
-                    <button type="button" onclick="exportNutritionCsv()" class="py-1.5 rounded-full surface-soft">🥗 Food CSV</button>
-                    <button type="button" onclick="openPrintableReport()" class="py-1.5 rounded-full surface-soft accent-text">📄 PDF-Report</button>
-                </div>
+            <!-- 4) Ruhige 2-Pill-Navigation zum Profil-Hub -->
+            <div class="grid grid-cols-2 gap-2.5">
+                <button type="button" onclick="openProfileHubModal('progress')" class="surface-card py-3 px-3 rounded-2xl border text-[11px] font-extrabold active:scale-[0.98] transition">🏆 Erfolge & Rush</button>
+                <button type="button" onclick="openProfileHubModal('account')" class="surface-card py-3 px-3 rounded-2xl border text-[11px] font-extrabold accent-text active:scale-[0.98] transition">✨ Account & Pro</button>
             </div>
         </section>
 
@@ -216,7 +154,7 @@
                         <button type="button" onclick="openMobilityFlow()" aria-label="5-Minuten Mobility Flow starten" class="px-2 py-1.5 rounded-full surface-soft text-[10px] font-extrabold accent-text" title="5-Min Mobility Flow">🏃</button>
                     </div>
                 </div>
-                <div id="mesocycle-card" class="surface-card p-4 rounded-[28px] border space-y-2.5"></div>
+                <div id="mesocycle-card" class="pro-only surface-card p-4 rounded-[28px] border space-y-2.5"></div>
                 <div id="training-templates-list" class="space-y-2.5"></div>
             </div>
 
@@ -392,10 +330,10 @@
             </div>
 
             <!-- Übertrainings-Radar & 1-Klick-Deload -->
-            <div id="overtraining-radar-card" class="surface-card p-4 rounded-[28px] border space-y-3"></div>
+            <div id="overtraining-radar-card" class="pro-only surface-card p-4 rounded-[28px] border space-y-3"></div>
 
             <!-- Trainings-Analytics: 12-Wochen-Kalender & Muskel-Balance -->
-            <div id="training-analytics-card" class="surface-card p-4 rounded-[28px] border space-y-3">
+            <div id="training-analytics-card" class="pro-only surface-card p-4 rounded-[28px] border space-y-3">
                 <div class="flex items-center justify-between gap-2">
                     <div>
                         <div class="text-[10px] font-bold uppercase tracking-wider text-muted">Konstanz & Balance</div>
@@ -587,7 +525,7 @@
             </div>
 
             <!-- Selbstkalibrierender TDEE-Rechner (wie MacroFactor) -->
-            <div id="tdee-calibrator-card" class="surface-card p-4 rounded-[28px] border space-y-2.5"></div>
+            <div id="tdee-calibrator-card" class="pro-only surface-card p-4 rounded-[28px] border space-y-2.5"></div>
 
             <div class="surface-card p-3.5 rounded-[26px] border flex items-center justify-between gap-2">
                 <div>
@@ -601,7 +539,7 @@
                 </div>
             </div>
 
-            <div class="surface-card p-4 rounded-[28px] border space-y-2.5">
+            <div class="pro-only surface-card p-4 rounded-[28px] border space-y-2.5">
                 <div class="flex items-center justify-between">
                     <div>
                         <div class="text-[10px] font-bold uppercase text-muted">Intervallfasten</div>
@@ -615,7 +553,7 @@
                 </div>
             </div>
 
-            <div class="surface-card p-4 rounded-[28px] border space-y-2">
+            <div class="pro-only surface-card p-4 rounded-[28px] border space-y-2">
                 <div class="text-sm font-black">💊 Supplements</div>
                 <div class="grid grid-cols-3 gap-2 text-[11px] font-bold">
                     <button type="button" id="sup-creatin" onclick="toggleSupplement('creatin')" class="py-2 rounded-2xl surface-soft">Kreatin 5g</button>
@@ -1558,6 +1496,95 @@
                 <button type="button" onclick="addWeeklyPlanToShoppingList()" class="py-2 rounded-full accent-bg text-[11px] font-extrabold">🛒 Woche einkaufen</button>
             </div>
             <div id="mp-days-list" class="space-y-2"></div>
+        </div>
+    </div>
+
+    <!-- MODAL: PROFIL, ERFOLGE, ACCOUNT & APEX PRO HUB -->
+    <div id="profile-hub-modal" data-modal role="dialog" aria-modal="true" aria-label="Profil, Erfolge und APEX Pro" class="hidden fixed inset-0 z-[105] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="surface-card w-full max-w-sm rounded-[32px] border p-4 space-y-3.5 shadow-2xl max-h-[88vh] overflow-y-auto">
+            <div class="flex items-center justify-between gap-2">
+                <div>
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-muted">Mein Bereich</div>
+                    <h3 class="text-sm font-black">👤 Profil, Erfolge & Pro</h3>
+                </div>
+                <button type="button" onclick="closeModal('profile-hub-modal')" aria-label="Schließen" class="w-7 h-7 rounded-full surface-soft text-xs font-bold shrink-0">✕</button>
+            </div>
+            <div class="grid grid-cols-2 gap-1 p-1 rounded-full surface-soft text-[11px] font-extrabold">
+                <button type="button" id="ph-tab-progress" onclick="switchProfileHubTab('progress')" class="py-1.5 rounded-full accent-bg">🏆 Erfolge & Arcade</button>
+                <button type="button" id="ph-tab-account" onclick="switchProfileHubTab('account')" class="py-1.5 rounded-full text-muted">✨ Account & Pro</button>
+            </div>
+
+            <!-- Panel 1: Erfolge, Quests & IRON RUSH -->
+            <div id="ph-panel-progress" class="space-y-3">
+                <div class="grid grid-cols-2 gap-2 text-center">
+                    <div class="surface-soft p-2.5 rounded-2xl"><div class="text-[10px] text-muted font-bold">Gesamtvolumen</div><div id="home-volume-total" class="text-xs font-mono font-black mt-0.5">0 kg</div></div>
+                    <div class="surface-soft p-2.5 rounded-2xl"><div class="text-[10px] text-muted font-bold">Heute gegessen</div><div class="text-xs font-mono font-black mt-0.5"><span id="home-kcal-badge">0</span> kcal</div></div>
+                </div>
+                <button type="button" onclick="closeModal('profile-hub-modal');openArcadeGame()" class="w-full p-3.5 rounded-[24px] bg-gradient-to-r from-indigo-600 to-violet-600 text-white flex items-center justify-between active:scale-[0.98] transition text-left">
+                    <div>
+                        <div class="text-[9px] font-extrabold uppercase tracking-wider text-indigo-100">Arcade-Spiel</div>
+                        <div class="text-sm font-black">IRON RUSH ⚡</div>
+                        <div class="text-[10px] opacity-90">Rekord: <span id="home-arcade-best" class="font-mono font-bold">0</span> • 🥤 <span id="home-shakes">0</span> Shakes</div>
+                    </div>
+                    <span class="text-xl">⚡</span>
+                </button>
+                <div class="surface-soft p-3 rounded-2xl space-y-2">
+                    <div class="flex items-center justify-between">
+                        <h4 class="text-xs font-black">🏆 Trophäen & Meilensteine</h4>
+                        <span id="trophy-count" class="text-[10px] font-mono font-bold accent-text">0/6</span>
+                    </div>
+                    <div id="trophy-grid" class="grid grid-cols-3 gap-1.5 text-center"></div>
+                </div>
+                <div id="quests-card" class="surface-soft p-3 rounded-2xl space-y-2.5"></div>
+                <div class="surface-soft p-3 rounded-2xl space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <h4 class="text-xs font-black">Schnellstart Workouts</h4>
+                        <button type="button" onclick="closeModal('profile-hub-modal');openNewWorkoutModal()" class="text-[10px] font-bold accent-text">+ Eigenes</button>
+                    </div>
+                    <div id="home-templates-list" class="space-y-1.5"></div>
+                </div>
+            </div>
+
+            <!-- Panel 2: Cloud-Account, APEX Pro & Backups -->
+            <div id="ph-panel-account" class="hidden space-y-3">
+                <div class="surface-soft p-3.5 rounded-2xl space-y-2.5 text-xs">
+                    <div class="text-[10px] font-bold uppercase text-muted">☁️ Account & Cloud-Sync</div>
+                    <button type="button" onclick="handleCloudGoogleSignIn()" class="w-full py-2.5 rounded-full bg-white text-slate-900 border border-slate-200 font-extrabold flex items-center justify-center gap-2"><span>G</span><span>Mit Google anmelden</span></button>
+                    <div class="flex gap-1.5">
+                        <input type="email" id="ph-magic-email" placeholder="E-Mail für Magic-Link..." aria-label="E-Mail für Magic-Link" class="input-field flex-1 rounded-full px-3 py-1.5 text-xs border">
+                        <button type="button" onclick="handleCloudMagicLink()" class="px-3 py-1.5 rounded-full accent-bg text-[10px] font-extrabold shrink-0">Link</button>
+                    </div>
+                    <button type="button" onclick="closeModal('profile-hub-modal');openSettingsModal()" class="w-full py-1.5 rounded-full surface-card border text-[10px] font-bold text-muted">⚙️ Erweiterte Cloud- & KI-Einstellungen</button>
+                </div>
+
+                <div class="surface-soft p-3.5 rounded-2xl border border-indigo-400/35 space-y-2 text-xs">
+                    <div class="flex items-center justify-between">
+                        <span class="font-black">✨ APEX Pro</span>
+                        <span id="pro-plan-badge" class="px-2 py-0.5 rounded-full accent-bg text-[9px] font-black">PRO • Beta</span>
+                    </div>
+                    <ul class="text-[10px] text-muted space-y-1">
+                        <li>✓ <b>Free:</b> Workouts, 3D-Heatmap, 310+ Lebensmittel, Offline</li>
+                        <li>✓ <b>Pro (4,99 €/Mo.):</b> 3D Kraft-Rang, TDEE-Kalibrator, Mesozyklus, KI-Scanner, Cloud-Sync</li>
+                    </ul>
+                    <button type="button" onclick="toggleFounderProPlan()" class="w-full py-1.5 rounded-full surface-card border text-[10px] font-extrabold accent-text">Free / Pro Vorschau umschalten</button>
+                </div>
+
+                <div class="surface-soft p-3.5 rounded-2xl space-y-2 text-xs">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-black">Daten-Backup & Exporte</span>
+                        <div class="flex gap-1">
+                            <button type="button" onclick="exportBackup()" class="px-2.5 py-1 rounded-full surface-card border text-[10px] font-bold">Export</button>
+                            <label class="cursor-pointer px-2.5 py-1 rounded-full accent-bg text-[10px] font-bold">Import<input type="file" accept=".json" class="hidden" onchange="importBackup(event)"></label>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-1 text-[10px] font-extrabold">
+                        <button type="button" onclick="exportWorkoutsCsv()" class="py-1.5 rounded-full surface-card border">📊 Training</button>
+                        <button type="button" onclick="exportNutritionCsv()" class="py-1.5 rounded-full surface-card border">🥗 Food</button>
+                        <button type="button" onclick="openPrintableReport()" class="py-1.5 rounded-full surface-card border accent-text">📄 PDF</button>
+                    </div>
+                </div>
+                <a href="./landing.html" target="_blank" rel="noopener" class="block text-center text-[10px] font-bold text-muted underline">Produktseite &amp; Preise ansehen</a>
+            </div>
         </div>
     </div>
 
