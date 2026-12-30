@@ -163,9 +163,9 @@ function updateMediaSession() {
   try {
     if (typeof MediaMetadata !== 'undefined') {
       navigator.mediaSession.metadata = new MediaMetadata({
-        title: playbackState.title || 'APEX GYM Audio',
+        title: playbackState.title || 'APEX LIFE Audio',
         artist: playbackState.artist || 'APEX Music Studio',
-        album: 'APEX GYM Focus Mode',
+        album: 'APEX LIFE Focus Mode',
         artwork: playbackState.artworkUrl
           ? [{ src: playbackState.artworkUrl, sizes: '300x300', type: 'image/jpeg' }]
           : []
@@ -746,7 +746,7 @@ export function initSpotifyWebPlaybackSDK() {
       return;
     }
     spotifySdkPlayer = new window.Spotify.Player({
-      name: 'APEX GYM Focus Player',
+      name: 'APEX LIFE Focus Player',
       getOAuthToken: (cb) => {
         refreshSpotifyTokenIfNeeded().then(() => cb(integrations.music?.spotifyAccessToken || ''));
       },
@@ -760,7 +760,7 @@ export function initSpotifyWebPlaybackSDK() {
           body: JSON.stringify({ device_ids: [device_id], play: false })
         });
       } catch {}
-      toastFn('🎧 APEX GYM Focus Player bereit in Spotify!');
+      toastFn('🎧 APEX LIFE Focus Player bereit in Spotify!');
     });
     spotifySdkPlayer.addListener('player_state_changed', (st) => {
       if (!st?.track_window?.current_track) return;
@@ -879,7 +879,7 @@ export async function connectAppleMusicKit() {
     const MK = await loadMusicKitScript();
     appleMusicInstance = await MK.configure({
       developerToken: devToken,
-      app: { name: 'APEX GYM', build: '13.0' }
+      app: { name: 'APEX LIFE', build: '18.0' }
     });
     const userToken = await appleMusicInstance.authorize();
     saveIntegrations({ music: { appleUserToken: userToken || 'authorized' } });

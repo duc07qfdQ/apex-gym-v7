@@ -229,7 +229,7 @@ export function renderWrappedCanvasPng(period = wrappedPeriod) {
   ctx.textAlign = 'center';
   ctx.fillStyle = 'rgba(226,232,240,0.55)';
   ctx.font = '700 24px ui-monospace, monospace';
-  ctx.fillText('duc07qfdq.github.io/apex-gym-v7 • APEX GYM', W / 2, 1858);
+  ctx.fillText('duc07qfdq.github.io/apex-gym-v7 • APEX LIFE', W / 2, 1858);
 
   const dataUrl = canvas.toDataURL('image/png');
   return { dataUrl, stats };
@@ -278,7 +278,7 @@ export async function shareWrappedStoryCard() {
     const blob = await (await fetch(lastWrappedDataUrl)).blob();
     const file = new File([blob], `apex-wrapped-${wrappedPeriod}.png`, { type: 'image/png' });
     if (navigator.canShare?.({ files: [file] })) {
-      await navigator.share({ title: 'APEX GYM Wrapped', files: [file] });
+      await navigator.share({ title: 'APEX LIFE Wrapped', files: [file] });
       toastFn('📤 Wrapped Story geteilt!');
       return;
     }

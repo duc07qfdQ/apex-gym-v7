@@ -240,10 +240,10 @@ export async function shareChallengeById(id) {
   const myScore = computeMyChallengeScore(ch);
   const code = encodeChallengeCode(ch);
   const url = buildShareUrl(code);
-  const msg = `🥊 1-vs-1 Challenge in APEX GYM: ${meta.label}! Ich stehe aktuell bei ${myScore.toLocaleString('de-DE')} ${meta.unit}. Schlägst du mich?\n${url}`;
+  const msg = `🥊 1-vs-1 Challenge in APEX LIFE: ${meta.label}! Ich stehe aktuell bei ${myScore.toLocaleString('de-DE')} ${meta.unit}. Schlägst du mich?\n${url}`;
   try {
     if (typeof navigator !== 'undefined' && navigator.share) {
-      await navigator.share({ title: `APEX GYM Duell: ${meta.label}`, text: msg, url });
+      await navigator.share({ title: `APEX LIFE Duell: ${meta.label}`, text: msg, url });
       return;
     }
   } catch {}

@@ -1,6 +1,6 @@
-# APEX GYM — Modular Offline-First PWA (v6)
+# APEX LIFE — Modular Offline-First Life-Quality PWA (v18)
 
-All-in-One Fitness-, Trainings-, Ernährungs-, Social- & **echte medizinische 3D-Muskel-Heatmap-App**, gebaut mit **Vite**, **Tailwind CSS v4**, **Three.js**, **BodyParts3D GLB**, **Lucide**, **html5-qrcode**, **Supabase** (optional) und **vite-plugin-pwa**.
+All-in-One Life-Quality-, Fitness-, Trainings-, Ernährungs-, Social- & **echte medizinische 3D-Muskel-Heatmap-App** mit **Social-Media-Bewusstsein, Side-Quest-Engine & Smart-Tagesplaner**, gebaut mit **Vite**, **Tailwind CSS v4**, **Three.js**, **BodyParts3D GLB**, **Lucide**, **html5-qrcode**, **Supabase** (optional) und **vite-plugin-pwa**.
 
 ## Schnellstart
 

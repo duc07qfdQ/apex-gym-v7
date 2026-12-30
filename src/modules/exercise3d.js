@@ -106,16 +106,16 @@ function computeVertexSkinning(rawId, x, y) {
     const lat = smoothstep(0.145, 0.205, Math.abs(x));
     return normalizeWeights([[BONE_IDX.chest, 1 - lat * 0.5], [sB, lat * 0.5]]);
   }
-  if (FOOT_RE.test(id)) {
+  if (FOOT_RE.test(id) || (y < 0.16 && Math.abs(x) < 0.24)) {
     return normalizeWeights([[isLeft ? BONE_IDX.ankleL : BONE_IDX.ankleR, 1]]);
   }
-  if (SHIN_RE.test(id)) {
+  if (SHIN_RE.test(id) || (y < 0.49 && Math.abs(x) < 0.24)) {
     const kB = isLeft ? BONE_IDX.kneeL : BONE_IDX.kneeR;
     const aB = isLeft ? BONE_IDX.ankleL : BONE_IDX.ankleR;
     const t = smoothstep(0.24, 0.08, y);
     return normalizeWeights([[kB, 1 - t * 0.78], [aB, t * 0.78]]);
   }
-  if (THIGH_RE.test(id)) {
+  if (THIGH_RE.test(id) || (y < 0.84 && Math.abs(x) < 0.22)) {
     const hB = isLeft ? BONE_IDX.hipL : BONE_IDX.hipR;
     const kB = isLeft ? BONE_IDX.kneeL : BONE_IDX.kneeR;
     const t = smoothstep(0.56, 0.40, y);
@@ -500,21 +500,22 @@ function buildCommercialCableTower(m, towerZ, topPulleyY = 2.08, hasSeat = true)
 
 function buildCommercialBench(m, incline = false) {
   const g = new THREE.Group();
-  const base = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.05, 1.32), m.steel);
-  base.position.set(0, 0.025, -0.05);
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.05, 1.02), m.steel);
+  base.position.set(0, 0.025, -0.27);
   base.castShadow = true;
   g.add(base);
-  [-0.58, 0.42].forEach((z) => {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.42, 0.068), m.steel);
-    leg.position.set(0, 0.22, z);
+  [-0.68, 0.10].forEach((z) => {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.068, incline && z < 0 ? 0.58 : 0.42, 0.068), m.steel);
+    leg.position.set(0, incline && z < 0 ? 0.30 : 0.22, z);
     g.add(leg);
     const foot = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.045, 0.09), m.rubber);
     foot.position.set(0, 0.023, z);
     g.add(foot);
   });
-  const padMesh = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.075, 1.24), m.pad);
-  padMesh.position.set(0, incline ? 0.56 : 0.44, incline ? -0.18 : -0.05);
+  const padMesh = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.072, incline ? 0.90 : 0.98), m.pad);
+  padMesh.position.set(0, incline ? 0.57 : 0.44, incline ? -0.22 : -0.29);
   if (incline) padMesh.rotation.x = 0.44;
+  padMesh.userData.collider = true;
   padMesh.castShadow = true;
   padMesh.receiveShadow = true;
   g.add(padMesh);
@@ -692,9 +693,33 @@ const _vR = new THREE.Vector3();
 const _mid = new THREE.Vector3();
 const _dir = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0);
+const _ikPos = new THREE.Vector3();
+
+// Binärsuche über knee.rotation.x, damit der Fuß sauber am Boden (targetY ≈ 0.085) steht.
+function plantFoot(athlete, side, targetY = 0.085) {
+  const hip = side === 'L' ? athlete.b.hipL : athlete.b.hipR;
+  const knee = side === 'L' ? athlete.b.kneeL : athlete.b.kneeR;
+  const ankle = side === 'L' ? athlete.b.ankleL : athlete.b.ankleR;
+  let lo = 0.25;
+  let hi = 2.35;
+  athlete.root.updateMatrixWorld(true);
+  for (let i = 0; i < 18; i++) {
+    const mid = (lo + hi) * 0.5;
+    knee.rotation.x = mid;
+    hip.updateMatrixWorld(true);
+    ankle.getWorldPosition(_ikPos);
+    if (_ikPos.y < targetY) lo = mid;
+    else hi = mid;
+  }
+  knee.rotation.x = (lo + hi) * 0.5;
+  // Fußgelenk flach zum Boden ausrichten
+  ankle.rotation.x = -(athlete.b.pelvis.rotation.x + hip.rotation.x + knee.rotation.x) - 0.14;
+  hip.updateMatrixWorld(true);
+}
 
 function applyPose(athlete, equip, rigId, rawPhase01) {
   resetBonesToBind(athlete);
+  athlete.root.position.y = 0;
   const { b } = athlete;
   const w = 0.5 - 0.5 * Math.cos(rawPhase01 * Math.PI * 2);
 
@@ -762,10 +787,13 @@ function applyPose(athlete, equip, rigId, rawPhase01) {
     case 'dumbbell_fly':
     case 'skullcrusher': {
       const inc = rigId === 'incline_press' ? 0.44 : 0;
-      b.pelvis.position.set(0, 0.56, 0.16);
+      b.pelvis.position.set(0, inc ? 0.54 : 0.57, inc ? 0.24 : 0.19);
       b.pelvis.rotation.x = -Math.PI / 2 + inc;
-      b.hipL.rotation.x = Math.PI / 2 - inc - 0.85; b.hipR.rotation.x = Math.PI / 2 - inc - 0.85;
-      b.kneeL.rotation.x = 1.25; b.kneeR.rotation.x = 1.25;
+      // Hüft-Abduktion + leicht nach vorn geführte Oberschenkel -> kein Clipping mit der Bank
+      b.hipL.rotation.set(Math.PI / 2 - inc - 1.08, 0, -0.40);
+      b.hipR.rotation.set(Math.PI / 2 - inc - 1.08, 0, 0.40);
+      plantFoot(athlete, 'L', 0.085);
+      plantFoot(athlete, 'R', 0.085);
       if (rigId === 'dumbbell_fly') {
         const open = lerp(0.18, 1.15, w);
         b.shoulderL.rotation.set(-1.45, 0, -open); b.shoulderR.rotation.set(-1.45, 0, open);
@@ -917,10 +945,12 @@ function applyPose(athlete, equip, rigId, rawPhase01) {
       break;
     }
     case 'hip_thrust': {
-      b.pelvis.position.set(0, lerp(0.26, 0.56, w), 0.16);
+      b.pelvis.position.set(0, lerp(0.28, 0.56, w), 0.16);
       b.pelvis.rotation.x = lerp(-0.98, -1.48, w);
-      b.hipL.rotation.x = lerp(-0.1, 0.9, w); b.hipR.rotation.x = lerp(-0.1, 0.9, w);
-      b.kneeL.rotation.x = 1.4; b.kneeR.rotation.x = 1.4;
+      b.hipL.rotation.set(lerp(0.1, 0.9, w), 0, -0.22);
+      b.hipR.rotation.set(lerp(0.1, 0.9, w), 0, 0.22);
+      plantFoot(athlete, 'L', 0.085);
+      plantFoot(athlete, 'R', 0.085);
       break;
     }
     case 'leg_extension': {
@@ -942,6 +972,15 @@ function applyPose(athlete, equip, rigId, rawPhase01) {
   }
 
   athlete.root.updateMatrixWorld(true);
+
+  // Generischer Ground-Lock: hebt die Figur nur an, falls ein Fuß unter Bodenhöhe sinkt (nie absenken!)
+  b.ankleL.getWorldPosition(_vL);
+  b.ankleR.getWorldPosition(_vR);
+  const minAnkleY = Math.min(_vL.y, _vR.y);
+  if (minAnkleY < 0.075) {
+    athlete.root.position.y += 0.075 - minAnkleY;
+    athlete.root.updateMatrixWorld(true);
+  }
 
   if (equip.parts.bar || equip.parts.cable) {
     b.wristL.getWorldPosition(_vL);
@@ -1007,6 +1046,72 @@ function computeCombinedFramingBox(athlete, equip, rigId) {
 
 export function getExercise3DRig(rigId = 'bench_press') {
   return rigId;
+}
+
+// Reiner Skelett-Sampler (ohne GLB/Canvas) für automatische Kollisions- & Boden-Tests in Node
+export function sampleRigJointPositions(rigId = 'bench_press', phases = [0, 0.25, 0.5, 0.75]) {
+  const bones = BONE_DEF.map((d) => {
+    const bn = new THREE.Bone();
+    bn.name = d.name;
+    bn.position.set(d.pos[0], d.pos[1], d.pos[2]);
+    return bn;
+  });
+  BONE_DEF.forEach((d, i) => {
+    if (d.parent >= 0) bones[d.parent].add(bones[i]);
+  });
+  const b = Object.fromEntries(bones.map((bn) => [bn.name, bn]));
+  const root = new THREE.Group();
+  root.add(bones[0]);
+  const stub = { bones, b, root, dynamicMats: [] };
+  const equip = buildStudioEquipment(rigId, stub);
+  root.updateMatrixWorld(true);
+  equip.group.updateMatrixWorld(true);
+
+  const colliders = [];
+  equip.group.traverse((obj) => {
+    if (obj.isMesh && obj.userData?.collider && obj.geometry?.parameters) {
+      colliders.push(obj);
+    }
+  });
+
+  const testColliderHit = (worldPt, radius = 0.06) => {
+    for (const mesh of colliders) {
+      const p = mesh.geometry.parameters;
+      const hx = (p.width || 0) * 0.5 + radius;
+      const hy = (p.height || 0) * 0.5 + radius;
+      const hz = (p.depth || 0) * 0.5 + radius;
+      const local = mesh.worldToLocal(worldPt.clone());
+      if (Math.abs(local.x) < hx && Math.abs(local.y) < hy && Math.abs(local.z) < hz) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  const wp = (bn) => {
+    const v = new THREE.Vector3();
+    bn.getWorldPosition(v);
+    return v;
+  };
+
+  const samples = phases.map((ph) => {
+    applyPose(stub, equip, rigId, ph);
+    const joints = {
+      pelvis: wp(b.pelvis),
+      hipL: wp(b.hipL), kneeL: wp(b.kneeL), ankleL: wp(b.ankleL),
+      hipR: wp(b.hipR), kneeR: wp(b.kneeR), ankleR: wp(b.ankleR)
+    };
+    const hits = [];
+    [['hipL', 'kneeL'], ['kneeL', 'ankleL'], ['hipR', 'kneeR'], ['kneeR', 'ankleR']].forEach(([aKey, bKey]) => {
+      for (const t of [0.35, 0.55, 0.75, 1.0]) {
+        const pt = new THREE.Vector3().lerpVectors(joints[aKey], joints[bKey], t);
+        if (testColliderHit(pt, 0.06)) hits.push({ seg: `${aKey}->${bKey}`, t, pt: pt.toArray() });
+      }
+    });
+    return { phase: ph, joints: Object.fromEntries(Object.entries(joints).map(([k, v]) => [k, v.toArray()])), colliderHits: hits };
+  });
+
+  return { rigId, colliderCount: colliders.length, samples };
 }
 
 export function disposeExercise3DViewer() {

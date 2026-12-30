@@ -324,7 +324,7 @@ export function openMatchedProfileByIdx(idx) {
       handle: `@${String(m.name || 'athlete').toLowerCase().replace(/[^a-z0-9]/g, '')}`,
       gym: m.gym || 'Gym',
       palette: m.palette || ['#6366F1', '#EC4899'],
-      bio: 'Dein Match in APEX GYM — schreibt euch direkt im Chat!',
+      bio: 'Dein Match in APEX LIFE — schreibt euch direkt im Chat!',
       interests: ['Musik', 'Kaffee'],
       exercises: [],
       posts: [],

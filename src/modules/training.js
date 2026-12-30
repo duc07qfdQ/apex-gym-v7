@@ -61,7 +61,7 @@ let nwBuilderSets = [
 let exLibCategoryFilter = 'all';
 let historyQuery = '';
 let historyFilter = 'all'; // 'all' | '7d' | '30d' | 'prs'
-const DEFAULT_DOC_TITLE = 'APEX GYM — Complete Master Edition';
+const DEFAULT_DOC_TITLE = 'APEX LIFE — Fitness, Fokus & Lebenszeit';
 
 function syncLockScreenRestTitle(secElapsed, targetSec, exName, active = true) {
   if (typeof document === 'undefined') return;
@@ -1879,10 +1879,10 @@ function fireRestDoneNotification(sec) {
       const body = `${sec}s Pause vorbei – nächster Satz!`;
       if (typeof navigator !== 'undefined' && navigator.serviceWorker?.ready) {
         navigator.serviceWorker.ready
-          .then((reg) => reg.showNotification('APEX GYM ⏱️', { body, tag: 'apex-rest-timer', renotify: true, vibrate: [90, 40, 90] }))
-          .catch(() => { try { new Notification('APEX GYM ⏱️', { body }); } catch {} });
+          .then((reg) => reg.showNotification('APEX LIFE ⏱️', { body, tag: 'apex-rest-timer', renotify: true, vibrate: [90, 40, 90] }))
+          .catch(() => { try { new Notification('APEX LIFE ⏱️', { body }); } catch {} });
       } else {
-        new Notification('APEX GYM ⏱️', { body });
+        new Notification('APEX LIFE ⏱️', { body });
       }
     }
   } catch {}

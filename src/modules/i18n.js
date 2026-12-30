@@ -11,6 +11,7 @@ export const SUPPORTED_LANGUAGES = [
 export const TRANSLATIONS = {
   de: {
     'nav.home': 'Home',
+    'nav.life': 'Life',
     'nav.training': 'Training',
     'nav.food': 'Ernährung',
     'nav.analytics': '3D-Analyse',
@@ -142,6 +143,7 @@ export const TRANSLATIONS = {
   },
   en: {
     'nav.home': 'Home',
+    'nav.life': 'Life',
     'nav.training': 'Training',
     'nav.food': 'Nutrition',
     'nav.analytics': '3D Scan',
@@ -273,6 +275,7 @@ export const TRANSLATIONS = {
   },
   es: {
     'nav.home': 'Inicio',
+    'nav.life': 'Vida',
     'nav.training': 'Entreno',
     'nav.food': 'Dieta',
     'nav.analytics': 'Análisis 3D',
@@ -404,6 +407,7 @@ export const TRANSLATIONS = {
   },
   fr: {
     'nav.home': 'Accueil',
+    'nav.life': 'Vie',
     'nav.training': 'Training',
     'nav.food': 'Nutrition',
     'nav.analytics': 'Analyse 3D',

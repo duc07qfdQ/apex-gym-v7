@@ -197,6 +197,7 @@ export function createDefaultState() {
     },
     matches: [],
     challenges: [],
+    life: { v: 1, onboarded: false, baselineMin: null, limitMin: 60, age: null, prefCats: [], screenLogs: {}, questLog: [], activeQuest: null, rerolls: {}, dayPlans: {}, wakeTime: '07:00', sleepTime: '23:00', badges: [] },
     updatedAt: 0
   };
 }
@@ -465,6 +466,25 @@ export function migrateStateShape() {
   }
   if (!state.readiness || typeof state.readiness !== 'object') {
     state.readiness = { sleep: 8, energy: 8, fresh: 8 };
+  }
+  const lv = state.life;
+  if (!lv || typeof lv !== 'object') {
+    state.life = { v: 1, onboarded: false, baselineMin: null, limitMin: 60, age: null, prefCats: [], screenLogs: {}, questLog: [], activeQuest: null, rerolls: {}, dayPlans: {}, wakeTime: '07:00', sleepTime: '23:00', badges: [] };
+  } else {
+    lv.v = 1;
+    if (typeof lv.onboarded !== 'boolean') lv.onboarded = false;
+    if (lv.baselineMin !== null && !Number.isFinite(Number(lv.baselineMin))) lv.baselineMin = null;
+    if (!Number.isFinite(Number(lv.limitMin)) || Number(lv.limitMin) < 1) lv.limitMin = 60;
+    if (lv.age !== null && !Number.isFinite(Number(lv.age))) lv.age = null;
+    if (!Array.isArray(lv.prefCats)) lv.prefCats = [];
+    if (!lv.screenLogs || typeof lv.screenLogs !== 'object' || Array.isArray(lv.screenLogs)) lv.screenLogs = {};
+    if (!Array.isArray(lv.questLog)) lv.questLog = [];
+    if (lv.activeQuest && (typeof lv.activeQuest !== 'object' || !lv.activeQuest.id)) lv.activeQuest = null;
+    if (!lv.rerolls || typeof lv.rerolls !== 'object' || Array.isArray(lv.rerolls)) lv.rerolls = {};
+    if (!lv.dayPlans || typeof lv.dayPlans !== 'object' || Array.isArray(lv.dayPlans)) lv.dayPlans = {};
+    if (typeof lv.wakeTime !== 'string' || !/^\d{2}:\d{2}$/.test(lv.wakeTime)) lv.wakeTime = '07:00';
+    if (typeof lv.sleepTime !== 'string' || !/^\d{2}:\d{2}$/.test(lv.sleepTime)) lv.sleepTime = '23:00';
+    if (!Array.isArray(lv.badges)) lv.badges = [];
   }
   if (typeof state.updatedAt !== 'number') state.updatedAt = 0;
 

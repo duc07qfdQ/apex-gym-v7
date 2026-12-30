@@ -6,11 +6,11 @@
     <meta name="theme-color" content="#060812">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="APEX GYM">
+    <meta name="apple-mobile-web-app-title" content="APEX LIFE">
     <link rel="icon" type="image/svg+xml" href="./icon.svg">
     <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png">
     <script>window.__apexDeferredInstall=null;window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__apexDeferredInstall=e;});</script>
-    <title>APEX GYM — Complete Master Edition</title>
+    <title>APEX LIFE — Fitness, Fokus & Lebenszeit</title>
 </head>
 <body class="min-h-screen pb-28">
 
@@ -21,13 +21,13 @@
         <!-- TOP HEADER -->
         <header class="top-bar sticky top-0 z-30 px-4 py-3 backdrop-blur-xl bg-white/85 border-b border-slate-200/70 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-9 h-9 rounded-2xl accent-bg font-black text-xs flex items-center justify-center shadow-sm tracking-wider shrink-0">AG</div>
+                <div class="w-9 h-9 rounded-2xl accent-bg font-black text-xs flex items-center justify-center shadow-sm tracking-wider shrink-0">AL</div>
                 <div class="min-w-0">
                     <div class="flex items-center gap-1.5">
-                        <span class="text-sm font-black tracking-tight leading-none">APEX GYM</span>
+                        <span class="text-sm font-black tracking-tight leading-none">APEX LIFE</span>
                         <span id="offline-pill" class="hidden px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-500 text-[9px] font-extrabold">Offline</span>
                     </div>
-                    <div class="text-[10px] text-muted font-semibold mt-0.5 truncate">🔥 <span id="header-streak">1</span> Tage • <span id="header-workouts">0</span> Workouts</div>
+                    <div class="text-[10px] text-muted font-semibold mt-0.5 whitespace-nowrap">🔥 <span id="header-streak">1</span>T • <span id="header-workouts">0</span> WO</div>
                 </div>
             </div>
             <div class="flex items-center gap-1 shrink-0">
@@ -58,7 +58,7 @@
             <button type="button" id="pwa-install-banner" onclick="triggerPwaInstall()" class="hidden w-full p-3.5 rounded-[24px] bg-emerald-600 text-white flex items-center justify-between gap-2 shadow-sm active:scale-[0.98] transition text-left">
                 <div>
                     <div class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-100">Als echte App nutzen</div>
-                    <div class="text-xs font-black">📲 APEX GYM auf dem Handy installieren</div>
+                    <div class="text-xs font-black">📲 APEX LIFE auf dem Handy installieren</div>
                 </div>
                 <span class="px-3 py-1 rounded-full bg-white text-emerald-900 text-[11px] font-black shrink-0">Installieren</span>
             </button>
@@ -90,6 +90,9 @@
                     <button type="button" onclick="openAutopilotModal()" data-i18n="home.autopilot" class="w-full py-2.5 rounded-full surface-soft border text-xs font-extrabold accent-text active:scale-[0.98] transition">🤖 Smart Session Autopilot</button>
                 </div>
             </div>
+
+            <!-- 1b) Kompakte Life-Quality-Karte -->
+            <div id="life-home-card"></div>
 
             <!-- 2) Einziger Tages-Überblick: Ringe + Wochen-Streak + Schritte -->
             <div class="surface-card p-4 rounded-[28px] border space-y-3.5">
@@ -130,22 +133,27 @@
                 </div>
             </details>
 
-            <!-- 3 Kern-Säulen Schnellzugriff -->
-            <div class="grid grid-cols-3 gap-2">
-                <button type="button" onclick="switchTab('training')" class="surface-card p-3 rounded-[22px] border text-center space-y-1 active:scale-95 transition">
+            <!-- 4 Kern-Säulen Schnellzugriff -->
+            <div class="grid grid-cols-4 gap-2">
+                <button type="button" onclick="switchTab('life')" class="surface-card p-2.5 rounded-[22px] border text-center space-y-1 active:scale-95 transition">
+                    <div class="text-lg leading-none">🌿</div>
+                    <div class="text-[11px] font-black accent-text">Life</div>
+                    <div class="text-[9px] text-muted">Lebenszeit</div>
+                </button>
+                <button type="button" onclick="switchTab('training')" class="surface-card p-2.5 rounded-[22px] border text-center space-y-1 active:scale-95 transition">
                     <div class="text-lg leading-none">🏋️</div>
                     <div class="text-[11px] font-black">Training</div>
-                    <div class="text-[9px] text-muted">170+ Übungen</div>
+                    <div class="text-[9px] text-muted">170+ Üb.</div>
                 </button>
-                <button type="button" onclick="switchTab('nutrition')" class="surface-card p-3 rounded-[22px] border text-center space-y-1 active:scale-95 transition">
+                <button type="button" onclick="switchTab('nutrition')" class="surface-card p-2.5 rounded-[22px] border text-center space-y-1 active:scale-95 transition">
                     <div class="text-lg leading-none">🥗</div>
                     <div class="text-[11px] font-black">Ernährung</div>
                     <div class="text-[9px] text-muted">465+ & OFF</div>
                 </button>
-                <button type="button" onclick="switchTab('analytics')" class="surface-card p-3 rounded-[22px] border text-center space-y-1 active:scale-95 transition">
+                <button type="button" onclick="switchTab('analytics')" class="surface-card p-2.5 rounded-[22px] border text-center space-y-1 active:scale-95 transition">
                     <div class="text-lg leading-none">🧬</div>
-                    <div class="text-[11px] font-black accent-text">3D-Analyse</div>
-                    <div class="text-[9px] text-muted">Heatmap & PRs</div>
+                    <div class="text-[11px] font-black">3D-Scan</div>
+                    <div class="text-[9px] text-muted">Heatmap</div>
                 </button>
             </div>
 
@@ -163,6 +171,13 @@
                 <button type="button" onclick="openLegalModal('privacy')" class="underline hover:opacity-80">DSGVO-Datenschutz</button>
                 <span>•</span>
                 <button type="button" onclick="clearAppCacheOnly()" class="underline hover:opacity-80">Cache leeren</button>
+            </div>
+        </section>
+
+        <!-- TAB 1b: LIFE (Lebenszeit, Side Quests & Tagesplaner) -->
+        <section id="tab-life" class="tab-content hidden px-4 pt-4 space-y-4">
+            <div id="life-root" class="space-y-4">
+                <div class="surface-card p-5 rounded-[28px] border text-center text-xs text-muted font-bold">Lade Life…</div>
             </div>
         </section>
 
@@ -1037,13 +1052,14 @@
             </div>
         </div>
 
-        <!-- BOTTOM NAV: Kern-Säulen hervorgehoben, Musik/Buddies/Spiel unter Extras -->
-        <nav aria-label="Hauptnavigation" class="bottom-nav fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-[420px] z-30 backdrop-blur-xl bg-white/88 border border-slate-200/80 shadow-2xl rounded-[28px] px-2 py-2 grid grid-cols-5 gap-1">
-            <button type="button" id="nav-home" onclick="switchTab('home')" class="nav-btn active-nav flex flex-col items-center py-1.5 rounded-2xl text-[10px] font-bold transition"><i data-lucide="home" class="w-4 h-4"></i><span data-i18n="nav.home">Home</span></button>
-            <button type="button" id="nav-training" onclick="switchTab('training')" class="nav-btn text-muted flex flex-col items-center py-1.5 rounded-2xl text-[10px] font-bold transition"><i data-lucide="dumbbell" class="w-4 h-4"></i><span data-i18n="nav.training">Training</span></button>
-            <button type="button" id="nav-nutrition" onclick="switchTab('nutrition')" class="nav-btn text-muted flex flex-col items-center py-1.5 rounded-2xl text-[10px] font-bold transition"><i data-lucide="apple" class="w-4 h-4"></i><span data-i18n="nav.food">Ernährung</span></button>
-            <button type="button" id="nav-analytics" onclick="switchTab('analytics')" class="nav-btn text-muted flex flex-col items-center py-1.5 rounded-2xl text-[10px] font-bold transition"><i data-lucide="activity" class="w-4 h-4"></i><span data-i18n="nav.analytics">3D-Analyse</span></button>
-            <button type="button" id="nav-extras" onclick="switchTab('extras')" class="nav-btn text-muted flex flex-col items-center py-1.5 rounded-2xl text-[10px] font-bold transition"><i data-lucide="sparkles" class="w-4 h-4"></i><span data-i18n="nav.extras">Extras</span></button>
+        <!-- BOTTOM NAV: 6 Bereiche (inkl. Life) -->
+        <nav aria-label="Hauptnavigation" class="bottom-nav fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-1rem)] max-w-[432px] z-30 backdrop-blur-xl bg-white/88 border border-slate-200/80 shadow-2xl rounded-[28px] px-1.5 py-2 grid grid-cols-6 gap-0.5">
+            <button type="button" id="nav-home" onclick="switchTab('home')" class="nav-btn active-nav flex flex-col items-center py-1.5 px-0.5 rounded-2xl text-[9px] font-bold transition min-w-0"><i data-lucide="home" class="w-4 h-4 shrink-0"></i><span data-i18n="nav.home" class="truncate max-w-full">Home</span></button>
+            <button type="button" id="nav-life" onclick="switchTab('life')" class="nav-btn text-muted flex flex-col items-center py-1.5 px-0.5 rounded-2xl text-[9px] font-bold transition min-w-0"><i data-lucide="hourglass" class="w-4 h-4 shrink-0"></i><span data-i18n="nav.life" class="truncate max-w-full">Life</span></button>
+            <button type="button" id="nav-training" onclick="switchTab('training')" class="nav-btn text-muted flex flex-col items-center py-1.5 px-0.5 rounded-2xl text-[9px] font-bold transition min-w-0"><i data-lucide="dumbbell" class="w-4 h-4 shrink-0"></i><span data-i18n="nav.training" class="truncate max-w-full">Training</span></button>
+            <button type="button" id="nav-nutrition" onclick="switchTab('nutrition')" class="nav-btn text-muted flex flex-col items-center py-1.5 px-0.5 rounded-2xl text-[9px] font-bold transition min-w-0"><i data-lucide="apple" class="w-4 h-4 shrink-0"></i><span data-i18n="nav.food" class="truncate max-w-full">Ernährung</span></button>
+            <button type="button" id="nav-analytics" onclick="switchTab('analytics')" class="nav-btn text-muted flex flex-col items-center py-1.5 px-0.5 rounded-2xl text-[9px] font-bold transition min-w-0"><i data-lucide="activity" class="w-4 h-4 shrink-0"></i><span data-i18n="nav.analytics" class="truncate max-w-full">3D-Analyse</span></button>
+            <button type="button" id="nav-extras" onclick="switchTab('extras')" class="nav-btn text-muted flex flex-col items-center py-1.5 px-0.5 rounded-2xl text-[9px] font-bold transition min-w-0"><i data-lucide="sparkles" class="w-4 h-4 shrink-0"></i><span data-i18n="nav.extras" class="truncate max-w-full">Extras</span></button>
         </nav>
     </div>
 
@@ -1810,7 +1826,7 @@
             <div class="flex items-center justify-between gap-2">
                 <div>
                     <div class="text-[10px] font-bold uppercase tracking-wider accent-text">60-Sekunden-Setup</div>
-                    <h3 class="text-base font-black">Willkommen bei APEX GYM</h3>
+                    <h3 class="text-base font-black">Willkommen bei APEX LIFE</h3>
                 </div>
                 <button type="button" onclick="skipOnboarding()" class="text-[11px] font-bold text-muted">Später</button>
             </div>
@@ -2384,6 +2400,21 @@
             </div>
             <div id="lockscreen-preview-body"></div>
         </div>
+    </div>
+
+    <!-- MODAL: LIFE BOTTOM-SHEET (Onboarding, Langeweile, Block-Editor) -->
+    <div id="life-sheet-modal" data-modal role="dialog" aria-modal="true" aria-label="APEX LIFE Sheet" class="hidden fixed inset-0 z-[106] bg-black/70 backdrop-blur-md flex items-end justify-center">
+        <div id="life-sheet-body" class="surface-card w-full max-w-md rounded-t-[32px] p-5 max-h-[88vh] overflow-y-auto border-t"></div>
+    </div>
+
+    <!-- MODAL: LIFE QUEST TIMER (Vollbild) -->
+    <div id="life-quest-modal" data-modal role="dialog" aria-modal="true" aria-label="Side Quest Timer" class="hidden fixed inset-0 z-[107] bg-slate-950/95 backdrop-blur-xl flex items-center justify-center p-5">
+        <div id="life-quest-body" class="w-full max-w-sm"></div>
+    </div>
+
+    <!-- MODAL: LIFE WRAPPED RECAP -->
+    <div id="life-recap-modal" data-modal role="dialog" aria-modal="true" aria-label="Life Wrapped" class="hidden fixed inset-0 z-[107] bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div id="life-recap-body" class="w-full max-w-sm flex justify-center"></div>
     </div>
 
     <script type="module" src="/src/main.js"></script>

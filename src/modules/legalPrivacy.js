@@ -37,13 +37,13 @@ function renderLegalContent() {
       <div class="space-y-3 text-[11px] leading-relaxed">
         <div class="surface-soft p-3.5 rounded-2xl space-y-1">
           <div class="text-[10px] font-bold uppercase tracking-wider accent-text">Angaben gemäß § 5 DDG & § 18 Abs. 2 MStV</div>
-          <p><b>APEX GYM Web-App (Progressive Web App)</b></p>
+          <p><b>APEX LIFE Web-App (Progressive Web App)</b></p>
           <p class="text-muted">Betreiber: [Vor- und Nachname / Unternehmensname]<br>Anschrift: [Straße & Hausnummer, PLZ Ort, Deutschland]<br>E-Mail: [kontakt@deine-domain.de]</p>
           <p class="text-[10px] text-amber-400/90 mt-1">Hinweis: Bitte vor einer kommerziellen Veröffentlichung die Platzhalter in den Betreiberangaben durch die realen Kontaktdaten ersetzen.</p>
         </div>
         <div class="surface-soft p-3.5 rounded-2xl space-y-1">
           <div class="font-extrabold">⚕️ Medizinischer Haftungsausschluss</div>
-          <p class="text-muted">APEX GYM dient der allgemeinen Trainings-, Ernährungs- und Regenerations-Dokumentation und ersetzt keine ärztliche, physiotherapeutische oder ernährungsmedizinische Beratung. Alle KI- und Mikronährstoff-Hinweise sind unverbindliche Empfehlungen.</p>
+          <p class="text-muted">APEX LIFE dient der allgemeinen Trainings-, Ernährungs-, Lebenszeit- und Regenerations-Dokumentation und ersetzt keine ärztliche, physiotherapeutische oder ernährungsmedizinische Beratung. Alle KI- und Mikronährstoff-Hinweise sind unverbindliche Empfehlungen.</p>
         </div>
         <div class="surface-soft p-3.5 rounded-2xl space-y-1">
           <div class="font-extrabold">🧩 Lizenzen & Open-Source-Nachweise</div>

@@ -1089,10 +1089,10 @@ export async function shareShoppingListChecklist() {
     toastFn('Deine Einkaufsliste ist noch leer.');
     return;
   }
-  const text = `🛒 APEX GYM Einkaufsliste\n` + list.map((it) => `${it.done ? '☑' : '☐'} ${it.name}${it.grams ? ` (${it.grams}g)` : ''}`).join('\n');
+  const text = `🛒 APEX LIFE Einkaufsliste\n` + list.map((it) => `${it.done ? '☑' : '☐'} ${it.name}${it.grams ? ` (${it.grams}g)` : ''}`).join('\n');
   try {
     if (navigator.share) {
-      await navigator.share({ title: 'APEX GYM Einkaufsliste', text });
+      await navigator.share({ title: 'APEX LIFE Einkaufsliste', text });
       toastFn('📋 Einkaufsliste geteilt!');
       return;
     }

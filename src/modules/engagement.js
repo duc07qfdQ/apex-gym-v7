@@ -404,7 +404,7 @@ export async function generateWorkoutShareCard() {
   ctx.fill();
   ctx.fillStyle = '#E0E7FF';
   ctx.font = '900 32px system-ui, -apple-system, sans-serif';
-  ctx.fillText('⚡ APEX GYM', 118, 130);
+  ctx.fillText('⚡ APEX LIFE', 118, 130);
 
   // Titel & Datum
   ctx.fillStyle = '#A5B4FC';
@@ -473,7 +473,7 @@ export async function generateWorkoutShareCard() {
   // Footer
   ctx.fillStyle = 'rgba(255,255,255,0.55)';
   ctx.font = '700 26px system-ui, -apple-system, sans-serif';
-  ctx.fillText('Tracked with APEX GYM — Offline-First Fitness PWA', 84, 1268);
+  ctx.fillText('Tracked with APEX LIFE — Offline-First Life-Quality PWA', 84, 1268);
 
   // Live-Vorschau im Summary-Modal
   const preview = document.getElementById('ws-share-preview');
@@ -490,7 +490,7 @@ export async function generateWorkoutShareCard() {
     try {
       const file = new File([blob], filename, { type: 'image/png' });
       if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ title: `APEX GYM: ${rec.name}`, files: [file] });
+        await navigator.share({ title: `APEX LIFE: ${rec.name}`, files: [file] });
         toastFn('🖼️ Share-Card geteilt!');
         return;
       }
@@ -564,10 +564,10 @@ export function openPrintableReport() {
     .slice(0, 15)
     .map((p) => `<tr><td>${escapeHtml(p.name)}</td><td>${p.bestWeight} kg</td><td>${Math.round(p.best1RM)} kg</td><td>${escapeHtml(p.date || '')}</td></tr>`)
     .join('');
-  const html = `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>APEX GYM Report</title>
+  const html = `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>APEX LIFE Report</title>
     <style>body{font-family:system-ui,sans-serif;padding:32px;color:#0f172a;max-width:820px;margin:auto}h1{margin:0 0 4px}h2{margin-top:28px;font-size:16px;border-bottom:2px solid #e2e8f0;padding-bottom:6px}table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}th,td{padding:8px;border-bottom:1px solid #e2e8f0;text-align:left}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px}.card{background:#f1f5f9;padding:12px;border-radius:12px}.btn{margin-top:16px;padding:10px 18px;background:#4f46e5;color:#fff;border:0;border-radius:999px;font-weight:700;cursor:pointer}@media print{.btn{display:none}}</style>
     </head><body>
-    <h1>APEX GYM — Trainingsreport</h1><div>Athlet: <b>${name}</b> • Stand: ${escapeHtml(getTodayKey())}</div>
+    <h1>APEX LIFE — Trainingsreport</h1><div>Athlet: <b>${name}</b> • Stand: ${escapeHtml(getTodayKey())}</div>
     <button class="btn" onclick="window.print()">Als PDF drucken / speichern</button>
     <div class="stats">
       <div class="card"><div>Workouts</div><b>${state.totalWorkouts || 0}</b></div>
@@ -646,7 +646,7 @@ export async function saveReminderSettings() {
 }
 
 export function sendTestReminder() {
-  fireReminder('APEX GYM Reminder', 'Zeit für ein Glas Wasser & deine Supplements 💧');
+  fireReminder('APEX LIFE Reminder', 'Zeit für ein Glas Wasser & deine Supplements 💧');
 }
 
 export function checkReminders() {

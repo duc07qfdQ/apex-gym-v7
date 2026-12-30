@@ -7,7 +7,7 @@ import {
   state
 } from '../state/store.js';
 
-export const SUPABASE_SQL_SETUP = `-- APEX GYM Cloud-Sync & Social Schema (in Supabase SQL Editor ausführen)
+export const SUPABASE_SQL_SETUP = `-- APEX LIFE Cloud-Sync & Social Schema (in Supabase SQL Editor ausführen)
 create table if not exists public.user_states (
   user_id uuid primary key references auth.users(id) on delete cascade,
   state jsonb not null,

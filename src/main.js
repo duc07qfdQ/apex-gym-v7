@@ -1,8 +1,8 @@
 import './styles/main.css';
-import { Activity, Apple, Dumbbell, Home, Moon, Music, Settings, Sparkles, Users, createIcons } from 'lucide';
+import { Activity, Apple, Dumbbell, Home, Hourglass, Moon, Music, Settings, Sparkles, Users, createIcons } from 'lucide';
 import { registerSW } from 'virtual:pwa-register';
 
-const APP_ICONS = { Activity, Apple, Dumbbell, Home, Moon, Music, Settings, Sparkles, Users };
+const APP_ICONS = { Activity, Apple, Dumbbell, Home, Hourglass, Moon, Music, Settings, Sparkles, Users };
 
 import {
   ensureDayLog,
@@ -357,6 +357,7 @@ function getAudioMod() {
         showToast,
         openFocusMode,
         switchTab,
+  lifeAction: (name, ...a) => getLifeMod().then((m) => m.lifeAction(name, ...a)),
         hasActiveWorkout: () => Boolean(getActiveSessionMeta())
       });
       return mod;
@@ -446,6 +447,28 @@ function getAutopilotMod() {
   return autopilotModPromise;
 }
 
+let lifeModPromise = null;
+let lifeModCache = null;
+function getLifeMod() {
+  if (!lifeModPromise) {
+    lifeModPromise = import('./modules/lifeQuality.js').then((mod) => {
+      lifeModCache = mod;
+      mod.configureLife({
+        showToast,
+        switchTab,
+        startNextWorkout,
+        openMacroChef: () => {
+          switchTab('nutrition');
+          getNutritionMod().then((n) => n.openMacroChefModal());
+        },
+        openExerciseLibrary: (cat) => openExerciseLibraryModal(cat)
+      });
+      return mod;
+    });
+  }
+  return lifeModPromise;
+}
+
 let challengesModPromise = null;
 let challengesModCache = null;
 function getChallengesMod() {
@@ -510,7 +533,7 @@ async function triggerPwaInstall() {
     deferredInstallPrompt.prompt();
     const res = await deferredInstallPrompt.userChoice;
     if (res?.outcome === 'accepted') {
-      showToast('📲 APEX GYM wird installiert!');
+      showToast('📲 APEX LIFE wird installiert!');
       document.getElementById('pwa-install-banner')?.classList.add('hidden');
     }
   } catch {}
@@ -697,6 +720,9 @@ function switchTab(tab) {
   if (tab === 'nutrition') {
     getNutritionMod().then((n) => n.renderNutritionTabAll());
     getMicrosMod().then((m) => m.renderMicrosCard());
+  }
+  if (tab === 'life') {
+    getLifeMod().then((m) => m.renderLifeTab());
   }
   if (tab === 'extras') {
     switchExtrasSubTab(targetExtrasSub || currentExtrasSubTab);
@@ -899,7 +925,7 @@ function syncGlobalTimerFromClock() {
     showToast('⏱️ Pause vorbei – nächster Satz!');
     try {
       if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-        new Notification('APEX GYM ⏱️', { body: 'Pause vorbei – nächster Satz!' });
+        new Notification('APEX LIFE ⏱️', { body: 'Pause vorbei – nächster Satz!' });
       }
     } catch {}
   }
@@ -1172,6 +1198,8 @@ function renderAll() {
 
   setTxt('home-kcal-badge', Math.round(getDayTotals(getTodayKey()).kcal || 0));
   renderHomeDashboard();
+  lifeModCache?.renderLifeHomeCard?.();
+  if (currentTab === 'life') lifeModCache?.renderLifeTab?.();
   renderOnboardingBanner();
   renderTemplates();
   renderTrophies();
@@ -1211,6 +1239,7 @@ Object.assign(window, {
   handleCloudGoogleSignIn,
   handleCloudMagicLink,
   switchTab,
+  lifeAction: (name, ...a) => getLifeMod().then((m) => m.lifeAction(name, ...a)),
   updateReadiness,
   openTimerModal,
   setGlobalTimer,
@@ -1625,6 +1654,7 @@ function boot() {
   syncBodyStatsInputs();
   updateOfflineBadge();
   renderAll();
+  setTimeout(() => getLifeMod().then((m) => m.renderLifeHomeCard()), 250);
   handleShortcutFromUrl();
   initCloud().then(() => {
     if (isConnected()) getSocialMod().then((s) => s.refreshCloudSocial());
@@ -1670,6 +1700,11 @@ function handleShortcutFromUrl() {
   } else if (sc === '3d') {
     currentTrainingSubTab = 'analytics';
     switchTab('training');
+  } else if (sc === 'life') {
+    switchTab('life');
+  } else if (sc === 'bored') {
+    switchTab('life');
+    getLifeMod().then((m) => m.lifeAction('openBored'));
   }
   params.delete('shortcut');
   const clean = `${window.location.pathname}${params.toString() ? '?' + params.toString() : ''}${window.location.hash}`;
@@ -1685,7 +1720,7 @@ window.addEventListener('beforeinstallprompt', (e) => {
 window.addEventListener('appinstalled', () => {
   deferredInstallPrompt = null;
   document.getElementById('pwa-install-banner')?.classList.add('hidden');
-  showToast('✅ APEX GYM wurde als App installiert!');
+  showToast('✅ APEX LIFE wurde als App installiert!');
 });
 window.addEventListener('online', () => {
   updateOfflineBadge();

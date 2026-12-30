@@ -129,7 +129,7 @@ export function generateLockScreenArtwork(snapshot = {}) {
     ctx.fillStyle = isResting ? '#7DD3FC' : '#C4B5FD';
     ctx.font = '800 15px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('APEX GYM • FOKUS-MODUS', 256, 52);
+    ctx.fillText('APEX LIFE • FOKUS-MODUS', 256, 52);
 
     // Zentraler Progress-Ring
     const cx = 256;
@@ -242,7 +242,7 @@ export function updateLockScreenWidget(snapshot = {}, callbacks = {}) {
         navigator.mediaSession.metadata = new MediaMetadata({
           title,
           artist,
-          album: snapshot.workoutName || 'APEX GYM Fokus-Modus',
+          album: snapshot.workoutName || 'APEX LIFE Fokus-Modus',
           artwork: artUrl ? [{ src: artUrl, sizes: '512x512', type: 'image/png' }] : []
         });
       }
@@ -316,7 +316,7 @@ function renderLockScreenPreviewCard() {
         <div class="flex items-center gap-3">
           ${art ? `<img src="${art}" alt="Live Lockscreen Artwork" class="w-14 h-14 rounded-2xl border border-white/15 shrink-0 object-cover">` : `<div class="w-14 h-14 rounded-2xl accent-bg flex items-center justify-center text-xl font-black shrink-0">AG</div>`}
           <div class="min-w-0 flex-1 text-left">
-            <div class="text-[9px] font-extrabold uppercase tracking-wider text-cyan-300">APEX GYM • ${isResting ? 'PAUSE LÄUFT' : 'FOKUS-MODUS'}</div>
+            <div class="text-[9px] font-extrabold uppercase tracking-wider text-cyan-300">APEX LIFE • ${isResting ? 'PAUSE LÄUFT' : 'FOKUS-MODUS'}</div>
             <div class="text-xs font-black truncate">${s.exerciseName || 'Workout'}</div>
             <div class="text-[10px] font-mono text-white/75 truncate">Satz ${s.setIndex || 1}/${s.totalExSets || 1} • ${s.weightLabel || '—'} • 🔥 ${s.kcal || 0} kcal</div>
           </div>

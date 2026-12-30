@@ -111,13 +111,13 @@ function buildCaption(snapshot, mode) {
   const athlete = state.profile?.name && state.profile.name !== 'Du' ? state.profile.name : 'Ich';
   if (mode === 'fatigue') {
     const effTotal = Object.values(snapshot?.effMap || {}).reduce((a, b) => a + (Number(b) || 0), 0);
-    return `🔥 72h-Anatomie-Check in APEX GYM: ${effTotal.toFixed(1)} effektive Sätze aktiv • Streak: ${state.streak || 1} Tage! #APEXGYM #Fitness #Gym`;
+    return `🔥 72h-Anatomie-Check in APEX LIFE: ${effTotal.toFixed(1)} effektive Sätze aktiv • Streak: ${state.streak || 1} Tage! #APEXLIFE #Fitness #Gym`;
   }
   const smap = snapshot?.strengthMap;
   const tier = smap?.overallTier?.label || 'Silber';
   const score = smap?.overallScore || 0;
   const topM = smap?.strongest?.muscle ? ` | Stärkster Muskel: ${smap.strongest.muscle}` : '';
-  return `🏆 ${athlete} — 3D Kraft-Rang: ${tier} (${score}/100)${topM} • Tracked with APEX GYM (177-Muskel 3D-Anatomie) ⚡ #APEXGYM #Strength #Fitness`;
+  return `🏆 ${athlete} — 3D Kraft-Rang: ${tier} (${score}/100)${topM} • Tracked with APEX LIFE (177-Muskel 3D-Anatomie) ⚡ #APEXLIFE #Strength #Fitness`;
 }
 
 export async function renderStoryCardCanvas(snapshot, { theme = storyTheme, mode = storyMode } = {}) {
@@ -179,7 +179,7 @@ export async function renderStoryCardCanvas(snapshot, { theme = storyTheme, mode
   ctx.fillStyle = '#FFFFFF';
   ctx.font = '900 28px system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText('⚡ APEX GYM', 96, 110);
+  ctx.fillText('⚡ APEX LIFE', 96, 110);
 
   ctx.fillStyle = 'rgba(255,255,255,0.08)';
   roundRect(ctx, W - 404, 72, 340, 56, 28);
@@ -514,7 +514,7 @@ export async function shareAnatomyStoryCard() {
     const file = new File([blob], filename, { type: 'image/png' });
     if (typeof navigator !== 'undefined' && navigator.canShare?.({ files: [file] })) {
       await navigator.share({
-        title: 'APEX GYM — Meine 3D-Anatomie',
+        title: 'APEX LIFE — Meine 3D-Anatomie',
         text: lastCaption,
         files: [file]
       });

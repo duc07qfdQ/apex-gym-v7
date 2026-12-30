@@ -3,7 +3,7 @@
   "private": true,
   "version": "2.1.0",
   "type": "module",
-  "description": "APEX GYM — Modular Offline-First Fitness, Training, Nutrition & 3D Muscle Heatmap PWA",
+  "description": "APEX LIFE — Life-Quality PWA: Training, Ernährung, 3D-Muskelanalyse, Social-Media-Bewusstsein, Side Quests & Tagesplaner",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

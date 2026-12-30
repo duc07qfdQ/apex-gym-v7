@@ -13,9 +13,9 @@ export default defineConfig({
         id: './',
         start_url: './',
         scope: './',
-        name: 'APEX GYM — Complete Master Edition',
-        short_name: 'APEX GYM',
-        description: 'All-in-One Fitness-, Trainings-, Ernährungs- & 3D-Muskel-Heatmap-App',
+        name: 'APEX LIFE — Fitness, Fokus & Lebenszeit',
+        short_name: 'APEX LIFE',
+        description: 'Life-Quality-App: Training, Ernährung, 3D-Muskelanalyse, Social-Media-Bewusstsein, Side Quests & Tagesplaner',
         theme_color: '#0F0B1E',
         background_color: '#09090B',
         display: 'standalone',
@@ -70,6 +70,18 @@ export default defineConfig({
             name: '3D Muskel-Heatmap',
             short_name: '3D Scan',
             url: './?shortcut=3d',
+            icons: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }]
+          },
+          {
+            name: 'Side Quest',
+            short_name: 'Quest',
+            url: './?shortcut=life',
+            icons: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }]
+          },
+          {
+            name: 'Mir ist langweilig',
+            short_name: 'Langeweile',
+            url: './?shortcut=bored',
             icons: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }]
           }
         ]
