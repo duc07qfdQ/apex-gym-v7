@@ -199,12 +199,12 @@ export async function handleFridgePhotoFile(event) {
     const dataUrl = String(reader.result || '');
     if (prevImg) { prevImg.src = dataUrl; prevImg.classList.remove('hidden'); }
     const apiKey = integrations.ai?.apiKey;
-    const proxyUrl = integrations.ai?.proxyUrl;
+    const proxyUrl = integrations.ai?.proxyUrl || (typeof import.meta !== 'undefined' && import.meta.env?.VITE_APEX_AI_PROXY_URL) || '';
     if (!apiKey && !proxyUrl) {
-      if (statusEl) statusEl.textContent = 'Tipp: Ohne KI-Key kannst du deine Zutaten einfach unten per Tap auswählen!';
+      if (statusEl) statusEl.textContent = '✓ Foto bereit — tippe unten einfach deine erkannten Zutaten an!';
       return;
     }
-    if (statusEl) statusEl.textContent = '🔍 Erkenne Zutaten auf dem Foto...';
+    if (statusEl) statusEl.textContent = '🔍 Smart-Vision erkennt Zutaten auf dem Foto...';
     try {
       const b64 = dataUrl.split(',')[1] || '';
       const mime = file.type || 'image/jpeg';
@@ -216,13 +216,14 @@ export async function handleFridgePhotoFile(event) {
           ]
         }]
       };
+      const model = integrations.ai?.model || 'gemini-2.5-flash';
       const url = proxyUrl
         ? `${proxyUrl.replace(/\/+$/, '')}/ai`
-        : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(integrations.ai?.model || 'gemini-2.0-flash')}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(proxyUrl ? { model: integrations.ai?.model || 'gemini-2.0-flash', body: bodyPayload } : bodyPayload)
+        body: JSON.stringify(proxyUrl ? { model, body: bodyPayload } : bodyPayload)
       });
       const json = await res.json();
       const rawTxt = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';

@@ -1,4 +1,5 @@
-// 100% offline animierte Technik-SVGs & Atem-Guide (lazy-loaded im Übungs-Info-Modal)
+// 100% offline animierte Technik-SVGs, 2D-Muskel-Heatmap & Atem-Guide (lazy-loaded im Übungs-Info-Modal)
+import { getExerciseMuscleActivation, getExerciseRig } from '../data/catalog.js';
 
 const PATTERN_META = {
   bench_press: {
@@ -272,13 +273,87 @@ function renderPatternSvg(pattern, label) {
   }
 }
 
+function colorForActivationPct(pct = 0) {
+  if (pct >= 75) return '#EF4444';
+  if (pct >= 40) return '#F59E0B';
+  if (pct >= 15) return '#6366F1';
+  return '#334155';
+}
+
+export function buildExercise2DHeatmapSvg(activation = { primary: [], secondary: [], stabilizer: [] }) {
+  const pctMap = new Map();
+  (activation?.primary || []).forEach((x) => { if (x?.muscle) pctMap.set(x.muscle, Math.max(pctMap.get(x.muscle) || 0, Number(x.pct) || 95)); });
+  (activation?.secondary || []).forEach((x) => { if (x?.muscle) pctMap.set(x.muscle, Math.max(pctMap.get(x.muscle) || 0, Number(x.pct) || 60)); });
+  (activation?.stabilizer || []).forEach((x) => { if (x?.muscle) pctMap.set(x.muscle, Math.max(pctMap.get(x.muscle) || 0, Number(x.pct) || 25)); });
+
+  const fillOf = (m) => colorForActivationPct(pctMap.get(m) || 0);
+  const opOf = (m) => (pctMap.get(m) ? '0.96' : '0.45');
+
+  const pills = [
+    ...(activation?.primary || []).map((x) => `<span class="px-2 py-0.5 rounded-full bg-red-500/20 border border-red-400/40 text-red-300 text-[9px] font-extrabold">🔴 ${x.muscle} ${x.pct}%</span>`),
+    ...(activation?.secondary || []).map((x) => `<span class="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-[9px] font-bold">🟠 ${x.muscle} ${x.pct}%</span>`),
+    ...(activation?.stabilizer || []).map((x) => `<span class="px-2 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/40 text-indigo-300 text-[9px] font-bold">🟣 ${x.muscle} ${x.pct}%</span>`)
+  ].join('');
+
+  return `
+    <div class="surface-soft rounded-2xl p-3 space-y-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-[10px] font-extrabold uppercase tracking-wider text-muted">2D Muskel-Beanspruchung</span>
+        <div class="flex items-center gap-2 text-[9px] font-bold text-muted">
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-red-500"></span>Primär</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span>Sekundär</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-indigo-500"></span>Stab.</span>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2 text-center">
+        <div class="surface-card rounded-2xl p-2 border border-white/5">
+          <div class="text-[9px] font-bold text-muted mb-0.5">Vorderseite</div>
+          <svg viewBox="0 0 120 225" class="w-full h-36 mx-auto" role="img" aria-label="2D Muskel-Heatmap Vorderseite">
+            <ellipse cx="60" cy="18" rx="10" ry="12.5" fill="#475569" opacity="0.32"/>
+            <path d="M54,29 L66,29 L67,38 L53,38 Z" fill="#475569" opacity="0.28"/>
+            <path d="M53,32 Q45,38 36,44 L47,46 L59,39 Z M67,32 Q75,38 84,44 L73,46 L61,39 Z" fill="${fillOf('Trapez')}" opacity="${opOf('Trapez')}"/>
+            <path d="M36,45 Q26,48 24,59 Q31,64 38,56 Q41,49 36,45 Z M84,45 Q94,48 96,59 Q89,64 82,56 Q79,49 84,45 Z" fill="${fillOf('Vordere Schulter')}" opacity="${opOf('Vordere Schulter')}"/>
+            <path d="M40,46 Q50,43 59,48 L59,70 Q47,73 39,65 Q37,54 40,46 Z M80,46 Q70,43 61,48 L61,70 Q73,73 81,65 Q83,54 80,46 Z" fill="${fillOf('Brust')}" opacity="${opOf('Brust')}"/>
+            <path d="M25,62 Q20,76 23,90 Q29,92 33,86 Q34,72 32,62 Z M95,62 Q100,76 97,90 Q91,92 87,86 Q86,72 88,62 Z" fill="${fillOf('Bizeps')}" opacity="${opOf('Bizeps')}"/>
+            <path d="M21,92 Q15,108 17,122 L23,122 Q28,108 29,93 Z M99,92 Q105,108 103,122 L97,122 Q92,108 91,93 Z" fill="${fillOf('Unterarme')}" opacity="${opOf('Unterarme')}"/>
+            <path d="M49,73 Q54,72 59,73 L59,83 L49,83 Z M61,73 Q66,72 71,73 L71,83 L61,83 Z M49,85 L59,85 L59,95 L49,95 Z M61,85 L71,85 L71,95 L61,95 Z M50,97 L59,97 L59,109 Q52,110 50,104 Z M61,97 L70,97 L70,104 Q68,110 61,109 Z" fill="${fillOf('Core / Bauch')}" opacity="${opOf('Core / Bauch')}"/>
+            <path d="M39,69 Q46,72 47,78 L47,108 Q41,105 39,98 Q40,83 39,69 Z M81,69 Q74,72 73,78 L73,108 Q79,105 81,98 Q80,83 81,69 Z" fill="${fillOf('Obliques')}" opacity="${opOf('Obliques')}"/>
+            <path d="M39,112 Q49,113 58,120 Q59,144 54,162 Q47,166 42,160 Q35,136 39,112 Z M81,112 Q71,113 62,120 Q61,144 66,162 Q73,166 78,160 Q85,136 81,112 Z" fill="${fillOf('Quadrizeps')}" opacity="${opOf('Quadrizeps')}"/>
+            <path d="M43,168 Q49,165 54,170 Q56,187 51,206 L46,206 Q40,187 43,168 Z M77,168 Q71,165 66,170 Q64,187 69,206 L74,206 Q80,187 77,168 Z" fill="${fillOf('Waden')}" opacity="${opOf('Waden')}"/>
+          </svg>
+        </div>
+        <div class="surface-card rounded-2xl p-2 border border-white/5">
+          <div class="text-[9px] font-bold text-muted mb-0.5">Rückseite</div>
+          <svg viewBox="0 0 120 225" class="w-full h-36 mx-auto" role="img" aria-label="2D Muskel-Heatmap Rückseite">
+            <ellipse cx="60" cy="18" rx="10" ry="12.5" fill="#475569" opacity="0.32"/>
+            <path d="M52,31 Q60,33 68,31 L82,45 Q69,56 60,72 Q51,56 38,45 Z" fill="${fillOf('Trapez')}" opacity="${opOf('Trapez')}"/>
+            <path d="M36,45 Q26,48 24,59 Q31,64 38,56 Q41,49 36,45 Z M84,45 Q94,48 96,59 Q89,64 82,56 Q79,49 84,45 Z" fill="${fillOf('Hintere Schulter')}" opacity="${opOf('Hintere Schulter')}"/>
+            <path d="M38,56 L58,72 L53,96 Q43,88 39,74 Z M82,56 L62,72 L67,96 Q77,88 81,74 Z" fill="${fillOf('Lat / Rücken')}" opacity="${opOf('Lat / Rücken')}"/>
+            <path d="M52,79 L59,79 L59,108 L51,106 Z M61,79 L68,79 L69,106 L61,108 Z" fill="${fillOf('Unterer Rücken')}" opacity="${opOf('Unterer Rücken')}"/>
+            <path d="M25,62 Q19,76 23,90 Q29,92 33,86 Q34,72 32,62 Z M95,62 Q101,76 97,90 Q91,92 87,86 Q86,72 88,62 Z" fill="${fillOf('Trizeps')}" opacity="${opOf('Trizeps')}"/>
+            <path d="M21,92 Q15,108 17,122 L23,122 Q28,108 29,93 Z M99,92 Q105,108 103,122 L97,122 Q92,108 91,93 Z" fill="${fillOf('Unterarme')}" opacity="${opOf('Unterarme')}"/>
+            <path d="M40,108 Q50,104 59,112 Q59,129 48,133 Q38,128 40,108 Z M80,108 Q70,104 61,112 Q61,129 72,133 Q82,128 80,108 Z" fill="${fillOf('Glutes / Po')}" opacity="${opOf('Glutes / Po')}"/>
+            <path d="M40,134 Q49,136 58,134 L55,163 Q47,166 42,160 Q38,148 40,134 Z M80,134 Q71,136 62,134 L65,163 Q73,166 78,160 Q82,148 80,134 Z" fill="${fillOf('Hamstrings')}" opacity="${opOf('Hamstrings')}"/>
+            <path d="M42,168 Q49,165 54,170 Q56,184 51,206 L46,206 Q39,184 42,168 Z M78,168 Q71,165 66,170 Q64,184 69,206 L74,206 Q81,184 78,168 Z" fill="${fillOf('Waden')}" opacity="${opOf('Waden')}"/>
+          </svg>
+        </div>
+      </div>
+      <div class="flex flex-wrap gap-1 justify-center">${pills}</div>
+    </div>`;
+}
+
 export function buildExerciseVisualGuide(exName = '', group = '') {
   const pattern = classifyExercisePattern(exName, group);
   const meta = PATTERN_META[pattern] || PATTERN_META.bench_press;
+  const rigId = getExerciseRig(exName, group);
+  const activation = getExerciseMuscleActivation(exName, group);
   return {
     pattern,
+    rigId,
+    activation,
     label: meta.label,
     svg: renderPatternSvg(pattern, meta.label),
+    heatmap2dHtml: buildExercise2DHeatmapSvg(activation),
     breathIn: meta.breathIn,
     breathOut: meta.breathOut,
     tempo: meta.tempo,

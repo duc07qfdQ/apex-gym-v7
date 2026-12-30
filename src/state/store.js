@@ -191,6 +191,7 @@ export function createDefaultState() {
       lang: 'de',
       theme: { ...DEFAULT_THEME_SETTINGS },
       focusModules: { ...DEFAULT_FOCUS_MODULES },
+      lockScreenWidget: true,
       health: { maxHr: 190, showHrInFocus: true },
       lastBackupAt: 0
     },
@@ -213,8 +214,8 @@ export function createDefaultIntegrations() {
     },
     ai: {
       apiKey: '',
-      model: 'gemini-2.0-flash',
-      proxyUrl: env.VITE_AI_PROXY_URL || ''
+      model: 'gemini-2.5-flash',
+      proxyUrl: env.VITE_APEX_AI_PROXY_URL || env.VITE_AI_PROXY_URL || ''
     },
     music: {
       spotifyClientId: '',
@@ -446,6 +447,7 @@ export function migrateStateShape() {
     if (!VALID_LANGS.includes(state.settings.lang)) state.settings.lang = 'de';
     state.settings.theme = normalizeThemeSettings(state.settings.theme);
     state.settings.focusModules = normalizeFocusModules(state.settings.focusModules);
+    if (typeof state.settings.lockScreenWidget !== 'boolean') state.settings.lockScreenWidget = true;
     if (!state.settings.health || typeof state.settings.health !== 'object') {
       state.settings.health = { maxHr: 190, showHrInFocus: true };
     } else {
@@ -572,6 +574,9 @@ export function loadIntegrations() {
           ai: { ...def.ai, ...(parsed.ai || {}) },
           music: { ...def.music, ...(parsed.music || {}) }
         };
+        if (!integrations.ai.model || /^gemini-(1\.5|2\.0)-/i.test(integrations.ai.model)) {
+          integrations.ai.model = 'gemini-2.5-flash';
+        }
         return integrations;
       }
     }

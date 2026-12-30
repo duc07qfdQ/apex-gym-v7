@@ -163,17 +163,21 @@ export function generateCoachReply(rawQuestion) {
 
 async function callGeminiAPI(promptText) {
   const apiKey = integrations.ai?.apiKey?.trim();
-  if (!apiKey) return null;
+  const proxyUrl = (integrations.ai?.proxyUrl || (typeof import.meta !== 'undefined' && import.meta.env?.VITE_APEX_AI_PROXY_URL) || '').trim();
+  if (!apiKey && !proxyUrl) return null;
   if (typeof navigator !== 'undefined' && !navigator.onLine) return null;
-  const model = integrations.ai?.model || 'gemini-2.0-flash';
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const model = integrations.ai?.model || 'gemini-2.5-flash';
+  const bodyPayload = {
+    contents: [{ parts: [{ text: promptText }] }],
+    generationConfig: { temperature: 0.6, maxOutputTokens: 500 }
+  };
+  const url = proxyUrl
+    ? `${proxyUrl.replace(/\/+$/, '')}/ai`
+    : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: promptText }] }],
-      generationConfig: { temperature: 0.6, maxOutputTokens: 500 }
-    })
+    body: JSON.stringify(proxyUrl ? { model, body: bodyPayload } : bodyPayload)
   });
   if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
   const data = await res.json();
@@ -239,7 +243,8 @@ export async function generatePlanInCoach() {
   let plan = null;
   let source = 'Offline-Coach';
 
-  if (integrations.ai?.apiKey?.trim() && navigator.onLine) {
+  const hasCloudAi = Boolean(integrations.ai?.apiKey?.trim() || integrations.ai?.proxyUrl?.trim());
+  if (hasCloudAi && navigator.onLine) {
     try {
       const prompt = `Du bist ein erfahrener Fitnesstrainer. Erstelle einen kompakten Trainingsplan (4 Übungen) als reines JSON ohne Markdown-Codeblock.
 Kontext: Readiness ${ctx.rdScore}%, frischester Split: ${ctx.splits[0].name}, vorbelastete Muskeln: ${ctx.fatigued.join(', ') || 'keine'}.
@@ -260,13 +265,16 @@ Format: {"name":"Planname","exercises":[{"name":"Übung","group":"Brust","sets":
                 : [{ w: 20, r: 10, type: 'N', done: false }, { w: 20, r: 10, type: 'N', done: false }, { w: 20, r: 10, type: 'N', done: false }]
             }))
           };
-          source = 'Gemini KI';
+          source = 'Gemini 2.5 KI';
         }
       }
     } catch (e) {}
   }
 
-  if (!plan) plan = generateOfflinePlan();
+  if (!plan) {
+    plan = generateOfflinePlan();
+    source = 'APEX Smart-KI';
+  }
   lastGeneratedPlan = plan;
   const exListHtml = plan.exercises.map((ex) => `• <b>${escapeHtml(ex.name)}</b> (${ex.sets.length}×${ex.sets[0]?.r || 10})`).join('<br>');
   appendCoachBubble(`
@@ -301,7 +309,8 @@ export async function sendCoachMsg() {
   let reply = null;
   let badge = '';
 
-  if (integrations.ai?.apiKey?.trim() && typeof navigator !== 'undefined' && navigator.onLine) {
+  const hasCloudAi = Boolean(integrations.ai?.apiKey?.trim() || integrations.ai?.proxyUrl?.trim());
+  if (hasCloudAi && typeof navigator !== 'undefined' && navigator.onLine) {
     coachBusy = true;
     const ctx = getCoachContextSummary();
     try {
@@ -311,10 +320,10 @@ Frage: ${txt}`;
       const aiText = await callGeminiAPI(prompt);
       if (aiText) {
         reply = aiText;
-        badge = '<div class="text-[9px] font-extrabold uppercase accent-text mb-0.5">✨ Gemini KI</div>';
+        badge = '<div class="text-[9px] font-extrabold uppercase accent-text mb-0.5">✨ Gemini 2.5 KI</div>';
       }
     } catch (e) {
-      // Automatischer Fallback auf Offline-Coach
+      // Automatischer Fallback auf Smart-KI
     } finally {
       coachBusy = false;
     }
@@ -328,6 +337,6 @@ Frage: ${txt}`;
 export function updateCoachModeBadge() {
   const el = document.getElementById('coach-mode-badge');
   if (!el) return;
-  const hasKey = Boolean(integrations.ai?.apiKey?.trim());
-  el.textContent = hasKey ? 'Gemini + Offline' : 'Smart Offline';
+  const hasCloud = Boolean(integrations.ai?.apiKey?.trim() || integrations.ai?.proxyUrl?.trim());
+  el.textContent = hasCloud ? '✨ Gemini 2.5' : '✨ Smart KI';
 }

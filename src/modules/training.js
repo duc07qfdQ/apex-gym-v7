@@ -2,12 +2,17 @@ import {
   DEFAULT_REST_BY_GROUP,
   EXERCISE_ALTS,
   EXERCISE_CATALOG,
+  EXERCISE_CATEGORIES,
   JOINT_SAFE_SWAPS,
   MESOCYCLE_BLOCKS,
   MOBILITY_STEPS,
   PLATE_COLORS,
   PRESET_PLANS,
+  getExerciseCategory,
+  getExerciseCategoryMeta,
   getExerciseGuide,
+  getExerciseMuscleActivation,
+  getExerciseRig,
   getJointSafeSuggestions,
   inferExerciseTrackingMode
 } from '../data/catalog.js';
@@ -41,6 +46,19 @@ let onRestCueDuckFn = () => {};
 let onFocusModeOpenFn = () => {};
 let onWorkoutSetBroadcastFn = () => {};
 let onProChartRenderFn = null;
+let isApexAudioPlayingFn = () => false;
+let lockScreenModPromise = null;
+let lockScreenModCache = null;
+let ex3dModPromise = null;
+let ex3dModCache = null;
+let nwCategoryFilter = 'all';
+let nwExtraWeightEnabled = false;
+let nwBuilderSets = [
+  { w: 40, r: 10 },
+  { w: 40, r: 10 },
+  { w: 40, r: 10 }
+];
+let exLibCategoryFilter = 'all';
 let historyQuery = '';
 let historyFilter = 'all'; // 'all' | '7d' | '30d' | 'prs'
 const DEFAULT_DOC_TITLE = 'APEX GYM — Complete Master Edition';
@@ -236,7 +254,7 @@ function getLatestBodyWeight() {
 }
 let activeSessionListener = () => {};
 
-export function configureTraining({ showToast, switchTab, onActiveSessionChange, onHeatmapChanged: hmCb, onRestCueDuck, onFocusModeOpen, onWorkoutSetBroadcast, onProChartRender }) {
+export function configureTraining({ showToast, switchTab, onActiveSessionChange, onHeatmapChanged: hmCb, onRestCueDuck, onFocusModeOpen, onWorkoutSetBroadcast, onProChartRender, isApexAudioPlaying }) {
   if (typeof showToast === 'function') toastFn = showToast;
   if (typeof switchTab === 'function') switchTabFn = switchTab;
   if (typeof onActiveSessionChange === 'function') activeSessionListener = onActiveSessionChange;
@@ -245,6 +263,7 @@ export function configureTraining({ showToast, switchTab, onActiveSessionChange,
   if (typeof onFocusModeOpen === 'function') onFocusModeOpenFn = onFocusModeOpen;
   if (typeof onWorkoutSetBroadcast === 'function') onWorkoutSetBroadcastFn = onWorkoutSetBroadcast;
   if (typeof onProChartRender === 'function') onProChartRenderFn = onProChartRender;
+  if (typeof isApexAudioPlaying === 'function') isApexAudioPlayingFn = isApexAudioPlaying;
   setWakeLockStatusListener((active) => {
     const badge = document.getElementById('fm-wakelock-badge');
     if (badge) {
@@ -448,6 +467,164 @@ function refreshSessionPRFlags(ex) {
   });
 }
 
+function getLockScreenMod() {
+  if (!lockScreenModPromise) {
+    lockScreenModPromise = import('./lockScreenWidget.js').then((m) => {
+      lockScreenModCache = m;
+      return m;
+    });
+  }
+  return lockScreenModPromise;
+}
+
+function getEx3dMod() {
+  if (!ex3dModPromise) {
+    ex3dModPromise = import('./exercise3d.js').then((m) => {
+      ex3dModCache = m;
+      return m;
+    });
+  }
+  return ex3dModPromise;
+}
+
+function computeSessionTotalsStrict() {
+  let burned = 0;
+  let totalKcal = 0;
+  let doneSets = 0;
+  let totalSets = 0;
+  (activeSession?.exercises || []).forEach((ex) => {
+    const mode = getExMode(ex);
+    (ex.sets || []).forEach((s) => {
+      if (s.skipped) return;
+      const k = calcSetKcal(s, mode);
+      totalKcal += k;
+      totalSets++;
+      if (s.done) {
+        burned += k;
+        doneSets++;
+      }
+    });
+  });
+  return { burned, totalKcal, doneSets, totalSets };
+}
+
+function buildLockScreenSnapshot() {
+  if (!activeSession) return null;
+  const ex = activeSession.exercises[fmEx] || activeSession.exercises[0];
+  if (!ex) return null;
+  const setObj = ex.sets[fmSet] || ex.sets[0];
+  const mode = getExMode(ex);
+  const totals = computeSessionTotalsStrict();
+  const restTarget = getExRestSec(ex);
+  const unit = getUnit();
+  const weightLabel = mode === 'time'
+    ? `${setObj?.r || 45} Sek${Number(setObj?.w) > 0 ? ` • +${setObj.w} ${unit}` : ''}`
+    : mode === 'bodyweight'
+      ? `BW${Number(setObj?.w) > 0 ? ` +${setObj.w} ${unit}` : ''} × ${setObj?.r || 10}`
+      : `${setObj?.w || 0} ${unit} × ${setObj?.r || 10}`;
+  return {
+    enabled: state.settings?.lockScreenWidget !== false,
+    isApexAudioPlaying: Boolean(isApexAudioPlayingFn()),
+    workoutName: activeSession.name,
+    exerciseName: ex.name,
+    setIndex: fmSet + 1,
+    totalExSets: ex.sets.length,
+    weightLabel,
+    isResting: Boolean(fmRestStartedAt),
+    restElapsedSec: fmRestSec,
+    restTargetSec: restTarget,
+    kcal: totals.burned,
+    doneSets: totals.doneSets,
+    totalSets: totals.totalSets
+  };
+}
+
+function getLockScreenCallbacks() {
+  return {
+    onCompleteSet: () => completeFocusSet(),
+    onSkipSet: () => skipFocusSet(),
+    onAdjustRest: (delta) => adjustFocusRestTarget(delta),
+    onToggleRest: () => (fmRestStartedAt ? resetFocusRest() : startFocusRest())
+  };
+}
+
+function syncFocusLockScreenWidget() {
+  if (!activeSession) return;
+  const btn = document.getElementById('fm-lockscreen-btn');
+  const enabled = state.settings?.lockScreenWidget !== false;
+  if (btn) {
+    btn.className = enabled
+      ? 'w-7 h-7 rounded-full bg-cyan-500/25 border border-cyan-400/45 text-cyan-200 text-[11px] font-bold flex items-center justify-center'
+      : 'w-7 h-7 rounded-full bg-white/10 text-white/60 text-[11px] font-bold flex items-center justify-center';
+  }
+  const snap = buildLockScreenSnapshot();
+  if (!snap) return;
+  if (!enabled) {
+    lockScreenModCache?.deactivateLockScreenWidget?.();
+    return;
+  }
+  getLockScreenMod().then((m) => m.updateLockScreenWidget(snap, getLockScreenCallbacks())).catch(() => {});
+}
+
+export function toggleFocusLockScreenWidget(forceVal) {
+  if (!state.settings) state.settings = {};
+  const next = typeof forceVal === 'boolean' ? forceVal : state.settings.lockScreenWidget === false;
+  state.settings.lockScreenWidget = next;
+  persistStateOnly();
+  const chk = document.getElementById('fmod-lockScreenWidget');
+  if (chk) chk.checked = next;
+  syncFocusLockScreenWidget();
+  toastFn(next ? '🔒 Sperrbildschirm-Widget aktiv (Spotify-Stil)' : 'Sperrbildschirm-Widget deaktiviert');
+}
+
+export function openLockScreenPreview() {
+  const snap = buildLockScreenSnapshot() || {
+    enabled: true,
+    isApexAudioPlaying: false,
+    workoutName: 'APEX Push Day',
+    exerciseName: 'Bankdrücken (Langhantel)',
+    setIndex: 2,
+    totalExSets: 4,
+    weightLabel: '80 kg × 8',
+    isResting: true,
+    restElapsedSec: 28,
+    restTargetSec: 90,
+    kcal: 124,
+    doneSets: 5,
+    totalSets: 14
+  };
+  getLockScreenMod().then((m) => m.openLockScreenPreviewModal(snap, getLockScreenCallbacks())).catch(() => {});
+}
+
+function sortExercisesByCategory(list = []) {
+  return [...list]
+    .map((ex, origIdx) => ({
+      ex,
+      origIdx,
+      order: getExerciseCategoryMeta(ex?.category || getExerciseCategory(ex?.name || '')).order
+    }))
+    .sort((a, b) => (a.order - b.order) || (a.origIdx - b.origIdx))
+    .map((x) => ({
+      ...x.ex,
+      category: x.ex.category || getExerciseCategory(x.ex.name || '')
+    }));
+}
+
+function buildCategoryPillsSummary(exercises = []) {
+  const counts = {};
+  (exercises || []).forEach((ex) => {
+    const cat = ex?.category || getExerciseCategory(ex?.name || '');
+    counts[cat] = (counts[cat] || 0) + 1;
+  });
+  return ['weights', 'bodyweight', 'cardio', 'mindbody']
+    .filter((k) => counts[k])
+    .map((k) => {
+      const m = EXERCISE_CATEGORIES[k];
+      return `<span class="px-1.5 py-0.5 rounded-full border text-[9px] font-bold ${m.badgeCls}">${m.icon} ${counts[k]}</span>`;
+    })
+    .join('');
+}
+
 // Templates CRUD
 export function renderTemplates() {
   const templates = state.templates || [];
@@ -469,10 +646,12 @@ export function renderTemplates() {
     .map((t, idx) => {
       const exCount = (t.exercises || []).length;
       const estKcal = (t.exercises || []).reduce((sum, ex) => sum + (ex.sets || []).length * 14, 0);
+      const catPills = buildCategoryPillsSummary(t.exercises || []);
       return `<div class="surface-soft p-3.5 rounded-[22px] flex items-center justify-between gap-2">
-        <div class="min-w-0 flex-1">
+        <div class="min-w-0 flex-1 space-y-1">
           <div class="text-xs font-extrabold truncate">${escapeHtml(t.name)}</div>
           <div class="text-[10px] text-muted">${exCount} Übungen • 🔥 ~${estKcal} kcal</div>
+          ${catPills ? `<div class="flex flex-wrap gap-1">${catPills}</div>` : ''}
         </div>
         <div class="flex items-center gap-1 shrink-0">
           <button type="button" onclick="openPlanShareModal(${idx})" aria-label="Plan teilen" title="Teilen" class="w-8 h-8 rounded-full surface-card border text-xs flex items-center justify-center active:scale-95">🔗</button>
@@ -632,9 +811,23 @@ export function addPresetPlan(idx) {
   toastFn(`Vorlage "${p.name}" hinzugefügt!`);
 }
 
+function resetNwBuilderSetsForCategory(cat = 'weights') {
+  nwExtraWeightEnabled = false;
+  if (cat === 'cardio') {
+    nwBuilderSets = [{ w: 0, r: 20 }];
+  } else if (cat === 'mindbody') {
+    nwBuilderSets = [{ w: 0, r: 45 }, { w: 0, r: 45 }];
+  } else if (cat === 'bodyweight') {
+    nwBuilderSets = [{ w: 0, r: 12 }, { w: 0, r: 12 }, { w: 0, r: 12 }];
+  } else {
+    nwBuilderSets = [{ w: 40, r: 10 }, { w: 40, r: 10 }, { w: 40, r: 10 }];
+  }
+}
+
 export function openNewWorkoutModal() {
   editingTemplateId = null;
   draftExercises = [];
+  nwCategoryFilter = 'all';
   const titleEl = document.getElementById('nw-modal-title');
   if (titleEl) titleEl.textContent = '➕ Eigenes Workout planen';
   const saveBtn = document.getElementById('nw-save-btn');
@@ -643,8 +836,9 @@ export function openNewWorkoutModal() {
   const exIn = document.getElementById('nw-ex-name');
   if (nameIn) nameIn.value = '';
   if (exIn) exIn.value = '';
-  setNwWeight(40);
-  renderNwExerciseSuggestions();
+  resetNwBuilderSetsForCategory('weights');
+  setNwCategoryFilter('all');
+  renderNwHevySetRows();
   renderNwDraft();
   openModal('new-workout-modal');
 }
@@ -653,7 +847,8 @@ export function openEditWorkoutModal(idx) {
   const tpl = (state.templates || [])[idx];
   if (!tpl) return;
   editingTemplateId = tpl.id;
-  draftExercises = JSON.parse(JSON.stringify(tpl.exercises || []));
+  draftExercises = sortExercisesByCategory(JSON.parse(JSON.stringify(tpl.exercises || [])));
+  nwCategoryFilter = 'all';
   const titleEl = document.getElementById('nw-modal-title');
   if (titleEl) titleEl.textContent = '✏️ Workout bearbeiten';
   const saveBtn = document.getElementById('nw-save-btn');
@@ -662,8 +857,9 @@ export function openEditWorkoutModal(idx) {
   const exIn = document.getElementById('nw-ex-name');
   if (nameIn) nameIn.value = tpl.name || '';
   if (exIn) exIn.value = '';
-  setNwWeight(40);
-  renderNwExerciseSuggestions();
+  resetNwBuilderSetsForCategory('weights');
+  setNwCategoryFilter('all');
+  renderNwHevySetRows();
   renderNwDraft();
   openModal('new-workout-modal');
 }
@@ -673,60 +869,148 @@ export function closeNewWorkoutModal() {
   closeModal('new-workout-modal');
 }
 
+export function setNwCategoryFilter(cat = 'all') {
+  nwCategoryFilter = ['all', 'weights', 'bodyweight', 'cardio', 'mindbody'].includes(cat) ? cat : 'all';
+  ['all', 'weights', 'bodyweight', 'cardio', 'mindbody'].forEach((k) => {
+    const btn = document.getElementById(`nw-cat-${k}`);
+    if (!btn) return;
+    btn.className = k === nwCategoryFilter
+      ? 'px-2.5 py-1 rounded-full accent-bg text-[10px] font-black shrink-0 transition'
+      : 'px-2.5 py-1 rounded-full surface-soft text-[10px] font-bold text-muted shrink-0 transition';
+  });
+  renderNwExerciseSuggestions();
+}
+
 export function renderNwExerciseSuggestions() {
   const q = (document.getElementById('nw-ex-name')?.value || '').trim().toLowerCase();
   const box = document.getElementById('nw-ex-suggestions');
   if (!box) return;
-  const indexed = EXERCISE_CATALOG.map((e, idx) => ({ ...e, idx }));
-  if (!q) {
-    box.innerHTML = indexed
-      .slice(0, 6)
-      .map(
-        (e) =>
-          `<button type="button" onclick="selectNwSuggestionByIdx(${e.idx})" class="px-2.5 py-1 rounded-full surface-soft text-[10px] font-bold hover:opacity-80">${escapeHtml(e.name)}</button>`
-      )
-      .join('');
-    return;
-  }
-  const starts = indexed.filter((e) => e.name.toLowerCase().startsWith(q));
-  const includes = indexed.filter((e) => !e.name.toLowerCase().startsWith(q) && e.name.toLowerCase().includes(q));
-  const found = [...starts, ...includes].slice(0, 12);
+  const indexed = EXERCISE_CATALOG.map((e, idx) => ({ ...e, idx }))
+    .filter((e) => nwCategoryFilter === 'all' || e.category === nwCategoryFilter);
+  const starts = q ? indexed.filter((e) => e.name.toLowerCase().startsWith(q)) : indexed;
+  const includes = q ? indexed.filter((e) => !e.name.toLowerCase().startsWith(q) && e.name.toLowerCase().includes(q)) : [];
+  const found = [...starts, ...includes].slice(0, q ? 16 : 10);
   box.innerHTML = found.length
     ? found
-        .map(
-          (e) =>
-            `<button type="button" onclick="selectNwSuggestionByIdx(${e.idx})" class="px-2.5 py-1 rounded-full surface-soft border border-indigo-400/25 text-[10px] font-bold hover:opacity-80">${escapeHtml(e.name)}</button>`
-        )
+        .map((e) => {
+          const meta = getExerciseCategoryMeta(e.category);
+          return `<div class="inline-flex items-center rounded-full surface-soft border border-white/10 overflow-hidden">
+            <button type="button" onclick="selectNwSuggestionByIdx(${e.idx})" class="pl-2.5 pr-1.5 py-1 text-[10px] font-bold hover:opacity-80">${meta.icon} ${escapeHtml(e.name)}</button>
+            <button type="button" onclick="openExerciseInfoModal('${escapeAttr(e.name)}','${escapeAttr(e.group)}')" aria-label="3D Demo anzeigen" title="3D Demo & 2D Heatmap" class="pr-2 pl-1 py-1 text-[10px] opacity-75 hover:opacity-100">ℹ️</button>
+          </div>`;
+        })
         .join('')
-    : `<span class="text-[10px] text-muted px-1">Eigene Übung – einfach auf „+ Übung hinzufügen“ tippen.</span>`;
+    : `<span class="text-[10px] text-muted px-1">Eigene Übung – einfach auf „+ Übung in Plan übernehmen“ tippen.</span>`;
+  renderNwHevySetRows();
 }
 
 export function selectNwSuggestionByIdx(idx) {
   const item = EXERCISE_CATALOG[idx];
   const inp = document.getElementById('nw-ex-name');
   if (inp && item) inp.value = item.name;
+  const cat = item?.category || getExerciseCategory(item?.name || '');
+  resetNwBuilderSetsForCategory(cat);
   renderNwExerciseSuggestions();
+  renderNwHevySetRows();
 }
 
 export function setNwWeight(val) {
-  const vEl = document.getElementById('nw-weight-val');
-  const rEl = document.getElementById('nw-weight-range');
-  if (vEl) vEl.textContent = val;
-  if (rEl) rEl.value = val;
+  const num = Math.max(0, Number(val) || 0);
+  nwBuilderSets.forEach((s) => { s.w = num; });
+  renderNwHevySetRows();
+}
+
+export function toggleNwExtraWeight() {
+  nwExtraWeightEnabled = !nwExtraWeightEnabled;
+  if (!nwExtraWeightEnabled) {
+    nwBuilderSets.forEach((s) => { s.w = 0; });
+  } else if (nwBuilderSets.every((s) => !s.w)) {
+    nwBuilderSets.forEach((s) => { s.w = 10; });
+  }
+  renderNwHevySetRows();
+}
+
+export function addNwBuilderSet() {
+  const last = nwBuilderSets[nwBuilderSets.length - 1] || { w: 40, r: 10 };
+  if (nwBuilderSets.length >= 12) return;
+  nwBuilderSets.push({ w: last.w, r: last.r });
+  renderNwHevySetRows();
+}
+
+export function removeNwBuilderSet(idx) {
+  if (nwBuilderSets.length <= 1) return;
+  nwBuilderSets.splice(idx, 1);
+  renderNwHevySetRows();
+}
+
+export function updateNwBuilderSet(idx, field, val) {
+  const row = nwBuilderSets[idx];
+  if (!row) return;
+  if (field === 'w') row.w = Math.max(0, Number(String(val).replace(',', '.')) || 0);
+  if (field === 'r') row.r = Math.max(1, Math.round(Number(val) || 1));
+}
+
+export function renderNwHevySetRows() {
+  const table = document.getElementById('nw-hevy-sets-table');
+  const badge = document.getElementById('nw-selected-cat-badge');
+  const extraBtn = document.getElementById('nw-extra-weight-toggle');
+  if (!table) return;
+  const exName = (document.getElementById('nw-ex-name')?.value || '').trim();
+  const cat = exName ? getExerciseCategory(exName) : (nwCategoryFilter === 'all' ? 'weights' : nwCategoryFilter);
+  const meta = getExerciseCategoryMeta(cat);
+  const mode = exName ? inferExerciseTrackingMode(exName) : (cat === 'cardio' || cat === 'mindbody' ? 'time' : cat === 'bodyweight' ? 'bodyweight' : 'weight');
+  const showWeightCol = cat === 'weights' || nwExtraWeightEnabled;
+  const unit = getUnit();
+  const repsHeader = cat === 'cardio' ? 'MIN' : mode === 'time' ? 'SEK' : 'WDH';
+
+  if (badge) {
+    badge.className = `px-2 py-0.5 rounded-full border text-[9px] font-extrabold ${meta.badgeCls}`;
+    badge.textContent = `${meta.icon} ${meta.short}`;
+  }
+  if (extraBtn) {
+    extraBtn.classList.toggle('hidden', cat === 'weights');
+    extraBtn.textContent = nwExtraWeightEnabled ? `− ${unit} ausblenden` : `+ Zusatzgewicht (${unit})`;
+  }
+
+  const gridCls = showWeightCol ? 'grid-cols-[44px_1fr_1fr_30px]' : 'grid-cols-[44px_1fr_30px]';
+  const header = `<div class="grid ${gridCls} gap-1.5 text-[9px] font-extrabold uppercase tracking-wider text-muted px-1">
+    <span class="text-center">Satz</span>
+    ${showWeightCol ? `<span class="text-center">${cat === 'weights' ? unit.toUpperCase() : `+${unit.toUpperCase()}`}</span>` : ''}
+    <span class="text-center">${repsHeader}</span>
+    <span></span>
+  </div>`;
+  const rows = nwBuilderSets.map((s, idx) => `
+    <div class="grid ${gridCls} gap-1.5 items-center">
+      <span class="h-8 rounded-xl surface-card border flex items-center justify-center font-mono text-[11px] font-black">${idx + 1}</span>
+      ${showWeightCol ? `<input type="number" inputmode="decimal" step="0.5" min="0" value="${s.w}" aria-label="Gewicht Satz ${idx + 1}" oninput="updateNwBuilderSet(${idx},'w',this.value)" placeholder="0" class="input-field h-8 rounded-xl px-2 text-center font-mono text-xs font-black border">` : ''}
+      <input type="number" inputmode="numeric" min="1" max="300" value="${s.r}" aria-label="${repsHeader} Satz ${idx + 1}" oninput="updateNwBuilderSet(${idx},'r',this.value)" class="input-field h-8 rounded-xl px-2 text-center font-mono text-xs font-black border">
+      <button type="button" onclick="removeNwBuilderSet(${idx})" aria-label="Satz löschen" class="w-7 h-8 rounded-xl surface-card border text-[11px] font-bold text-rose-400 ${nwBuilderSets.length <= 1 ? 'opacity-30 pointer-events-none' : ''}">✕</button>
+    </div>`).join('');
+  table.innerHTML = header + rows;
 }
 
 export function addExToDraft() {
   const name = (document.getElementById('nw-ex-name')?.value || '').trim();
   if (!name) return toastFn('Bitte zuerst eine Übung eingeben.');
-  const weight = Number(document.getElementById('nw-weight-range')?.value) || 0;
-  const setsCount = Math.max(1, Math.min(10, Number(document.getElementById('nw-sets')?.value) || 3));
-  const reps = Math.max(1, Math.min(100, Number(document.getElementById('nw-reps')?.value) || 10));
+  const cat = getExerciseCategory(name);
   const group = inferMuscleGroup(name);
-  const sets = Array.from({ length: setsCount }, () => ({ w: weight, r: reps, type: 'N', done: false }));
-  draftExercises.push({ name, group, sets });
+  const mode = inferExerciseTrackingMode(name);
+  const isCardioMin = cat === 'cardio';
+  const sets = nwBuilderSets.map((s) => ({
+    w: (cat === 'weights' || nwExtraWeightEnabled) ? Math.max(0, Number(s.w) || 0) : 0,
+    r: isCardioMin ? Math.max(10, Math.round((Number(s.r) || 15) * 60)) : Math.max(1, Math.round(Number(s.r) || 10)),
+    type: 'N',
+    done: false,
+    skipped: false
+  }));
+  draftExercises.push({ name, group, category: cat, mode, sets });
+  draftExercises = sortExercisesByCategory(draftExercises);
   document.getElementById('nw-ex-name').value = '';
+  resetNwBuilderSetsForCategory(nwCategoryFilter === 'all' ? 'weights' : nwCategoryFilter);
   renderNwExerciseSuggestions();
+  renderNwHevySetRows();
   renderNwDraft();
+  toastFn(`+ ${name} (${getExerciseCategoryMeta(cat).short}) einsortiert`);
 }
 
 export function moveDraftEx(idx, dir) {
@@ -779,16 +1063,74 @@ export function applyProgressionInFocus() {
   applyProgressionToActiveEx(fmEx);
 }
 
+export function openExerciseLibraryModal(cat = 'all') {
+  exLibCategoryFilter = ['all', 'weights', 'bodyweight', 'cardio', 'mindbody'].includes(cat) ? cat : 'all';
+  filterExerciseLibrary(exLibCategoryFilter);
+  openModal('exercise-library-modal');
+}
+
+export function filterExerciseLibrary(catOverride) {
+  if (catOverride) exLibCategoryFilter = catOverride;
+  ['all', 'weights', 'bodyweight', 'cardio', 'mindbody'].forEach((k) => {
+    const btn = document.getElementById(`exlib-cat-${k}`);
+    if (!btn) return;
+    btn.className = k === exLibCategoryFilter
+      ? 'px-2.5 py-1 rounded-full accent-bg text-[10px] font-black shrink-0'
+      : 'px-2.5 py-1 rounded-full surface-soft text-[10px] font-bold text-muted shrink-0';
+  });
+  const q = (document.getElementById('exlib-search')?.value || '').trim().toLowerCase();
+  const box = document.getElementById('exlib-list');
+  const countEl = document.getElementById('exlib-count');
+  const filtered = EXERCISE_CATALOG.filter((e) => {
+    if (exLibCategoryFilter !== 'all' && e.category !== exLibCategoryFilter) return false;
+    if (!q) return true;
+    return e.name.toLowerCase().includes(q) || e.group.toLowerCase().includes(q);
+  });
+  if (countEl) countEl.textContent = `${filtered.length} Übungen`;
+  if (!box) return;
+  box.innerHTML = filtered.slice(0, 120).map((e) => {
+    const m = getExerciseCategoryMeta(e.category);
+    return `<button type="button" onclick="openExerciseInfoModal('${escapeAttr(e.name)}','${escapeAttr(e.group)}')" class="w-full surface-soft p-2.5 rounded-2xl flex items-center justify-between gap-2 text-left active:scale-[0.98] transition">
+      <div class="min-w-0">
+        <div class="text-xs font-extrabold truncate">${escapeHtml(e.name)}</div>
+        <div class="text-[10px] text-muted">${m.icon} ${m.short} • ${escapeHtml(e.group)}</div>
+      </div>
+      <span class="px-2 py-1 rounded-full accent-bg text-[10px] font-black shrink-0">3D</span>
+    </button>`;
+  }).join('') || `<div class="text-xs text-muted text-center py-4">Keine Übung gefunden.</div>`;
+}
+
+export function closeExerciseInfoModal() {
+  ex3dModCache?.disposeExercise3DViewer?.();
+  closeModal('exercise-info-modal');
+}
+
+export function setEx3DView(preset = 'iso') {
+  getEx3dMod().then((m) => m.setEx3DView(preset)).catch(() => {});
+}
+
+export function toggleEx3DPlay() {
+  getEx3dMod().then((m) => m.toggleEx3DPlay()).catch(() => {});
+}
+
+export function cycleEx3DSpeed() {
+  getEx3dMod().then((m) => m.cycleEx3DSpeed()).catch(() => {});
+}
+
 export function openExerciseInfoModal(exName = '', group = '') {
   const name = exName || activeSession?.exercises?.[fmEx]?.name || 'Übung';
   const grp = group || activeSession?.exercises?.[fmEx]?.group || inferMuscleGroup(name);
+  const cat = getExerciseCategory(name);
+  const catMeta = getExerciseCategoryMeta(cat);
   const guide = getExerciseGuide(name, grp);
+  const rigId = getExerciseRig(name, grp);
+  const activation = getExerciseMuscleActivation(name, grp);
   const setT = (id, v) => {
     const el = document.getElementById(id);
     if (el) el.textContent = v;
   };
   setT('ex-info-title', name);
-  setT('ex-info-group', grp);
+  setT('ex-info-group', `${catMeta.icon} ${catMeta.short} • ${grp}`);
   setT('ex-info-primary', guide.primary);
   setT('ex-info-secondary', guide.secondary);
   const list = document.getElementById('ex-info-cues');
@@ -798,15 +1140,21 @@ export function openExerciseInfoModal(exName = '', group = '') {
       .join('');
   }
   const animBox = document.getElementById('ex-info-anim-box');
+  const hm2dBox = document.getElementById('ex-info-2d-heatmap');
   const breathBox = document.getElementById('ex-info-breath-box');
-  if (animBox) animBox.innerHTML = `<div class="text-[11px] text-slate-400">Lade Animation…</div>`;
+  if (animBox) animBox.innerHTML = `<div class="text-[11px] text-slate-400 p-4">Lade 3D-Anatomie-Demo…</div>`;
+  if (hm2dBox) hm2dBox.innerHTML = '';
   if (breathBox) breathBox.innerHTML = '';
+  openModal('exercise-info-modal', () => {
+    ex3dModCache?.disposeExercise3DViewer?.();
+  });
+
   import('./exerciseAnim.js')
     .then(({ buildExerciseVisualGuide }) => {
       const visual = buildExerciseVisualGuide(name, grp);
-      const aEl = document.getElementById('ex-info-anim-box');
+      const hEl = document.getElementById('ex-info-2d-heatmap');
       const bEl = document.getElementById('ex-info-breath-box');
-      if (aEl) aEl.innerHTML = visual.svg;
+      if (hEl) hEl.innerHTML = visual.heatmap2dHtml || '';
       if (bEl) {
         bEl.innerHTML = `
           <div class="surface-soft p-2.5 rounded-2xl"><div class="text-muted font-bold">🌬️ Einatmen</div><div class="font-semibold mt-0.5 leading-snug">${escapeHtml(visual.breathIn)}</div></div>
@@ -816,12 +1164,23 @@ export function openExerciseInfoModal(exName = '', group = '') {
             <span class="font-mono font-black accent-text">${escapeHtml(visual.tempo)}</span>
           </div>`;
       }
+      // 3D Anatomical Écorché Demo starten (mit SVG-Fallback falls WebGL fehlt)
+      getEx3dMod()
+        .then((ex3d) => {
+          const aEl = document.getElementById('ex-info-anim-box');
+          if (!aEl) return;
+          const ok = ex3d.mountExercise3DViewer(aEl, { exName: name, group: grp, rigId, activation });
+          if (!ok) aEl.innerHTML = visual.svg;
+        })
+        .catch(() => {
+          const aEl = document.getElementById('ex-info-anim-box');
+          if (aEl) aEl.innerHTML = visual.svg;
+        });
     })
     .catch(() => {
       const aEl = document.getElementById('ex-info-anim-box');
-      if (aEl) aEl.innerHTML = `<div class="text-[10px] text-slate-400 p-3">Animation nicht verfügbar.</div>`;
+      if (aEl) aEl.innerHTML = `<div class="text-[10px] text-slate-400 p-3">Vorschau nicht verfügbar.</div>`;
     });
-  openModal('exercise-info-modal');
 }
 
 export function toggleDraftSuperset(idx) {
@@ -842,28 +1201,43 @@ export function toggleActiveSuperset(eIdx) {
 export function renderNwDraft() {
   const box = document.getElementById('nw-draft-list');
   if (!box) return;
-  box.innerHTML = draftExercises.length
-    ? draftExercises
-        .map(
-          (ex, i) => {
-            const linked = Boolean(ex.supersetWithNext && i < draftExercises.length - 1);
-            const prevLinked = i > 0 && Boolean(draftExercises[i - 1]?.supersetWithNext);
-            return `<div class="surface-soft px-3 py-2 rounded-2xl flex items-center justify-between gap-2 ${linked || prevLinked ? 'superset-linked' : ''}">
-            <div class="truncate flex-1">
-              <span><b>${escapeHtml(ex.name)}</b> • ${ex.sets[0]?.w || 0} kg • ${ex.sets.length}×${ex.sets[0]?.r || 10}</span>
-              ${linked ? `<span class="ml-1 px-1.5 py-0.5 rounded-full bg-violet-500/20 text-violet-400 text-[9px] font-extrabold">🔗 A↔B</span>` : ''}
-            </div>
-            <div class="flex items-center gap-1 shrink-0">
-              ${i < draftExercises.length - 1 ? `<button type="button" onclick="toggleDraftSuperset(${i})" title="Supersatz mit nächster Übung" class="w-6 h-6 rounded-full surface-card border text-[10px] font-bold ${linked ? 'bg-violet-500/25 text-violet-300 border-violet-400/50' : ''}">🔗</button>` : ''}
-              <button type="button" onclick="moveDraftEx(${i}, -1)" aria-label="Nach oben" class="w-6 h-6 rounded-full surface-card border text-[10px] font-bold">↑</button>
-              <button type="button" onclick="moveDraftEx(${i}, 1)" aria-label="Nach unten" class="w-6 h-6 rounded-full surface-card border text-[10px] font-bold">↓</button>
-              <button type="button" onclick="removeDraftEx(${i})" aria-label="Entfernen" class="w-6 h-6 rounded-full surface-card border text-[10px] text-rose-400 font-bold">✕</button>
-            </div>
-          </div>`;
-          }
-        )
-        .join('')
-    : `<div class="text-[11px] text-muted text-center py-1">Noch keine Übungen hinzugefügt.</div>`;
+  if (!draftExercises.length) {
+    box.innerHTML = `<div class="text-[11px] text-muted text-center py-2">Noch keine Übungen hinzugefügt.</div>`;
+    return;
+  }
+  draftExercises = sortExercisesByCategory(draftExercises);
+  let lastCat = '';
+  box.innerHTML = draftExercises
+    .map((ex, i) => {
+      const cat = ex.category || getExerciseCategory(ex.name);
+      const meta = getExerciseCategoryMeta(cat);
+      const showHeader = cat !== lastCat;
+      lastCat = cat;
+      const linked = Boolean(ex.supersetWithNext && i < draftExercises.length - 1);
+      const prevLinked = i > 0 && Boolean(draftExercises[i - 1]?.supersetWithNext);
+      const mode = ex.mode || inferExerciseTrackingMode(ex.name);
+      const s0 = ex.sets?.[0] || { w: 0, r: 10 };
+      const sumText = mode === 'time'
+        ? `${ex.sets.length}×${s0.r >= 60 && s0.r % 60 === 0 ? `${s0.r / 60} Min` : `${s0.r}s`}${Number(s0.w) > 0 ? ` (+${s0.w}${getUnit()})` : ''}`
+        : `${Number(s0.w) > 0 ? `${s0.w} ${getUnit()} • ` : 'BW • '}${ex.sets.length}×${s0.r}`;
+      const headerHtml = showHeader
+        ? `<div class="pt-1.5 pb-0.5 text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 text-muted"><span>${meta.icon}</span><span>${meta.label}</span></div>`
+        : '';
+      return `${headerHtml}<div class="surface-soft px-3 py-2 rounded-2xl flex items-center justify-between gap-2 ${linked || prevLinked ? 'superset-linked' : ''}">
+        <div class="truncate flex-1">
+          <div class="text-[11px] font-extrabold truncate">${escapeHtml(ex.name)}${linked ? ` <span class="px-1.5 py-0.5 rounded-full bg-violet-500/20 text-violet-400 text-[9px]">🔗</span>` : ''}</div>
+          <div class="text-[10px] font-mono text-muted">${sumText}</div>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <button type="button" onclick="openExerciseInfoModal('${escapeAttr(ex.name)}','${escapeAttr(ex.group)}')" title="3D Demo" class="w-6 h-6 rounded-full surface-card border text-[10px] font-bold">ℹ️</button>
+          ${i < draftExercises.length - 1 ? `<button type="button" onclick="toggleDraftSuperset(${i})" title="Supersatz" class="w-6 h-6 rounded-full surface-card border text-[10px] font-bold ${linked ? 'bg-violet-500/25 text-violet-300 border-violet-400/50' : ''}">🔗</button>` : ''}
+          <button type="button" onclick="moveDraftEx(${i}, -1)" aria-label="Nach oben" class="w-6 h-6 rounded-full surface-card border text-[10px] font-bold">↑</button>
+          <button type="button" onclick="moveDraftEx(${i}, 1)" aria-label="Nach unten" class="w-6 h-6 rounded-full surface-card border text-[10px] font-bold">↓</button>
+          <button type="button" onclick="removeDraftEx(${i})" aria-label="Entfernen" class="w-6 h-6 rounded-full surface-card border text-[10px] text-rose-400 font-bold">✕</button>
+        </div>
+      </div>`;
+    })
+    .join('');
 }
 
 export function saveCustomWorkout() {
@@ -933,22 +1307,7 @@ export function startWorkout(id) {
 
 export function renderActiveWorkout() {
   if (!activeSession) return;
-  let burned = 0;
-  let totalKcal = 0;
-  let doneSets = 0;
-  let totalSets = 0;
-  activeSession.exercises.forEach((ex) => {
-    const mode = getExMode(ex);
-    ex.sets.forEach((s) => {
-      const k = calcSetKcal(s, mode);
-      totalKcal += k;
-      totalSets++;
-      if (s.done) {
-        burned += k;
-        doneSets++;
-      }
-    });
-  });
+  const { burned, totalKcal, doneSets, totalSets } = computeSessionTotalsStrict();
 
   const pct = totalSets ? Math.round((doneSets / totalSets) * 100) : 0;
   const setT = (id, v) => {
@@ -987,8 +1346,13 @@ export function renderActiveWorkout() {
           const prevHint = prevSet
             ? (mode === 'time' ? `Letztes Mal: ${prevSet.r}s` : `Letztes Mal: ${prevSet.w} kg × ${prevSet.r}`)
             : '';
+          const rowCls = s.skipped
+            ? 'surface-soft opacity-45 line-through border border-amber-400/25'
+            : s.done
+              ? 'bg-indigo-500/15 border border-indigo-400/35'
+              : 'surface-soft';
           return `<div class="space-y-0.5">
-            <div class="flex items-center justify-between gap-1 p-2 rounded-2xl ${s.done ? 'bg-indigo-500/15 border border-indigo-400/35' : 'surface-soft'}">
+            <div class="flex items-center justify-between gap-1 p-2 rounded-2xl ${rowCls}">
               <button type="button" onclick="cycleActiveSetType(${eIdx},${sIdx})" title="Typ wechseln: # / W / D / F" class="w-7 h-7 rounded-xl border text-[10px] font-mono font-black ${b.cls}">${b.label}</button>
               <div class="flex items-center gap-0.5">
                 <button type="button" onclick="stepActiveSetVal(${eIdx},${sIdx},'w',-2.5)" aria-label="Gewicht verringern" class="w-5 h-7 rounded-lg surface-card border text-[10px] font-black">−</button>
@@ -1001,10 +1365,11 @@ export function renderActiveWorkout() {
                 <button type="button" onclick="stepActiveSetVal(${eIdx},${sIdx},'r',1)" aria-label="Wdh erhöhen" class="w-5 h-7 rounded-lg surface-card border text-[10px] font-black">+</button>
               </div>
               <button type="button" onclick="cycleActiveSetRPE(${eIdx},${sIdx})" title="RPE (Belastung 6–10)" class="px-1.5 h-7 rounded-xl border text-[9px] font-mono font-bold ${s.rpe ? 'bg-violet-500/20 text-violet-400 border-violet-400/40' : 'surface-card text-muted'}">${s.rpe ? 'R' + s.rpe : 'RPE'}</button>
+              <button type="button" onclick="toggleSkipActiveSet(${eIdx},${sIdx})" title="${s.skipped ? 'Wieder aktivieren' : 'Überspringen (0 kcal)'}" class="w-6 h-7 rounded-xl surface-card border text-[10px]">${s.skipped ? '↺' : '⏭'}</button>
               <button type="button" onclick="toggleActiveSet(${eIdx},${sIdx})" class="px-2 py-1 rounded-xl text-xs font-extrabold ${s.done ? 'accent-bg' : 'surface-card border'}">${s.done ? '✓' : 'OK'}</button>
-              ${ex.sets.length > 1 ? `<button type="button" onclick="removeSetFromActiveEx(${eIdx},${sIdx})" aria-label="Satz entfernen" class="w-5 h-6 rounded-full text-[11px] text-muted hover:text-rose-400 font-bold">−</button>` : ''}
+              ${ex.sets.length > 1 ? `<button type="button" onclick="removeSetFromActiveEx(${eIdx},${sIdx})" aria-label="Satz löschen" title="Satz löschen" class="w-5 h-6 rounded-full text-[10px] text-rose-400 font-bold">🗑</button>` : ''}
             </div>
-            ${prevHint || s.isPR ? `<div class="flex items-center justify-between px-2 text-[9px] font-semibold">
+            ${s.skipped ? `<div class="px-2 text-[9px] font-bold text-amber-400">⏭ Übersprungen — 0 kcal & kein Heatmap-Eintrag</div>` : prevHint || s.isPR ? `<div class="flex items-center justify-between px-2 text-[9px] font-semibold">
               <span class="text-muted font-mono">${escapeHtml(prevHint)}</span>
               ${s.isPR ? `<span class="px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-500 font-extrabold">🏆 PR</span>` : ''}
             </div>` : ''}
@@ -1012,11 +1377,13 @@ export function renderActiveWorkout() {
         })
         .join('');
 
+      const catMeta = getExerciseCategoryMeta(ex.category || getExerciseCategory(ex.name));
       return `<div class="surface-card p-3.5 rounded-[24px] border space-y-2 ${isLinkedNext || isLinkedPrev ? 'superset-linked' : ''}">
         <div class="flex items-center justify-between gap-2">
           <div class="min-w-0">
-            <div class="flex items-center gap-1.5">
+            <div class="flex items-center gap-1.5 flex-wrap">
               <span class="text-xs font-black truncate">${escapeHtml(ex.name)}</span>
+              <span class="px-1.5 py-0.5 rounded-full border text-[8px] font-bold ${catMeta.badgeCls}">${catMeta.icon} ${catMeta.short}</span>
               ${isLinkedNext ? `<span class="px-1.5 py-0.5 rounded-full bg-violet-500/20 text-violet-400 text-[9px] font-extrabold shrink-0">🔗 Supersatz</span>` : ''}
             </div>
             <div class="text-[10px] text-muted">${escapeHtml(ex.group)} • Tippe #1 für W/D/F</div>
@@ -1221,10 +1588,35 @@ export function stepFocusVal(key, delta) {
   vibrate([10], state.settings?.haptics !== false);
 }
 
+export function toggleSkipActiveSet(eIdx, sIdx) {
+  const ex = activeSession?.exercises?.[eIdx];
+  const s = ex?.sets?.[sIdx];
+  if (!s) return;
+  const grp = mapGroupToHeatmapKey(ex.group || inferMuscleGroup(ex.name));
+  if (s.skipped) {
+    s.skipped = false;
+    toastFn('↺ Satz wieder aktiviert.');
+  } else {
+    if (s.done) {
+      s.done = false;
+      s.isPR = false;
+      addMuscleLoad(grp, -1);
+      refreshSessionPRFlags(ex);
+    }
+    s.skipped = true;
+    toastFn('⏭️ Satz übersprungen — 0 kcal & kein Heatmap-Eintrag');
+  }
+  persistStateOnly();
+  renderActiveWorkout();
+  if (isModalOpen('focus-mode-modal')) renderFocusMode();
+  notifyHeatmapChanged();
+}
+
 export function toggleActiveSet(eIdx, sIdx) {
   const ex = activeSession?.exercises?.[eIdx];
   const s = ex?.sets?.[sIdx];
   if (!s) return;
+  if (s.skipped) s.skipped = false;
   s.done = !s.done;
   const grp = mapGroupToHeatmapKey(ex.group || inferMuscleGroup(ex.name));
   addMuscleLoad(grp, s.done ? 1 : -1);
@@ -1269,6 +1661,7 @@ export function openFocusMode() {
     stopTempoCoach();
     stopVoiceWorkoutLogger();
     releaseWakeLock();
+    lockScreenModCache?.deactivateLockScreenWidget?.();
     document.getElementById('focus-customize-popup')?.classList.add('hidden');
     onFocusModeOpenFn(false);
   });
@@ -1278,14 +1671,130 @@ export function openFocusMode() {
   applyFocusModuleVisibility();
   onFocusModeOpenFn(true);
   renderFocusMode();
+  syncFocusLockScreenWidget();
 }
 
 export function closeFocusMode() {
   stopTempoCoach();
   stopVoiceWorkoutLogger();
+  lockScreenModCache?.deactivateLockScreenWidget?.();
   document.getElementById('focus-customize-popup')?.classList.add('hidden');
   onFocusModeOpenFn(false);
   closeModal('focus-mode-modal');
+}
+
+function advanceFocusCursor() {
+  if (!activeSession?.exercises?.length) return false;
+  const ex = activeSession.exercises[fmEx];
+  if (ex) {
+    for (let i = fmSet + 1; i < ex.sets.length; i++) {
+      if (!ex.sets[i].done && !ex.sets[i].skipped) { fmSet = i; return true; }
+    }
+  }
+  for (let e = fmEx + 1; e < activeSession.exercises.length; e++) {
+    const sets = activeSession.exercises[e].sets || [];
+    const idx = sets.findIndex((s) => !s.done && !s.skipped);
+    if (idx !== -1) { fmEx = e; fmSet = idx; return true; }
+  }
+  for (let e = 0; e < activeSession.exercises.length; e++) {
+    const sets = activeSession.exercises[e].sets || [];
+    const idx = sets.findIndex((s) => !s.done && !s.skipped);
+    if (idx !== -1) { fmEx = e; fmSet = idx; return true; }
+  }
+  return false;
+}
+
+export function jumpFocusToSet(sIdx) {
+  const ex = activeSession?.exercises?.[fmEx];
+  if (!ex || sIdx < 0 || sIdx >= ex.sets.length) return;
+  fmSet = sIdx;
+  renderFocusMode();
+}
+
+export function addFocusSet() {
+  const ex = activeSession?.exercises?.[fmEx];
+  if (!ex) return;
+  addSetToActiveEx(fmEx);
+  fmSet = ex.sets.length - 1;
+  renderFocusMode();
+  toastFn(`+ Satz #${fmSet + 1} hinzugefügt`);
+}
+
+export function skipFocusSet() {
+  if (!activeSession) return;
+  stopTempoCoach();
+  const ex = activeSession.exercises[fmEx];
+  const setObj = ex?.sets?.[fmSet];
+  if (!setObj) return;
+  const grp = mapGroupToHeatmapKey(ex.group || inferMuscleGroup(ex.name));
+  if (setObj.done) {
+    setObj.done = false;
+    setObj.isPR = false;
+    addMuscleLoad(grp, -1);
+    refreshSessionPRFlags(ex);
+  }
+  setObj.skipped = true;
+  persistStateOnly();
+  const moved = advanceFocusCursor();
+  if (!moved) {
+    toastFn('⏭️ Satz übersprungen — 0 kcal & kein Heatmap-Eintrag. Alle übrigen Sätze sind fertig!');
+  } else {
+    toastFn('⏭️ Satz übersprungen — 0 kcal & kein Heatmap-Eintrag');
+  }
+  renderActiveWorkout();
+  renderFocusMode();
+  notifyHeatmapChanged();
+  syncFocusLockScreenWidget();
+}
+
+export function deleteFocusSet() {
+  if (!activeSession) return;
+  stopTempoCoach();
+  const ex = activeSession.exercises[fmEx];
+  if (!ex || !ex.sets?.length) return;
+  const setObj = ex.sets[fmSet];
+  const grp = mapGroupToHeatmapKey(ex.group || inferMuscleGroup(ex.name));
+  if (setObj?.done) {
+    addMuscleLoad(grp, -1);
+    setObj.done = false;
+    setObj.isPR = false;
+  }
+  if (ex.sets.length > 1) {
+    ex.sets.splice(fmSet, 1);
+    fmSet = Math.min(fmSet, ex.sets.length - 1);
+    refreshSessionPRFlags(ex);
+    toastFn('🗑️ Satz gelöscht — 0 kcal & Heatmap korrekt');
+  } else if (activeSession.exercises.length > 1) {
+    const removedName = ex.name;
+    activeSession.exercises.splice(fmEx, 1);
+    fmEx = Math.min(fmEx, activeSession.exercises.length - 1);
+    fmSet = 0;
+    toastFn(`🗑️ ${removedName} aus Session entfernt`);
+  } else {
+    setObj.done = false;
+    setObj.skipped = true;
+    toastFn('Letzter Satz als übersprungen markiert (0 kcal).');
+  }
+  persistStateOnly();
+  renderActiveWorkout();
+  renderFocusMode();
+  notifyHeatmapChanged();
+  syncFocusLockScreenWidget();
+}
+
+function renderFocusSetsStrip(ex) {
+  const box = document.getElementById('fm-sets-strip');
+  if (!box || !ex) return;
+  const pills = (ex.sets || []).map((s, idx) => {
+    const isCur = idx === fmSet;
+    let cls = 'bg-white/10 text-white/75 border-white/10';
+    let icon = '';
+    if (s.done) { cls = 'bg-emerald-500/25 text-emerald-200 border-emerald-400/45'; icon = ' ✓'; }
+    else if (s.skipped) { cls = 'bg-amber-500/15 text-amber-300/80 border-amber-400/35 line-through'; icon = ' ⏭'; }
+    if (isCur) cls = `${cls} ring-2 ring-purple-400 text-white`;
+    return `<button type="button" onclick="jumpFocusToSet(${idx})" class="px-2.5 py-1 rounded-full border text-[10px] font-mono font-black shrink-0 ${cls}">#${idx + 1}${icon}</button>`;
+  }).join('');
+  box.innerHTML = `${pills}<button type="button" onclick="addFocusSet()" class="px-2.5 py-1 rounded-full border border-dashed border-white/25 text-[10px] font-bold text-white/70 shrink-0">+ Satz</button>`;
 }
 
 export function renderFocusMode() {
@@ -1339,9 +1848,13 @@ export function renderFocusMode() {
   const rIn = document.getElementById('fm-reps');
   if (wIn) wIn.value = setObj.w;
   if (rIn) rIn.value = setObj.r;
+  const lsChk = document.getElementById('fmod-lockScreenWidget');
+  if (lsChk) lsChk.checked = state.settings?.lockScreenWidget !== false;
+  renderFocusSetsStrip(ex);
   renderGhostRaceUI();
   updateTempoUI();
   applyFocusModuleVisibility();
+  syncFocusLockScreenWidget();
 }
 
 export function cycleFocusSetType() {
@@ -1382,6 +1895,7 @@ export function syncFocusRestFromClock() {
   const statusEl = document.getElementById('fm-rest-status');
   updateFocusRestUI();
   syncLockScreenRestTitle(elapsed, curTarget, curEx?.name || '', true);
+  syncFocusLockScreenWidget();
 
   if (!fmRestNotified && curTarget >= 10 && elapsed >= curTarget - 3 && elapsed < curTarget && elapsed !== prevSec) {
     try { onRestCueDuckFn(900); } catch {}
@@ -1441,6 +1955,7 @@ export function completeFocusSet() {
   setObj.r = Number(document.getElementById('fm-reps')?.value) || setObj.r;
   let isNewPR = false;
   if (!setObj.done) {
+    setObj.skipped = false;
     setObj.done = true;
     const grp = mapGroupToHeatmapKey(ex.group || inferMuscleGroup(ex.name));
     addMuscleLoad(grp, 1);
@@ -1506,23 +2021,22 @@ export function finishActiveWorkout() {
   let vol = 0;
   let burned = 0;
   let prCount = 0;
-  const anyDone = activeSession.exercises.some((ex) => ex.sets.some((s) => s.done));
   const todayKey = getTodayKey();
   const recordedExercises = [];
 
+  // Strikt: NUR tatsächlich erledigte, NICHT übersprungene Sätze zählen für kcal, Volumen, PRs & Heatmap!
   activeSession.exercises.forEach((ex) => {
     const grp = mapGroupToHeatmapKey(ex.group || inferMuscleGroup(ex.name));
     const mode = getExMode(ex);
     const savedSets = [];
     ex.sets.forEach((s) => {
-      if (s.done || !anyDone) {
+      if (s.done && !s.skipped) {
         if (mode === 'bodyweight') {
           vol += (getLatestBodyWeight() + (Number(s.w) || 0)) * (Number(s.r) || 0);
         } else if (mode === 'weight') {
           vol += (Number(s.w) || 0) * (Number(s.r) || 0);
         }
         burned += calcSetKcal(s, mode);
-        if (!anyDone) addMuscleLoad(grp, 1);
         const gotPR = mode === 'weight' ? recordPRIfBetter(ex.name, s.w, s.r, todayKey) : false;
         if (gotPR) prCount++;
         savedSets.push({
@@ -1545,6 +2059,22 @@ export function finishActiveWorkout() {
       });
     }
   });
+
+  if (recordedExercises.length === 0) {
+    activeSession = null;
+    activeAddExOpen = false;
+    stopTempoCoach();
+    stopVoiceWorkoutLogger();
+    resetFocusRest();
+    lockScreenModCache?.deactivateLockScreenWidget?.();
+    closeFocusMode();
+    releaseWakeLock();
+    activeSessionListener(null);
+    document.getElementById('training-active')?.classList.add('hidden');
+    document.getElementById('training-launcher')?.classList.remove('hidden');
+    toastFn('Workout beendet — 0 erledigte Sätze (0 kcal, Heatmap unverändert).');
+    return;
+  }
 
   const durationMin = Math.max(1, Math.round((Date.now() - (activeSession.startedAt || Date.now())) / 60000));
   const summaryRecord = {

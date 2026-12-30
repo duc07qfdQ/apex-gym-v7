@@ -1,115 +1,257 @@
+export const EXERCISE_CATEGORIES = {
+  weights: {
+    id: 'weights',
+    label: 'Gewichte & Geräte',
+    short: 'Gewichte',
+    icon: '🏋️',
+    order: 0,
+    badgeCls: 'bg-indigo-500/20 text-indigo-300 border-indigo-400/35'
+  },
+  bodyweight: {
+    id: 'bodyweight',
+    label: 'Bodyweight / Ohne Gewicht',
+    short: 'Bodyweight',
+    icon: '🤸',
+    order: 1,
+    badgeCls: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/35'
+  },
+  cardio: {
+    id: 'cardio',
+    label: 'Cardio & Ausdauer',
+    short: 'Cardio',
+    icon: '🚴',
+    order: 2,
+    badgeCls: 'bg-amber-500/20 text-amber-300 border-amber-400/35'
+  },
+  mindbody: {
+    id: 'mindbody',
+    label: 'Yoga, Pilates & Mobility',
+    short: 'Yoga & Pilates',
+    icon: '🧘',
+    order: 3,
+    badgeCls: 'bg-violet-500/20 text-violet-300 border-violet-400/35'
+  }
+};
+
 export const EXERCISE_CATALOG = [
-  // Kraft: Brust
-  { name: 'Bankdrücken (Langhantel)', group: 'Brust' },
-  { name: 'Bankdrücken (Kurzhantel)', group: 'Brust' },
-  { name: 'Schrägbankdrücken (Langhantel)', group: 'Brust' },
-  { name: 'Schrägbankdrücken (Kurzhantel)', group: 'Brust' },
-  { name: 'Brustpresse (Maschine)', group: 'Brust' },
-  { name: 'Butterfly / Pec Deck', group: 'Brust' },
-  { name: 'Fliegende (Kurzhantel)', group: 'Brust' },
-  { name: 'Kabelzug-Flyes (Cable Crossover)', group: 'Brust' },
-  { name: 'Liegestütze', group: 'Brust' },
-  { name: 'Dips (Brust-Fokus)', group: 'Brust' },
-  // Kraft: Rücken
-  { name: 'Klimmzüge', group: 'Lat / Rücken' },
-  { name: 'Latziehen (weit)', group: 'Lat / Rücken' },
-  { name: 'Latziehen (eng)', group: 'Lat / Rücken' },
-  { name: 'Rudern am Kabel (sitzend)', group: 'Lat / Rücken' },
-  { name: 'Langhantel-Rudern (vorgebeugt)', group: 'Lat / Rücken' },
-  { name: 'Kurzhantel-Rudern (einarmig)', group: 'Lat / Rücken' },
-  { name: 'T-Bar Rudern', group: 'Lat / Rücken' },
-  { name: 'Kreuzheben (Deadlift)', group: 'Unterer Rücken' },
-  { name: 'Rumänisches Kreuzheben (RDL)', group: 'Hamstrings' },
-  { name: 'Hyperextensions', group: 'Unterer Rücken' },
-  { name: 'Face Pulls', group: 'Hintere Schulter' },
-  { name: 'Shrugs (Kurzhantel)', group: 'Trapez' },
-  // Kraft: Schultern
-  { name: 'Schulterdrücken (Langhantel / OHP)', group: 'Vordere Schulter' },
-  { name: 'Schulterdrücken (Kurzhantel)', group: 'Vordere Schulter' },
-  { name: 'Schulterpresse (Maschine)', group: 'Vordere Schulter' },
-  { name: 'Arnold Press', group: 'Vordere Schulter' },
-  { name: 'Seitheben (Kurzhantel)', group: 'Vordere Schulter' },
-  { name: 'Seitheben am Kabel', group: 'Vordere Schulter' },
-  { name: 'Frontheben', group: 'Vordere Schulter' },
-  { name: 'Reverse Butterfly', group: 'Hintere Schulter' },
-  // Kraft: Arme
-  { name: 'Bizeps Curls (Kurzhantel)', group: 'Bizeps' },
-  { name: 'SZ-Curls', group: 'Bizeps' },
-  { name: 'Hammer Curls', group: 'Bizeps' },
-  { name: 'Kabel-Curls', group: 'Bizeps' },
-  { name: 'Scott Curls (Preacher)', group: 'Bizeps' },
-  { name: 'Konzentrationscurls', group: 'Bizeps' },
-  { name: 'Trizepsdrücken am Kabel (Seil)', group: 'Trizeps' },
-  { name: 'Trizepsdrücken über Kopf', group: 'Trizeps' },
-  { name: 'Skull Crusher (Stirndrücken)', group: 'Trizeps' },
-  { name: 'Enges Bankdrücken', group: 'Trizeps' },
-  { name: 'Unterarm-Curls', group: 'Unterarme' },
-  // Kraft: Beine & Po
-  { name: 'Kniebeugen (Squats)', group: 'Quadrizeps' },
-  { name: 'Frontkniebeugen', group: 'Quadrizeps' },
-  { name: 'Beinpresse', group: 'Quadrizeps' },
-  { name: 'Hackenschmidt-Kniebeuge', group: 'Quadrizeps' },
-  { name: 'Bulgarian Split Squats', group: 'Quadrizeps' },
-  { name: 'Ausfallschritte (Lunges)', group: 'Quadrizeps' },
-  { name: 'Beinstrecker', group: 'Quadrizeps' },
-  { name: 'Beinbeuger (liegend / sitzend)', group: 'Hamstrings' },
-  { name: 'Hip Thrusts', group: 'Glutes / Po' },
-  { name: 'Glute Bridge', group: 'Glutes / Po' },
-  { name: 'Abduktoren-Maschine', group: 'Glutes / Po' },
-  { name: 'Adduktoren-Maschine', group: 'Quadrizeps' },
-  { name: 'Wadenheben (stehend)', group: 'Waden' },
-  { name: 'Wadenheben (sitzend)', group: 'Waden' },
-  // Kraft: Core / Bauch
-  { name: 'Plank (Unterarmstütz)', group: 'Core / Bauch' },
-  { name: 'Seitplank (Side Plank)', group: 'Obliques' },
-  { name: 'Crunches', group: 'Core / Bauch' },
-  { name: 'Kabel-Crunches', group: 'Core / Bauch' },
-  { name: 'Beinheben hängend', group: 'Core / Bauch' },
-  { name: 'Russian Twists', group: 'Obliques' },
-  { name: 'Ab-Wheel Rollout', group: 'Core / Bauch' },
-  { name: 'Mountain Climbers', group: 'Core / Bauch' },
-  // Cardio & Ausdauer
-  { name: 'Laufband (Joggen)', group: 'Quadrizeps' },
-  { name: 'Laufband (Incline Walk)', group: 'Glutes / Po' },
-  { name: 'Stairmaster / Treppensteiger', group: 'Glutes / Po' },
-  { name: 'Crosstrainer / Elliptical', group: 'Quadrizeps' },
-  { name: 'Rudergerät (Rowing)', group: 'Lat / Rücken' },
-  { name: 'Spinning / Fahrrad-Ergometer', group: 'Quadrizeps' },
-  { name: 'Assault Bike / AirBike', group: 'Quadrizeps' },
-  { name: 'Seilspringen (Jump Rope)', group: 'Waden' },
-  { name: 'Burpees', group: 'Core / Bauch' },
-  { name: 'Battle Ropes', group: 'Vordere Schulter' },
-  { name: 'SkiErg', group: 'Lat / Rücken' },
-  { name: 'HIIT-Sprints', group: 'Hamstrings' },
-  { name: 'Schwimmen', group: 'Lat / Rücken' },
-  // Yoga & Mobility
-  { name: 'Yoga: Sonnengruß (Sun Salutation)', group: 'Core / Bauch' },
-  { name: 'Yoga: Herabschauender Hund', group: 'Hamstrings' },
-  { name: 'Yoga: Krieger I (Warrior I)', group: 'Quadrizeps' },
-  { name: 'Yoga: Krieger II (Warrior II)', group: 'Quadrizeps' },
-  { name: 'Yoga: Kobra (Cobra Pose)', group: 'Unterer Rücken' },
-  { name: 'Yoga: Kindeshaltung (Child’s Pose)', group: 'Unterer Rücken' },
-  { name: 'Yoga: Katze-Kuh (Cat-Cow)', group: 'Unterer Rücken' },
-  { name: 'Yoga: Taube (Pigeon Pose)', group: 'Glutes / Po' },
-  { name: 'Yoga: Brücke (Bridge Pose)', group: 'Glutes / Po' },
-  { name: 'Yoga: Baum (Tree Pose)', group: 'Core / Bauch' },
-  { name: 'Yoga: Vinyasa Flow', group: 'Core / Bauch' },
-  // Pilates
-  { name: 'Pilates: The Hundred', group: 'Core / Bauch' },
-  { name: 'Pilates: Roll-Up', group: 'Core / Bauch' },
-  { name: 'Pilates: Single Leg Stretch', group: 'Core / Bauch' },
-  { name: 'Pilates: Double Leg Stretch', group: 'Core / Bauch' },
-  { name: 'Pilates: Teaser', group: 'Core / Bauch' },
-  { name: 'Pilates: Swan Dive', group: 'Unterer Rücken' },
-  { name: 'Pilates: Side Kick Series', group: 'Glutes / Po' },
-  { name: 'Pilates: Criss-Cross', group: 'Obliques' },
-  { name: 'Pilates: Spine Stretch', group: 'Unterer Rücken' },
-  { name: 'Pilates: Swimming', group: 'Unterer Rücken' },
-  // Stretching / Mobility
-  { name: 'Hüftbeuger-Dehnung', group: 'Quadrizeps' },
-  { name: 'Brust-Dehnung', group: 'Brust' },
-  { name: 'Schulter-Mobility', group: 'Vordere Schulter' },
-  { name: 'Foam Rolling (Faszienrolle)', group: 'Hamstrings' }
+  // =========================================================
+  // 1. GEWICHTE & GERÄTE (weights)
+  // =========================================================
+  // Brust
+  { name: 'Bankdrücken (Langhantel)', group: 'Brust', category: 'weights', rig: 'bench_press', secondary: ['Trizeps', 'Vordere Schulter'] },
+  { name: 'Bankdrücken (Kurzhantel)', group: 'Brust', category: 'weights', rig: 'bench_press', secondary: ['Trizeps', 'Vordere Schulter'] },
+  { name: 'Bankdrücken (Multipresse)', group: 'Brust', category: 'weights', rig: 'bench_press', secondary: ['Trizeps', 'Vordere Schulter'] },
+  { name: 'Schrägbankdrücken (Langhantel)', group: 'Brust', category: 'weights', rig: 'incline_press', secondary: ['Vordere Schulter', 'Trizeps'] },
+  { name: 'Schrägbankdrücken (Kurzhantel)', group: 'Brust', category: 'weights', rig: 'incline_press', secondary: ['Vordere Schulter', 'Trizeps'] },
+  { name: 'Schrägbankdrücken (Multipresse)', group: 'Brust', category: 'weights', rig: 'incline_press', secondary: ['Vordere Schulter', 'Trizeps'] },
+  { name: 'Negativ-Bankdrücken (Langhantel)', group: 'Brust', category: 'weights', rig: 'bench_press', secondary: ['Trizeps', 'Vordere Schulter'] },
+  { name: 'Brustpresse (Maschine)', group: 'Brust', category: 'weights', rig: 'chest_press_machine', secondary: ['Trizeps', 'Vordere Schulter'] },
+  { name: 'Hammer-Strength Brustpresse', group: 'Brust', category: 'weights', rig: 'chest_press_machine', secondary: ['Trizeps', 'Vordere Schulter'] },
+  { name: 'Butterfly / Pec Deck', group: 'Brust', category: 'weights', rig: 'dumbbell_fly', secondary: ['Vordere Schulter'] },
+  { name: 'Fliegende (Kurzhantel)', group: 'Brust', category: 'weights', rig: 'dumbbell_fly', secondary: ['Vordere Schulter'] },
+  { name: 'Schrägbank-Fliegende (Kurzhantel)', group: 'Brust', category: 'weights', rig: 'dumbbell_fly', secondary: ['Vordere Schulter'] },
+  { name: 'Kabelzug-Flyes (hoch nach tief)', group: 'Brust', category: 'weights', rig: 'cable_fly', secondary: ['Vordere Schulter', 'Core / Bauch'] },
+  { name: 'Kabelzug-Flyes (Mitte / Cable Crossover)', group: 'Brust', category: 'weights', rig: 'cable_fly', secondary: ['Vordere Schulter'] },
+  { name: 'Kabelzug-Flyes (tief nach hoch)', group: 'Brust', category: 'weights', rig: 'cable_fly', secondary: ['Vordere Schulter'] },
+  { name: 'Überzüge / Pullover (Kurzhantel)', group: 'Brust', category: 'weights', rig: 'skullcrusher', secondary: ['Lat / Rücken', 'Trizeps'] },
+  { name: 'Floor Press (Kurzhantel)', group: 'Brust', category: 'weights', rig: 'bench_press', secondary: ['Trizeps', 'Vordere Schulter'] },
+
+  // Rücken / Lat / Trapez / Unterer Rücken
+  { name: 'Latziehen (weit)', group: 'Lat / Rücken', category: 'weights', rig: 'lat_pulldown', secondary: ['Bizeps', 'Hintere Schulter', 'Unterarme'] },
+  { name: 'Latziehen (eng / Parallelgriff)', group: 'Lat / Rücken', category: 'weights', rig: 'lat_pulldown', secondary: ['Bizeps', 'Unterarme'] },
+  { name: 'Latziehen (Untergriff)', group: 'Lat / Rücken', category: 'weights', rig: 'lat_pulldown', secondary: ['Bizeps', 'Unterarme'] },
+  { name: 'Latziehen (einarmig am Kabel)', group: 'Lat / Rücken', category: 'weights', rig: 'lat_pulldown', secondary: ['Bizeps', 'Obliques'] },
+  { name: 'Rudern am Kabel (sitzend, eng)', group: 'Lat / Rücken', category: 'weights', rig: 'seated_row', secondary: ['Bizeps', 'Hintere Schulter', 'Trapez'] },
+  { name: 'Rudern am Kabel (weit)', group: 'Lat / Rücken', category: 'weights', rig: 'seated_row', secondary: ['Hintere Schulter', 'Trapez', 'Bizeps'] },
+  { name: 'Langhantel-Rudern (vorgebeugt)', group: 'Lat / Rücken', category: 'weights', rig: 'bent_row', secondary: ['Unterer Rücken', 'Bizeps', 'Trapez'] },
+  { name: 'Pendlay Row', group: 'Lat / Rücken', category: 'weights', rig: 'bent_row', secondary: ['Unterer Rücken', 'Hintere Schulter', 'Bizeps'] },
+  { name: 'Kurzhantel-Rudern (einarmig)', group: 'Lat / Rücken', category: 'weights', rig: 'bent_row', secondary: ['Bizeps', 'Hintere Schulter', 'Core / Bauch'] },
+  { name: 'T-Bar Rudern', group: 'Lat / Rücken', category: 'weights', rig: 'bent_row', secondary: ['Trapez', 'Unterer Rücken', 'Bizeps'] },
+  { name: 'Brustgestütztes Rudern (Kurzhantel)', group: 'Lat / Rücken', category: 'weights', rig: 'seated_row', secondary: ['Trapez', 'Hintere Schulter', 'Bizeps'] },
+  { name: 'Maschinen-Rudern (Hammer Strength)', group: 'Lat / Rücken', category: 'weights', rig: 'seated_row', secondary: ['Bizeps', 'Trapez', 'Hintere Schulter'] },
+  { name: 'Meadows Row', group: 'Lat / Rücken', category: 'weights', rig: 'bent_row', secondary: ['Hintere Schulter', 'Unterarme', 'Obliques'] },
+  { name: 'Überzüge am Kabel (Straight-Arm Pulldown)', group: 'Lat / Rücken', category: 'weights', rig: 'tricep_pushdown', secondary: ['Core / Bauch', 'Trizeps'] },
+  { name: 'Kreuzheben (konventionell)', group: 'Unterer Rücken', category: 'weights', rig: 'deadlift', secondary: ['Glutes / Po', 'Hamstrings', 'Lat / Rücken', 'Trapez'] },
+  { name: 'Sumo-Kreuzheben', group: 'Unterer Rücken', category: 'weights', rig: 'deadlift', secondary: ['Glutes / Po', 'Quadrizeps', 'Hamstrings'] },
+  { name: 'Trap-Bar Deadlift', group: 'Unterer Rücken', category: 'weights', rig: 'deadlift', secondary: ['Quadrizeps', 'Glutes / Po', 'Trapez'] },
+  { name: 'Rack Pulls', group: 'Unterer Rücken', category: 'weights', rig: 'deadlift', secondary: ['Trapez', 'Lat / Rücken', 'Glutes / Po'] },
+  { name: 'Good Mornings', group: 'Unterer Rücken', category: 'weights', rig: 'rdl', secondary: ['Hamstrings', 'Glutes / Po'] },
+  { name: 'Hyperextensions (mit Zusatzgewicht)', group: 'Unterer Rücken', category: 'weights', rig: 'rdl', secondary: ['Glutes / Po', 'Hamstrings'] },
+  { name: 'Face Pulls', group: 'Hintere Schulter', category: 'weights', rig: 'face_pull', secondary: ['Trapez', 'Lat / Rücken'] },
+  { name: 'Shrugs (Langhantel)', group: 'Trapez', category: 'weights', rig: 'shrug', secondary: ['Unterarme'] },
+  { name: 'Shrugs (Kurzhantel)', group: 'Trapez', category: 'weights', rig: 'shrug', secondary: ['Unterarme'] },
+  { name: 'Shrugs (Multipresse)', group: 'Trapez', category: 'weights', rig: 'shrug', secondary: ['Unterarme'] },
+
+  // Schultern
+  { name: 'Schulterdrücken (Langhantel / OHP)', group: 'Vordere Schulter', category: 'weights', rig: 'overhead_press', secondary: ['Trizeps', 'Trapez', 'Core / Bauch'] },
+  { name: 'Schulterdrücken (Kurzhantel)', group: 'Vordere Schulter', category: 'weights', rig: 'overhead_press', secondary: ['Trizeps', 'Trapez'] },
+  { name: 'Schulterpresse (Maschine)', group: 'Vordere Schulter', category: 'weights', rig: 'overhead_press', secondary: ['Trizeps'] },
+  { name: 'Schulterdrücken (Multipresse)', group: 'Vordere Schulter', category: 'weights', rig: 'overhead_press', secondary: ['Trizeps', 'Trapez'] },
+  { name: 'Arnold Press', group: 'Vordere Schulter', category: 'weights', rig: 'overhead_press', secondary: ['Trizeps', 'Hintere Schulter'] },
+  { name: 'Landmine Press', group: 'Vordere Schulter', category: 'weights', rig: 'incline_press', secondary: ['Brust', 'Trizeps', 'Core / Bauch'] },
+  { name: 'Seitheben (Kurzhantel)', group: 'Vordere Schulter', category: 'weights', rig: 'lateral_raise', secondary: ['Trapez'] },
+  { name: 'Seitheben am Kabel', group: 'Vordere Schulter', category: 'weights', rig: 'lateral_raise', secondary: ['Trapez'] },
+  { name: 'Seitheben (Maschine)', group: 'Vordere Schulter', category: 'weights', rig: 'lateral_raise', secondary: ['Trapez'] },
+  { name: 'Frontheben (Kurzhantel)', group: 'Vordere Schulter', category: 'weights', rig: 'front_raise', secondary: ['Brust', 'Trapez'] },
+  { name: 'Frontheben (Scheibe / Kabel)', group: 'Vordere Schulter', category: 'weights', rig: 'front_raise', secondary: ['Brust'] },
+  { name: 'Reverse Butterfly (Maschine)', group: 'Hintere Schulter', category: 'weights', rig: 'face_pull', secondary: ['Trapez', 'Lat / Rücken'] },
+  { name: 'Vorgebeugtes Seitheben (Kurzhantel)', group: 'Hintere Schulter', category: 'weights', rig: 'bent_row', secondary: ['Trapez'] },
+  { name: 'Aufrechtes Rudern (SZ / Kabel)', group: 'Trapez', category: 'weights', rig: 'shrug', secondary: ['Vordere Schulter', 'Bizeps'] },
+  { name: 'Kubanische Rotation', group: 'Hintere Schulter', category: 'weights', rig: 'face_pull', secondary: ['Vordere Schulter', 'Trapez'] },
+
+  // Bizeps
+  { name: 'Bizeps Curls (Langhantel)', group: 'Bizeps', category: 'weights', rig: 'bicep_curl', secondary: ['Unterarme'] },
+  { name: 'Bizeps Curls (Kurzhantel)', group: 'Bizeps', category: 'weights', rig: 'bicep_curl', secondary: ['Unterarme'] },
+  { name: 'SZ-Curls', group: 'Bizeps', category: 'weights', rig: 'bicep_curl', secondary: ['Unterarme'] },
+  { name: 'Hammer Curls (Kurzhantel)', group: 'Bizeps', category: 'weights', rig: 'bicep_curl', secondary: ['Unterarme'] },
+  { name: 'Kabel-Curls (Stange / Seil)', group: 'Bizeps', category: 'weights', rig: 'bicep_curl', secondary: ['Unterarme'] },
+  { name: 'Scott Curls (Preacher Maschine)', group: 'Bizeps', category: 'weights', rig: 'preacher_curl', secondary: ['Unterarme'] },
+  { name: 'Scott Curls (SZ / Kurzhantel)', group: 'Bizeps', category: 'weights', rig: 'preacher_curl', secondary: ['Unterarme'] },
+  { name: 'Schrägbank-Curls (Kurzhantel)', group: 'Bizeps', category: 'weights', rig: 'bicep_curl', secondary: ['Unterarme'] },
+  { name: 'Spider Curls', group: 'Bizeps', category: 'weights', rig: 'preacher_curl', secondary: ['Unterarme'] },
+  { name: 'Konzentrationscurls', group: 'Bizeps', category: 'weights', rig: 'preacher_curl', secondary: ['Unterarme'] },
+  { name: 'Bayesian Cable Curls', group: 'Bizeps', category: 'weights', rig: 'bicep_curl', secondary: ['Unterarme'] },
+  { name: 'Reverse Curls (SZ / Langhantel)', group: 'Unterarme', category: 'weights', rig: 'bicep_curl', secondary: ['Bizeps'] },
+
+  // Trizeps
+  { name: 'Trizepsdrücken am Kabel (Seil)', group: 'Trizeps', category: 'weights', rig: 'tricep_pushdown', secondary: ['Unterarme'] },
+  { name: 'Trizepsdrücken am Kabel (Stange)', group: 'Trizeps', category: 'weights', rig: 'tricep_pushdown', secondary: ['Unterarme'] },
+  { name: 'Trizepsdrücken (einarmig Kabel)', group: 'Trizeps', category: 'weights', rig: 'tricep_pushdown', secondary: ['Unterarme'] },
+  { name: 'Trizepsdrücken über Kopf (Kabel)', group: 'Trizeps', category: 'weights', rig: 'overhead_tricep', secondary: ['Core / Bauch'] },
+  { name: 'Trizepsdrücken über Kopf (Kurzhantel)', group: 'Trizeps', category: 'weights', rig: 'overhead_tricep', secondary: ['Core / Bauch'] },
+  { name: 'Skull Crusher (Stirndrücken)', group: 'Trizeps', category: 'weights', rig: 'skullcrusher', secondary: ['Unterarme'] },
+  { name: 'Enges Bankdrücken', group: 'Trizeps', category: 'weights', rig: 'bench_press', secondary: ['Brust', 'Vordere Schulter'] },
+  { name: 'Trizeps-Kickbacks (Kurzhantel)', group: 'Trizeps', category: 'weights', rig: 'tricep_pushdown', secondary: ['Hintere Schulter'] },
+  { name: 'Trizeps-Maschine (Dips sitzend)', group: 'Trizeps', category: 'weights', rig: 'dip', secondary: ['Brust', 'Vordere Schulter'] },
+  { name: 'JM Press', group: 'Trizeps', category: 'weights', rig: 'bench_press', secondary: ['Brust', 'Vordere Schulter'] },
+
+  // Unterarme
+  { name: 'Unterarm-Curls (Handgelenkbeugen)', group: 'Unterarme', category: 'weights', rig: 'preacher_curl', secondary: ['Bizeps'] },
+  { name: 'Reverse Handgelenk-Curls', group: 'Unterarme', category: 'weights', rig: 'preacher_curl', secondary: ['Bizeps'] },
+  { name: 'Farmers Walk (Kurzhantel / Kettlebell)', group: 'Unterarme', category: 'weights', rig: 'shrug', secondary: ['Trapez', 'Core / Bauch'] },
+
+  // Beine & Po
+  { name: 'Kniebeugen (High-Bar Squat)', group: 'Quadrizeps', category: 'weights', rig: 'squat', secondary: ['Glutes / Po', 'Hamstrings', 'Unterer Rücken', 'Core / Bauch'] },
+  { name: 'Kniebeugen (Low-Bar Squat)', group: 'Quadrizeps', category: 'weights', rig: 'squat', secondary: ['Glutes / Po', 'Hamstrings', 'Unterer Rücken'] },
+  { name: 'Kniebeugen (Multipresse)', group: 'Quadrizeps', category: 'weights', rig: 'squat', secondary: ['Glutes / Po', 'Hamstrings'] },
+  { name: 'Frontkniebeugen', group: 'Quadrizeps', category: 'weights', rig: 'squat', secondary: ['Glutes / Po', 'Core / Bauch', 'Unterer Rücken'] },
+  { name: 'Goblet Squats (Kurzhantel / Kettlebell)', group: 'Quadrizeps', category: 'weights', rig: 'squat', secondary: ['Glutes / Po', 'Core / Bauch'] },
+  { name: 'Beinpresse (45°)', group: 'Quadrizeps', category: 'weights', rig: 'leg_press', secondary: ['Glutes / Po', 'Hamstrings'] },
+  { name: 'Beinpresse (horizontal)', group: 'Quadrizeps', category: 'weights', rig: 'leg_press', secondary: ['Glutes / Po', 'Hamstrings'] },
+  { name: 'Hackenschmidt-Kniebeuge', group: 'Quadrizeps', category: 'weights', rig: 'leg_press', secondary: ['Glutes / Po'] },
+  { name: 'Pendulum Squat', group: 'Quadrizeps', category: 'weights', rig: 'squat', secondary: ['Glutes / Po'] },
+  { name: 'Bulgarian Split Squats', group: 'Quadrizeps', category: 'weights', rig: 'lunge', secondary: ['Glutes / Po', 'Hamstrings', 'Core / Bauch'] },
+  { name: 'Ausfallschritte (Kurzhantel)', group: 'Quadrizeps', category: 'weights', rig: 'lunge', secondary: ['Glutes / Po', 'Hamstrings'] },
+  { name: 'Ausfallschritte (Langhantel)', group: 'Quadrizeps', category: 'weights', rig: 'lunge', secondary: ['Glutes / Po', 'Hamstrings'] },
+  { name: 'Step-Ups (Kurzhantel)', group: 'Quadrizeps', category: 'weights', rig: 'lunge', secondary: ['Glutes / Po', 'Waden'] },
+  { name: 'Beinstrecker (Leg Extension)', group: 'Quadrizeps', category: 'weights', rig: 'leg_extension', secondary: [] },
+  { name: 'Beinbeuger (liegend)', group: 'Hamstrings', category: 'weights', rig: 'leg_curl', secondary: ['Glutes / Po', 'Waden'] },
+  { name: 'Beinbeuger (sitzend)', group: 'Hamstrings', category: 'weights', rig: 'leg_curl', secondary: ['Glutes / Po', 'Waden'] },
+  { name: 'Rumänisches Kreuzheben (RDL, Langhantel)', group: 'Hamstrings', category: 'weights', rig: 'rdl', secondary: ['Glutes / Po', 'Unterer Rücken'] },
+  { name: 'Rumänisches Kreuzheben (RDL, Kurzhantel)', group: 'Hamstrings', category: 'weights', rig: 'rdl', secondary: ['Glutes / Po', 'Unterer Rücken'] },
+  { name: 'Stiff-Legged Deadlift', group: 'Hamstrings', category: 'weights', rig: 'rdl', secondary: ['Glutes / Po', 'Unterer Rücken'] },
+  { name: 'Nordic Hamstring Curl', group: 'Hamstrings', category: 'weights', rig: 'leg_curl', secondary: ['Glutes / Po', 'Waden'] },
+  { name: 'Hip Thrusts (Langhantel)', group: 'Glutes / Po', category: 'weights', rig: 'hip_thrust', secondary: ['Hamstrings', 'Quadrizeps', 'Core / Bauch'] },
+  { name: 'Hip Thrusts (Maschine)', group: 'Glutes / Po', category: 'weights', rig: 'hip_thrust', secondary: ['Hamstrings', 'Quadrizeps'] },
+  { name: 'Kabel-Kickbacks (Po)', group: 'Glutes / Po', category: 'weights', rig: 'lunge', secondary: ['Hamstrings'] },
+  { name: 'Abduktoren-Maschine', group: 'Glutes / Po', category: 'weights', rig: 'leg_extension', secondary: ['Hamstrings'] },
+  { name: 'Adduktoren-Maschine', group: 'Quadrizeps', category: 'weights', rig: 'leg_extension', secondary: ['Glutes / Po'] },
+  { name: 'Kettlebell Swings', group: 'Glutes / Po', category: 'weights', rig: 'rdl', secondary: ['Hamstrings', 'Unterer Rücken', 'Vordere Schulter'] },
+  { name: 'Wadenheben (stehend)', group: 'Waden', category: 'weights', rig: 'calf_raise', secondary: [] },
+  { name: 'Wadenheben (sitzend)', group: 'Waden', category: 'weights', rig: 'calf_raise', secondary: [] },
+  { name: 'Wadenheben (Beinpresse)', group: 'Waden', category: 'weights', rig: 'calf_raise', secondary: [] },
+
+  // Core mit Gewicht
+  { name: 'Kabel-Crunches', group: 'Core / Bauch', category: 'weights', rig: 'crunch_situp', secondary: ['Obliques'] },
+  { name: 'Gewichtete Sit-ups (Scheibe)', group: 'Core / Bauch', category: 'weights', rig: 'crunch_situp', secondary: ['Obliques'] },
+  { name: 'Bauchmaschine (Ab Crunch)', group: 'Core / Bauch', category: 'weights', rig: 'crunch_situp', secondary: ['Obliques'] },
+  { name: 'Pallof Press (Kabel)', group: 'Obliques', category: 'weights', rig: 'face_pull', secondary: ['Core / Bauch'] },
+  { name: 'Woodchoppers am Kabel', group: 'Obliques', category: 'weights', rig: 'russian_twist', secondary: ['Core / Bauch', 'Vordere Schulter'] },
+  { name: 'Landmine Twists', group: 'Obliques', category: 'weights', rig: 'russian_twist', secondary: ['Core / Bauch', 'Vordere Schulter'] },
+
+  // =========================================================
+  // 2. BODYWEIGHT / OHNE GEWICHT (bodyweight)
+  // =========================================================
+  { name: 'Klimmzüge (weit)', group: 'Lat / Rücken', category: 'bodyweight', rig: 'pullup', secondary: ['Bizeps', 'Hintere Schulter', 'Unterarme'] },
+  { name: 'Klimmzüge (eng / Chin-Ups)', group: 'Lat / Rücken', category: 'bodyweight', rig: 'pullup', secondary: ['Bizeps', 'Unterarme'] },
+  { name: 'Inverted Rows (Australische Klimmzüge)', group: 'Lat / Rücken', category: 'bodyweight', rig: 'seated_row', secondary: ['Bizeps', 'Hintere Schulter', 'Core / Bauch'] },
+  { name: 'Muscle-Ups', group: 'Lat / Rücken', category: 'bodyweight', rig: 'pullup', secondary: ['Brust', 'Trizeps', 'Core / Bauch'] },
+  { name: 'Liegestütze', group: 'Brust', category: 'bodyweight', rig: 'pushup', secondary: ['Trizeps', 'Vordere Schulter', 'Core / Bauch'] },
+  { name: 'Diamant-Liegestütze', group: 'Trizeps', category: 'bodyweight', rig: 'pushup', secondary: ['Brust', 'Vordere Schulter'] },
+  { name: 'Schräge Liegestütze (Incline)', group: 'Brust', category: 'bodyweight', rig: 'pushup', secondary: ['Trizeps', 'Vordere Schulter'] },
+  { name: 'Pike Push-Ups', group: 'Vordere Schulter', category: 'bodyweight', rig: 'pushup', secondary: ['Trizeps', 'Trapez'] },
+  { name: 'Dips (Barren / Brust-Fokus)', group: 'Brust', category: 'bodyweight', rig: 'dip', secondary: ['Trizeps', 'Vordere Schulter'] },
+  { name: 'Dips (Trizeps-Fokus)', group: 'Trizeps', category: 'bodyweight', rig: 'dip', secondary: ['Brust', 'Vordere Schulter'] },
+  { name: 'Sit-ups', group: 'Core / Bauch', category: 'bodyweight', rig: 'crunch_situp', secondary: ['Obliques'] },
+  { name: 'Crunches', group: 'Core / Bauch', category: 'bodyweight', rig: 'crunch_situp', secondary: ['Obliques'] },
+  { name: 'Fahrrad-Crunches (Bicycle)', group: 'Obliques', category: 'bodyweight', rig: 'crunch_situp', secondary: ['Core / Bauch'] },
+  { name: 'Beinheben hängend', group: 'Core / Bauch', category: 'bodyweight', rig: 'leg_raise', secondary: ['Obliques', 'Unterarme'] },
+  { name: 'Beinheben liegend', group: 'Core / Bauch', category: 'bodyweight', rig: 'crunch_situp', secondary: ['Obliques'] },
+  { name: 'Plank (Unterarmstütz)', group: 'Core / Bauch', category: 'bodyweight', rig: 'plank', secondary: ['Obliques', 'Vordere Schulter', 'Glutes / Po'] },
+  { name: 'Seitplank (Side Plank)', group: 'Obliques', category: 'bodyweight', rig: 'side_plank', secondary: ['Core / Bauch', 'Vordere Schulter'] },
+  { name: 'Ab-Wheel Rollout', group: 'Core / Bauch', category: 'bodyweight', rig: 'plank', secondary: ['Lat / Rücken', 'Vordere Schulter'] },
+  { name: 'Hollow Body Hold', group: 'Core / Bauch', category: 'bodyweight', rig: 'plank', secondary: ['Obliques'] },
+  { name: 'Dragon Flag', group: 'Core / Bauch', category: 'bodyweight', rig: 'leg_raise', secondary: ['Obliques', 'Lat / Rücken'] },
+  { name: 'Mountain Climbers', group: 'Core / Bauch', category: 'bodyweight', rig: 'mountain_climber', secondary: ['Vordere Schulter', 'Quadrizeps'] },
+  { name: 'Russian Twists', group: 'Obliques', category: 'bodyweight', rig: 'russian_twist', secondary: ['Core / Bauch'] },
+  { name: 'Burpees', group: 'Core / Bauch', category: 'bodyweight', rig: 'burpee', secondary: ['Quadrizeps', 'Brust', 'Vordere Schulter'] },
+  { name: 'Bodyweight Squats (Kniebeugen)', group: 'Quadrizeps', category: 'bodyweight', rig: 'squat', secondary: ['Glutes / Po', 'Hamstrings'] },
+  { name: 'Pistol Squats', group: 'Quadrizeps', category: 'bodyweight', rig: 'lunge', secondary: ['Glutes / Po', 'Core / Bauch'] },
+  { name: 'Ausfallschritte (Bodyweight)', group: 'Quadrizeps', category: 'bodyweight', rig: 'lunge', secondary: ['Glutes / Po', 'Hamstrings'] },
+  { name: 'Glute Bridge (Bodyweight)', group: 'Glutes / Po', category: 'bodyweight', rig: 'hip_thrust', secondary: ['Hamstrings', 'Core / Bauch'] },
+  { name: 'Wall Sit (Wandsitzen)', group: 'Quadrizeps', category: 'bodyweight', rig: 'squat', secondary: ['Glutes / Po', 'Waden'] },
+  { name: 'Superman Hold', group: 'Unterer Rücken', category: 'bodyweight', rig: 'plank', secondary: ['Glutes / Po', 'Hintere Schulter'] },
+
+  // =========================================================
+  // 3. CARDIO & AUSDAUER (cardio)
+  // =========================================================
+  { name: 'Fahrrad-Ergometer / Spinning', group: 'Quadrizeps', category: 'cardio', rig: 'cycling', secondary: ['Waden', 'Glutes / Po', 'Hamstrings'] },
+  { name: 'Radfahren (Outdoor)', group: 'Quadrizeps', category: 'cardio', rig: 'cycling', secondary: ['Glutes / Po', 'Waden'] },
+  { name: 'Ausdauerrudern (Concept2 / Rowing)', group: 'Lat / Rücken', category: 'cardio', rig: 'rowing', secondary: ['Quadrizeps', 'Hamstrings', 'Bizeps', 'Core / Bauch'] },
+  { name: 'Laufband (Joggen)', group: 'Quadrizeps', category: 'cardio', rig: 'running', secondary: ['Hamstrings', 'Waden', 'Glutes / Po'] },
+  { name: 'Laufband (Incline Walk)', group: 'Glutes / Po', category: 'cardio', rig: 'running', secondary: ['Waden', 'Hamstrings', 'Quadrizeps'] },
+  { name: 'Laufband (HIIT-Sprints)', group: 'Hamstrings', category: 'cardio', rig: 'running', secondary: ['Quadrizeps', 'Glutes / Po', 'Waden'] },
+  { name: 'Stairmaster / Treppensteiger', group: 'Glutes / Po', category: 'cardio', rig: 'running', secondary: ['Quadrizeps', 'Waden', 'Hamstrings'] },
+  { name: 'Crosstrainer / Elliptical', group: 'Quadrizeps', category: 'cardio', rig: 'running', secondary: ['Glutes / Po', 'Vordere Schulter', 'Core / Bauch'] },
+  { name: 'Assault Bike / AirBike', group: 'Quadrizeps', category: 'cardio', rig: 'cycling', secondary: ['Vordere Schulter', 'Brust', 'Lat / Rücken'] },
+  { name: 'SkiErg', group: 'Lat / Rücken', category: 'cardio', rig: 'tricep_pushdown', secondary: ['Core / Bauch', 'Trizeps', 'Glutes / Po'] },
+  { name: 'Seilspringen (Jump Rope)', group: 'Waden', category: 'cardio', rig: 'jump_rope', secondary: ['Quadrizeps', 'Vordere Schulter', 'Core / Bauch'] },
+  { name: 'Schwimmen', group: 'Lat / Rücken', category: 'cardio', rig: 'rowing', secondary: ['Vordere Schulter', 'Core / Bauch', 'Quadrizeps'] },
+  { name: 'Boxsack / Heavy Bag HIIT', group: 'Vordere Schulter', category: 'cardio', rig: 'battle_ropes', secondary: ['Core / Bauch', 'Obliques', 'Trizeps'] },
+  { name: 'Battle Ropes', group: 'Vordere Schulter', category: 'cardio', rig: 'battle_ropes', secondary: ['Core / Bauch', 'Unterarme', 'Quadrizeps'] },
+  { name: 'Sled Push / Schlitten schieben', group: 'Quadrizeps', category: 'cardio', rig: 'lunge', secondary: ['Glutes / Po', 'Waden', 'Core / Bauch'] },
+  { name: 'Wandern / Power Walk', group: 'Glutes / Po', category: 'cardio', rig: 'running', secondary: ['Waden', 'Quadrizeps'] },
+
+  // =========================================================
+  // 4. YOGA, PILATES & MOBILITY (mindbody)
+  // =========================================================
+  { name: 'Yoga: Sonnengruß (Sun Salutation)', group: 'Core / Bauch', category: 'mindbody', rig: 'yoga_flow', secondary: ['Hamstrings', 'Vordere Schulter', 'Unterer Rücken'] },
+  { name: 'Yoga: Herabschauender Hund', group: 'Hamstrings', category: 'mindbody', rig: 'yoga_dog', secondary: ['Waden', 'Vordere Schulter', 'Lat / Rücken'] },
+  { name: 'Yoga: Krieger I (Warrior I)', group: 'Quadrizeps', category: 'mindbody', rig: 'lunge', secondary: ['Glutes / Po', 'Core / Bauch', 'Vordere Schulter'] },
+  { name: 'Yoga: Krieger II (Warrior II)', group: 'Quadrizeps', category: 'mindbody', rig: 'lunge', secondary: ['Glutes / Po', 'Vordere Schulter', 'Core / Bauch'] },
+  { name: 'Yoga: Kobra (Cobra Pose)', group: 'Unterer Rücken', category: 'mindbody', rig: 'yoga_cobra', secondary: ['Core / Bauch', 'Glutes / Po'] },
+  { name: 'Yoga: Kindeshaltung (Child’s Pose)', group: 'Unterer Rücken', category: 'mindbody', rig: 'yoga_dog', secondary: ['Lat / Rücken', 'Glutes / Po'] },
+  { name: 'Yoga: Katze-Kuh (Cat-Cow)', group: 'Unterer Rücken', category: 'mindbody', rig: 'yoga_cobra', secondary: ['Core / Bauch'] },
+  { name: 'Yoga: Taube (Pigeon Pose)', group: 'Glutes / Po', category: 'mindbody', rig: 'yoga_cobra', secondary: ['Hamstrings', 'Unterer Rücken'] },
+  { name: 'Yoga: Brücke (Bridge Pose)', group: 'Glutes / Po', category: 'mindbody', rig: 'hip_thrust', secondary: ['Hamstrings', 'Unterer Rücken'] },
+  { name: 'Yoga: Baum (Tree Pose)', group: 'Core / Bauch', category: 'mindbody', rig: 'calf_raise', secondary: ['Glutes / Po', 'Waden'] },
+  { name: 'Yoga: Vinyasa Flow', group: 'Core / Bauch', category: 'mindbody', rig: 'yoga_flow', secondary: ['Vordere Schulter', 'Hamstrings', 'Glutes / Po'] },
+  { name: 'Pilates: The Hundred', group: 'Core / Bauch', category: 'mindbody', rig: 'pilates_core', secondary: ['Obliques'] },
+  { name: 'Pilates: Roll-Up', group: 'Core / Bauch', category: 'mindbody', rig: 'crunch_situp', secondary: ['Hamstrings', 'Unterer Rücken'] },
+  { name: 'Pilates: Single Leg Stretch', group: 'Core / Bauch', category: 'mindbody', rig: 'pilates_core', secondary: ['Obliques', 'Quadrizeps'] },
+  { name: 'Pilates: Double Leg Stretch', group: 'Core / Bauch', category: 'mindbody', rig: 'pilates_core', secondary: ['Obliques'] },
+  { name: 'Pilates: Teaser', group: 'Core / Bauch', category: 'mindbody', rig: 'pilates_core', secondary: ['Quadrizeps', 'Obliques'] },
+  { name: 'Pilates: Swan Dive', group: 'Unterer Rücken', category: 'mindbody', rig: 'yoga_cobra', secondary: ['Glutes / Po', 'Hintere Schulter'] },
+  { name: 'Pilates: Side Kick Series', group: 'Glutes / Po', category: 'mindbody', rig: 'side_plank', secondary: ['Obliques', 'Hamstrings'] },
+  { name: 'Pilates: Criss-Cross', group: 'Obliques', category: 'mindbody', rig: 'crunch_situp', secondary: ['Core / Bauch'] },
+  { name: 'Pilates: Swimming', group: 'Unterer Rücken', category: 'mindbody', rig: 'yoga_cobra', secondary: ['Glutes / Po', 'Hintere Schulter'] },
+  { name: 'Pilates: Schulterbrücke', group: 'Glutes / Po', category: 'mindbody', rig: 'hip_thrust', secondary: ['Hamstrings', 'Core / Bauch'] },
+  { name: 'Hüftbeuger-Dehnung', group: 'Quadrizeps', category: 'mindbody', rig: 'lunge', secondary: ['Glutes / Po'] },
+  { name: 'Brust-Dehnung', group: 'Brust', category: 'mindbody', rig: 'cable_fly', secondary: ['Vordere Schulter'] },
+  { name: 'Schulter-Mobility', group: 'Vordere Schulter', category: 'mindbody', rig: 'lateral_raise', secondary: ['Hintere Schulter', 'Trapez'] },
+  { name: 'Thoracic Rotation', group: 'Unterer Rücken', category: 'mindbody', rig: 'yoga_cobra', secondary: ['Obliques', 'Hintere Schulter'] },
+  { name: 'World’s Greatest Stretch', group: 'Hamstrings', category: 'mindbody', rig: 'yoga_flow', secondary: ['Glutes / Po', 'Quadrizeps', 'Obliques'] },
+  { name: 'Foam Rolling (Faszienrolle)', group: 'Hamstrings', category: 'mindbody', rig: 'plank', secondary: ['Quadrizeps', 'Glutes / Po', 'Waden'] }
 ];
 
 export const MUSCLE_ANATOMY = {
@@ -179,360 +321,7 @@ export const FOOD_CATEGORIES = [
   'Getränke'
 ];
 
-export const FOODS_DB = [
-  // =========================================================
-  // MILCH, MILCHALTERNATIVEN & MILCHPRODUKTE (43 Einträge)
-  // =========================================================
-  { id: 'm1', cat: 'Milch', name: 'Vollmilch (3,5%)', kcal: 64, p: 3.3, c: 4.8, fat: 3.5, f: 0 },
-  { id: 'm2', cat: 'Milch', name: 'Fettarme Milch (1,5%)', kcal: 47, p: 3.4, c: 4.9, fat: 1.5, f: 0 },
-  { id: 'm3', cat: 'Milch', name: 'Magermilch (0,3%)', kcal: 34, p: 3.5, c: 4.9, fat: 0.3, f: 0 },
-  { id: 'm4', cat: 'Milch', name: 'Laktosefreie Milch (1,5%)', kcal: 46, p: 3.4, c: 4.8, fat: 1.5, f: 0 },
-  { id: 'm5', cat: 'Milch', name: 'Hafermilch / Haferdrink', kcal: 45, p: 1.0, c: 6.8, fat: 1.5, f: 0.8 },
-  { id: 'm6', cat: 'Milch', name: 'Mandelmilch ungesüßt', kcal: 13, p: 0.4, c: 0.2, fat: 1.1, f: 0.3 },
-  { id: 'm7', cat: 'Milch', name: 'Sojamilch', kcal: 39, p: 3.3, c: 2.5, fat: 1.8, f: 0.6 },
-  { id: 'm8', cat: 'Milch', name: 'Buttermilch', kcal: 38, p: 3.5, c: 4.0, fat: 0.5, f: 0 },
-  { id: 'm9', cat: 'Milch', name: 'Joghurt Natur (3,5%)', kcal: 69, p: 3.5, c: 4.7, fat: 3.5, f: 0 },
-  { id: 'm10', cat: 'Milch', name: 'Joghurt Natur (1,5%)', kcal: 51, p: 3.9, c: 4.9, fat: 1.5, f: 0 },
-  { id: 'm11', cat: 'Milch', name: 'Griechischer Joghurt (10%)', kcal: 133, p: 4.8, c: 3.6, fat: 10.0, f: 0 },
-  { id: 'm12', cat: 'Milch', name: 'Griechischer Joghurt (2%)', kcal: 73, p: 9.0, c: 4.0, fat: 2.0, f: 0 },
-  { id: 'm13', cat: 'Milch', name: 'Magerquark', kcal: 67, p: 12.0, c: 4.0, fat: 0.2, f: 0 },
-  { id: 'm14', cat: 'Milch', name: 'Speisequark (20%)', kcal: 102, p: 12.0, c: 3.6, fat: 4.4, f: 0 },
-  { id: 'm15', cat: 'Milch', name: 'Skyr Natur', kcal: 63, p: 11.0, c: 4.0, fat: 0.2, f: 0 },
-  { id: 'm16', cat: 'Milch', name: 'Körniger Frischkäse', kcal: 98, p: 11.0, c: 3.4, fat: 4.3, f: 0 },
-  { id: 'm17', cat: 'Milch', name: 'Frischkäse Natur (Doppelrahm)', kcal: 250, p: 5.5, c: 3.0, fat: 24.0, f: 0 },
-  { id: 'm18', cat: 'Milch', name: 'Gouda Käse (48%)', kcal: 356, p: 25.0, c: 0, fat: 28.0, f: 0 },
-  { id: 'm19', cat: 'Milch', name: 'Mozzarella', kcal: 280, p: 22.0, c: 1.0, fat: 20.0, f: 0 },
-  { id: 'm20', cat: 'Milch', name: 'Parmesan', kcal: 392, p: 35.0, c: 0, fat: 28.0, f: 0 },
-  { id: 'm21', cat: 'Milch', name: 'Feta / Schafskäse', kcal: 264, p: 14.0, c: 1.0, fat: 21.0, f: 0 },
-  { id: 'm22', cat: 'Milch', name: 'Butter', kcal: 741, p: 0.7, c: 0.6, fat: 82.0, f: 0 },
-  { id: 'm23', cat: 'Milch', name: 'Schlagsahne (30%)', kcal: 292, p: 2.4, c: 3.2, fat: 30.0, f: 0 },
-  { id: 'm24', cat: 'Milch', name: 'Kakao / Schokomilch', kcal: 76, p: 3.4, c: 11.2, fat: 1.8, f: 0.5 },
-  { id: 'm25', cat: 'Milch', name: 'Protein Pudding (Schoko/Vanille)', kcal: 76, p: 10.0, c: 5.5, fat: 1.5, f: 0.5 },
-  { id: 'm26', cat: 'Milch', name: 'Harzer Käse (Handkäse)', kcal: 127, p: 30.0, c: 0.1, fat: 0.5, f: 0 },
-  { id: 'm27', cat: 'Milch', name: 'Kefir (1,5%)', kcal: 48, p: 3.3, c: 4.5, fat: 1.5, f: 0 },
-  { id: 'm28', cat: 'Milch', name: 'Ayran', kcal: 38, p: 2.2, c: 2.8, fat: 2.0, f: 0 },
-  { id: 'm29', cat: 'Milch', name: 'Kokosmilch (Dose, cremig)', kcal: 197, p: 2.0, c: 2.8, fat: 21.0, f: 0 },
-  { id: 'm30', cat: 'Milch', name: 'Haferdrink Barista', kcal: 59, p: 1.0, c: 6.5, fat: 3.0, f: 0.8 },
-  { id: 'm31', cat: 'Milch', name: 'Mandeldrink Barista', kcal: 24, p: 0.5, c: 2.6, fat: 1.2, f: 0.4 },
-  { id: 'm32', cat: 'Milch', name: 'Ricotta', kcal: 174, p: 11.0, c: 3.0, fat: 13.0, f: 0 },
-  { id: 'm33', cat: 'Milch', name: 'Mascarpone', kcal: 429, p: 4.6, c: 3.6, fat: 44.0, f: 0 },
-  { id: 'm34', cat: 'Milch', name: 'Crème fraîche', kcal: 292, p: 2.4, c: 2.8, fat: 30.0, f: 0 },
-  { id: 'm35', cat: 'Milch', name: 'Schmand (24%)', kcal: 240, p: 2.5, c: 3.2, fat: 24.0, f: 0 },
-  { id: 'm36', cat: 'Milch', name: 'Sahnequark (40%)', kcal: 158, p: 9.5, c: 3.4, fat: 11.5, f: 0 },
-  { id: 'm37', cat: 'Milch', name: 'Camembert', kcal: 300, p: 20.0, c: 0.5, fat: 24.0, f: 0 },
-  { id: 'm38', cat: 'Milch', name: 'Emmentaler', kcal: 382, p: 29.0, c: 0, fat: 29.5, f: 0 },
-  { id: 'm39', cat: 'Milch', name: 'Cheddar', kcal: 403, p: 25.0, c: 1.3, fat: 33.0, f: 0 },
-  { id: 'm40', cat: 'Milch', name: 'Halloumi (Grillkäse)', kcal: 321, p: 21.0, c: 1.8, fat: 25.0, f: 0 },
-  { id: 'm41', cat: 'Milch', name: 'Bergkäse', kcal: 396, p: 29.0, c: 0, fat: 31.0, f: 0 },
-  { id: 'm42', cat: 'Milch', name: 'Burrata', kcal: 255, p: 15.0, c: 1.5, fat: 21.0, f: 0 },
-  { id: 'm43', cat: 'Milch', name: 'Skyr / High-Protein-Quark Vanille', kcal: 82, p: 10.2, c: 9.4, fat: 0.2, f: 0 },
-
-  // =========================================================
-  // FLEISCH, FISCH, EIER & PROTEINE (42 Einträge)
-  // =========================================================
-  { id: 'p1', cat: 'Protein', name: 'Hähnchenbrust', kcal: 165, p: 31.0, c: 0, fat: 3.6, f: 0 },
-  { id: 'p2', cat: 'Protein', name: 'Putenbrust', kcal: 135, p: 24.0, c: 0, fat: 2.0, f: 0 },
-  { id: 'p3', cat: 'Protein', name: 'Rindfleisch (mager) / Rindertatar', kcal: 140, p: 21.0, c: 0, fat: 5.0, f: 0 },
-  { id: 'p4', cat: 'Protein', name: 'Rindfleisch (Hackfleisch / Steak)', kcal: 215, p: 20.0, c: 0, fat: 15.0, f: 0 },
-  { id: 'p5', cat: 'Protein', name: 'Schweinefleisch (mager / Filet)', kcal: 143, p: 22.0, c: 0, fat: 5.5, f: 0 },
-  { id: 'p6', cat: 'Protein', name: 'Schweinefleisch (Schnitzel / Kotelett)', kcal: 195, p: 20.0, c: 0, fat: 12.0, f: 0 },
-  { id: 'p7', cat: 'Protein', name: 'Kochschinken', kcal: 105, p: 19.0, c: 1.0, fat: 3.0, f: 0 },
-  { id: 'p8', cat: 'Protein', name: 'Salami', kcal: 380, p: 21.0, c: 1.0, fat: 32.0, f: 0 },
-  { id: 'p9', cat: 'Protein', name: 'Lachsfilet', kcal: 208, p: 20.0, c: 0, fat: 13.5, f: 0 },
-  { id: 'p10', cat: 'Protein', name: 'Thunfisch im eigenen Saft', kcal: 116, p: 26.0, c: 0, fat: 1.0, f: 0 },
-  { id: 'p11', cat: 'Protein', name: 'Garnelen', kcal: 99, p: 24.0, c: 0, fat: 0.3, f: 0 },
-  { id: 'p12', cat: 'Protein', name: 'Kabeljau / Seelachs', kcal: 82, p: 18.0, c: 0, fat: 0.7, f: 0 },
-  { id: 'p13', cat: 'Protein', name: 'Forelle / Makrele', kcal: 190, p: 19.5, c: 0, fat: 12.0, f: 0 },
-  { id: 'p14', cat: 'Protein', name: 'Eier (Vollei)', kcal: 155, p: 13.0, c: 1.1, fat: 11.0, f: 0 },
-  { id: 'p15', cat: 'Protein', name: 'Eiklar (flüssig)', kcal: 52, p: 11.0, c: 0.7, fat: 0.2, f: 0 },
-  { id: 'p16', cat: 'Protein', name: 'Tofu Natur / Räuchertofu', kcal: 135, p: 14.0, c: 2.0, fat: 7.5, f: 1.5 },
-  { id: 'p17', cat: 'Protein', name: 'Tempeh', kcal: 193, p: 19.0, c: 9.4, fat: 10.8, f: 5.0 },
-  { id: 'p18', cat: 'Protein', name: 'Seitan', kcal: 148, p: 25.0, c: 5.0, fat: 2.0, f: 1.0 },
-  { id: 'p19', cat: 'Protein', name: 'Whey Protein Pulver', kcal: 380, p: 78.0, c: 6.0, fat: 4.5, f: 0 },
-  { id: 'p20', cat: 'Protein', name: 'Proteinriegel (Standard)', kcal: 365, p: 33.0, c: 34.0, fat: 12.0, f: 4.5 },
-  { id: 'p21', cat: 'Protein', name: 'Hähnchenschenkel (ohne Haut)', kcal: 177, p: 24.0, c: 0, fat: 8.5, f: 0 },
-  { id: 'p22', cat: 'Protein', name: 'Hähnchenbrust-Aufschnitt', kcal: 104, p: 21.0, c: 1.0, fat: 1.8, f: 0 },
-  { id: 'p23', cat: 'Protein', name: 'Putenhack (mager)', kcal: 129, p: 22.0, c: 0, fat: 4.5, f: 0 },
-  { id: 'p24', cat: 'Protein', name: 'Rinderfilet', kcal: 158, p: 21.5, c: 0, fat: 7.8, f: 0 },
-  { id: 'p25', cat: 'Protein', name: 'Entrecôte / Ribeye', kcal: 251, p: 19.5, c: 0, fat: 19.0, f: 0 },
-  { id: 'p26', cat: 'Protein', name: 'Kalbfleisch (mager)', kcal: 121, p: 21.0, c: 0, fat: 4.0, f: 0 },
-  { id: 'p27', cat: 'Protein', name: 'Lammfilet', kcal: 162, p: 21.0, c: 0, fat: 8.5, f: 0 },
-  { id: 'p28', cat: 'Protein', name: 'Entenbrust (ohne Haut)', kcal: 135, p: 20.0, c: 0, fat: 6.0, f: 0 },
-  { id: 'p29', cat: 'Protein', name: 'Bacon / Frühstücksspeck', kcal: 390, p: 13.0, c: 1.0, fat: 37.0, f: 0 },
-  { id: 'p30', cat: 'Protein', name: 'Bratwurst', kcal: 295, p: 13.5, c: 1.0, fat: 26.0, f: 0 },
-  { id: 'p31', cat: 'Protein', name: 'Wiener / Bockwurst', kcal: 268, p: 12.5, c: 1.0, fat: 24.0, f: 0 },
-  { id: 'p32', cat: 'Protein', name: 'Leberkäse', kcal: 274, p: 12.0, c: 1.5, fat: 24.5, f: 0 },
-  { id: 'p33', cat: 'Protein', name: 'Beef Jerky', kcal: 295, p: 50.0, c: 11.0, fat: 5.5, f: 1.5 },
-  { id: 'p34', cat: 'Protein', name: 'Räucherlachs', kcal: 175, p: 21.5, c: 0, fat: 9.8, f: 0 },
-  { id: 'p35', cat: 'Protein', name: 'Hering / Matjes', kcal: 230, p: 17.5, c: 0.5, fat: 17.5, f: 0 },
-  { id: 'p36', cat: 'Protein', name: 'Dorade / Wolfsbarsch', kcal: 115, p: 20.0, c: 0, fat: 3.5, f: 0 },
-  { id: 'p37', cat: 'Protein', name: 'Calamari / Tintenfisch', kcal: 92, p: 16.0, c: 3.1, fat: 1.4, f: 0 },
-  { id: 'p38', cat: 'Protein', name: 'Casein Protein Pulver', kcal: 360, p: 76.0, c: 5.0, fat: 2.5, f: 0 },
-  { id: 'p39', cat: 'Protein', name: 'Veganes Proteinpulver', kcal: 382, p: 72.0, c: 7.5, fat: 6.0, f: 5.0 },
-  { id: 'p40', cat: 'Protein', name: 'Sojagranulat / TVP (trocken)', kcal: 330, p: 50.0, c: 22.0, fat: 1.5, f: 14.0 },
-  { id: 'p41', cat: 'Protein', name: 'Falafel', kcal: 333, p: 13.3, c: 31.8, fat: 17.8, f: 5.0 },
-  { id: 'p42', cat: 'Protein', name: 'Veganes Hack', kcal: 176, p: 16.5, c: 8.5, fat: 7.8, f: 4.5 },
-
-  // =========================================================
-  // HÜLSENFRÜCHTE (19 Einträge)
-  // =========================================================
-  { id: 'h1', cat: 'Hülsenfrüchte', name: 'Rote Linsen (gekocht)', kcal: 116, p: 9.0, c: 20.0, fat: 0.4, f: 7.9 },
-  { id: 'h2', cat: 'Hülsenfrüchte', name: 'Braune / Berglinsen (gekocht)', kcal: 118, p: 9.2, c: 19.5, fat: 0.5, f: 8.1 },
-  { id: 'h3', cat: 'Hülsenfrüchte', name: 'Kichererbsen (gekocht)', kcal: 164, p: 8.9, c: 27.4, fat: 2.6, f: 7.6 },
-  { id: 'h4', cat: 'Hülsenfrüchte', name: 'Hummus', kcal: 235, p: 7.5, c: 14.0, fat: 16.5, f: 5.5 },
-  { id: 'h5', cat: 'Hülsenfrüchte', name: 'Kidneybohnen (gekocht)', kcal: 127, p: 8.7, c: 22.8, fat: 0.5, f: 6.4 },
-  { id: 'h6', cat: 'Hülsenfrüchte', name: 'Schwarze Bohnen (gekocht)', kcal: 132, p: 8.9, c: 23.7, fat: 0.5, f: 8.7 },
-  { id: 'h7', cat: 'Hülsenfrüchte', name: 'Weiße Bohnen (gekocht)', kcal: 139, p: 9.7, c: 25.1, fat: 0.4, f: 6.3 },
-  { id: 'h8', cat: 'Hülsenfrüchte', name: 'Edamame / Sojabohnen', kcal: 122, p: 11.9, c: 8.9, fat: 5.2, f: 5.2 },
-  { id: 'h9', cat: 'Hülsenfrüchte', name: 'Erbsen (grün, gegart)', kcal: 81, p: 5.4, c: 14.5, fat: 0.4, f: 5.1 },
-  { id: 'h10', cat: 'Hülsenfrüchte', name: 'Grüne Bohnen / Buschbohnen', kcal: 31, p: 1.8, c: 7.0, fat: 0.2, f: 2.7 },
-  { id: 'h11', cat: 'Hülsenfrüchte', name: 'Lupinen-Geschnetzeltes', kcal: 145, p: 16.0, c: 6.0, fat: 5.5, f: 6.0 },
-  { id: 'h12', cat: 'Hülsenfrüchte', name: 'Belugalinsen (gekocht)', kcal: 119, p: 9.6, c: 19.2, fat: 0.6, f: 7.8 },
-  { id: 'h13', cat: 'Hülsenfrüchte', name: 'Gelbe Erbsen (gekocht)', kcal: 118, p: 8.3, c: 21.1, fat: 0.4, f: 8.3 },
-  { id: 'h14', cat: 'Hülsenfrüchte', name: 'Kichererbsen (geröstet)', kcal: 412, p: 19.0, c: 52.0, fat: 11.5, f: 12.0 },
-  { id: 'h15', cat: 'Hülsenfrüchte', name: 'Mungbohnen (gekocht)', kcal: 105, p: 7.0, c: 19.1, fat: 0.4, f: 7.6 },
-  { id: 'h16', cat: 'Hülsenfrüchte', name: 'Baked Beans (Tomatensauce)', kcal: 87, p: 4.8, c: 14.5, fat: 0.5, f: 4.2 },
-  { id: 'h17', cat: 'Hülsenfrüchte', name: 'Linsennudeln (gekocht)', kcal: 148, p: 11.5, c: 22.0, fat: 0.8, f: 4.2 },
-  { id: 'h18', cat: 'Hülsenfrüchte', name: 'Kichererbsennudeln (gekocht)', kcal: 152, p: 9.0, c: 23.0, fat: 2.2, f: 4.8 },
-  { id: 'h19', cat: 'Hülsenfrüchte', name: 'Sojasprossen / Mungbohnensprossen', kcal: 30, p: 3.0, c: 5.9, fat: 0.2, f: 1.8 },
-
-  // =========================================================
-  // BROT, GETREIDE & BEILAGEN (35 Einträge)
-  // =========================================================
-  { id: 'c1', cat: 'Beilagen', name: 'Haferflocken', kcal: 372, p: 13.5, c: 58.7, fat: 7.0, f: 10.0 },
-  { id: 'c2', cat: 'Beilagen', name: 'Müsli (Knusper / Basis)', kcal: 365, p: 9.5, c: 62.0, fat: 8.0, f: 7.5 },
-  { id: 'c3', cat: 'Beilagen', name: 'Cornflakes', kcal: 378, p: 7.0, c: 84.0, fat: 0.9, f: 3.0 },
-  { id: 'c4', cat: 'Beilagen', name: 'Vollkornbrot / Dinkelbrot', kcal: 247, p: 10.0, c: 41.0, fat: 2.5, f: 6.5 },
-  { id: 'c5', cat: 'Beilagen', name: 'Brötchen (Weizen)', kcal: 274, p: 8.5, c: 53.0, fat: 2.2, f: 2.8 },
-  { id: 'c6', cat: 'Beilagen', name: 'Laugenbrezel', kcal: 285, p: 8.5, c: 56.0, fat: 3.0, f: 2.5 },
-  { id: 'c7', cat: 'Beilagen', name: 'Toastbrot (Weizen)', kcal: 265, p: 8.5, c: 49.0, fat: 3.5, f: 2.5 },
-  { id: 'c8', cat: 'Beilagen', name: 'Vollkorn-Toastbrot', kcal: 248, p: 9.5, c: 42.0, fat: 3.8, f: 5.5 },
-  { id: 'c9', cat: 'Beilagen', name: 'Reis (Basmati / Jasmin, gekocht)', kcal: 130, p: 2.7, c: 28.0, fat: 0.3, f: 0.4 },
-  { id: 'c10', cat: 'Beilagen', name: 'Nudeln / Pasta (gekocht)', kcal: 158, p: 5.8, c: 31.0, fat: 0.9, f: 1.8 },
-  { id: 'c11', cat: 'Beilagen', name: 'Vollkornnudeln (gekocht)', kcal: 148, p: 5.5, c: 29.0, fat: 1.1, f: 3.8 },
-  { id: 'c12', cat: 'Beilagen', name: 'Kartoffeln (gekocht)', kcal: 77, p: 2.0, c: 17.0, fat: 0.1, f: 2.2 },
-  { id: 'c13', cat: 'Beilagen', name: 'Süßkartoffeln (gekocht)', kcal: 86, p: 1.6, c: 20.0, fat: 0.1, f: 3.0 },
-  { id: 'c14', cat: 'Beilagen', name: 'Quinoa (gekocht)', kcal: 120, p: 4.4, c: 21.0, fat: 1.9, f: 2.8 },
-  { id: 'c15', cat: 'Beilagen', name: 'Couscous / Bulgur (gekocht)', kcal: 112, p: 3.8, c: 23.2, fat: 0.2, f: 1.4 },
-  { id: 'c16', cat: 'Beilagen', name: 'Wraps / Tortilla', kcal: 295, p: 8.0, c: 49.0, fat: 7.0, f: 3.0 },
-  { id: 'c17', cat: 'Beilagen', name: 'Reiswaffeln', kcal: 387, p: 7.5, c: 82.0, fat: 2.8, f: 2.8 },
-  { id: 'c18', cat: 'Beilagen', name: 'Eiweißbrot (Low-Carb)', kcal: 265, p: 22.0, c: 7.5, fat: 13.5, f: 11.0 },
-  { id: 'c19', cat: 'Beilagen', name: 'Dinkelflocken', kcal: 348, p: 13.0, c: 63.0, fat: 2.8, f: 9.0 },
-  { id: 'c20', cat: 'Beilagen', name: 'Buchweizen (gekocht)', kcal: 92, p: 3.4, c: 19.9, fat: 0.6, f: 2.7 },
-  { id: 'c21', cat: 'Beilagen', name: 'Hirse (gekocht)', kcal: 119, p: 3.5, c: 23.7, fat: 1.0, f: 1.3 },
-  { id: 'c22', cat: 'Beilagen', name: 'Polenta / Maisgrieß (gekocht)', kcal: 70, p: 1.7, c: 15.0, fat: 0.4, f: 1.0 },
-  { id: 'c23', cat: 'Beilagen', name: 'Weizengrieß (trocken)', kcal: 360, p: 11.5, c: 72.0, fat: 1.1, f: 3.9 },
-  { id: 'c24', cat: 'Beilagen', name: 'Vollkornreis / Naturreis (gekocht)', kcal: 112, p: 2.6, c: 23.5, fat: 0.9, f: 1.8 },
-  { id: 'c25', cat: 'Beilagen', name: 'Milchreis (fertig)', kcal: 118, p: 3.2, c: 20.5, fat: 2.5, f: 0.2 },
-  { id: 'c26', cat: 'Beilagen', name: 'Gnocchi (gekocht)', kcal: 165, p: 4.5, c: 34.0, fat: 0.8, f: 1.8 },
-  { id: 'c27', cat: 'Beilagen', name: 'Spätzle (gekocht)', kcal: 170, p: 5.8, c: 32.0, fat: 2.0, f: 1.5 },
-  { id: 'c28', cat: 'Beilagen', name: 'Schupfnudeln', kcal: 185, p: 4.2, c: 35.0, fat: 2.8, f: 2.0 },
-  { id: 'c29', cat: 'Beilagen', name: 'Knäckebrot (Vollkorn)', kcal: 345, p: 10.0, c: 63.0, fat: 2.0, f: 14.5 },
-  { id: 'c30', cat: 'Beilagen', name: 'Pumpernickel', kcal: 215, p: 6.0, c: 41.0, fat: 1.0, f: 9.5 },
-  { id: 'c31', cat: 'Beilagen', name: 'Roggenbrot / Mischbrot', kcal: 228, p: 7.2, c: 44.0, fat: 1.3, f: 6.2 },
-  { id: 'c32', cat: 'Beilagen', name: 'Baguette / Ciabatta', kcal: 274, p: 9.0, c: 53.0, fat: 2.4, f: 2.5 },
-  { id: 'c33', cat: 'Beilagen', name: 'Bagel (Natur)', kcal: 275, p: 10.0, c: 54.0, fat: 1.8, f: 2.4 },
-  { id: 'c34', cat: 'Beilagen', name: 'Maiswaffeln', kcal: 382, p: 7.2, c: 81.0, fat: 2.5, f: 4.0 },
-  { id: 'c35', cat: 'Beilagen', name: 'Kartoffelpüree', kcal: 88, p: 2.0, c: 14.5, fat: 2.4, f: 1.6 },
-
-  // =========================================================
-  // OBST (30 Einträge)
-  // =========================================================
-  { id: 'o1', cat: 'Obst', name: 'Banane', kcal: 89, p: 1.1, c: 22.8, fat: 0.3, f: 2.6 },
-  { id: 'o2', cat: 'Obst', name: 'Apfel', kcal: 52, p: 0.3, c: 14.0, fat: 0.2, f: 2.4 },
-  { id: 'o3', cat: 'Obst', name: 'Birne', kcal: 57, p: 0.4, c: 15.0, fat: 0.1, f: 3.1 },
-  { id: 'o4', cat: 'Obst', name: 'Orange / Mandarine', kcal: 47, p: 0.9, c: 12.0, fat: 0.1, f: 2.4 },
-  { id: 'o5', cat: 'Obst', name: 'Trauben', kcal: 69, p: 0.7, c: 18.0, fat: 0.2, f: 0.9 },
-  { id: 'o6', cat: 'Obst', name: 'Erdbeeren', kcal: 32, p: 0.7, c: 7.7, fat: 0.3, f: 2.0 },
-  { id: 'o7', cat: 'Obst', name: 'Blaubeeren / Heidelbeeren', kcal: 57, p: 0.7, c: 14.5, fat: 0.3, f: 2.4 },
-  { id: 'o8', cat: 'Obst', name: 'Himbeeren', kcal: 52, p: 1.2, c: 12.0, fat: 0.7, f: 6.5 },
-  { id: 'o9', cat: 'Obst', name: 'Mango', kcal: 60, p: 0.8, c: 15.0, fat: 0.4, f: 1.6 },
-  { id: 'o10', cat: 'Obst', name: 'Kiwi', kcal: 61, p: 1.1, c: 14.7, fat: 0.5, f: 3.0 },
-  { id: 'o11', cat: 'Obst', name: 'Wassermelone', kcal: 30, p: 0.6, c: 7.6, fat: 0.2, f: 0.4 },
-  { id: 'o12', cat: 'Obst', name: 'Ananas', kcal: 50, p: 0.5, c: 13.1, fat: 0.1, f: 1.4 },
-  { id: 'o13', cat: 'Obst', name: 'Pfirsich / Nektarine', kcal: 39, p: 0.9, c: 9.5, fat: 0.3, f: 1.5 },
-  { id: 'o14', cat: 'Obst', name: 'Kirschen', kcal: 63, p: 1.1, c: 16.0, fat: 0.2, f: 2.1 },
-  { id: 'o15', cat: 'Obst', name: 'Datteln (getrocknet)', kcal: 282, p: 2.5, c: 75.0, fat: 0.4, f: 8.0 },
-  { id: 'o16', cat: 'Obst', name: 'Grapefruit', kcal: 42, p: 0.8, c: 10.7, fat: 0.1, f: 1.6 },
-  { id: 'o17', cat: 'Obst', name: 'Zitrone / Limette', kcal: 29, p: 1.1, c: 9.3, fat: 0.3, f: 2.8 },
-  { id: 'o18', cat: 'Obst', name: 'Granatapfel', kcal: 83, p: 1.7, c: 18.7, fat: 1.2, f: 4.0 },
-  { id: 'o19', cat: 'Obst', name: 'Maracuja / Passionsfrucht', kcal: 97, p: 2.2, c: 23.4, fat: 0.7, f: 10.4 },
-  { id: 'o20', cat: 'Obst', name: 'Papaya', kcal: 43, p: 0.5, c: 10.8, fat: 0.3, f: 1.7 },
-  { id: 'o21', cat: 'Obst', name: 'Honigmelone', kcal: 36, p: 0.5, c: 9.1, fat: 0.1, f: 0.8 },
-  { id: 'o22', cat: 'Obst', name: 'Pflaume / Zwetschge', kcal: 46, p: 0.7, c: 11.4, fat: 0.3, f: 1.4 },
-  { id: 'o23', cat: 'Obst', name: 'Aprikose (frisch)', kcal: 48, p: 1.4, c: 11.1, fat: 0.4, f: 2.0 },
-  { id: 'o24', cat: 'Obst', name: 'Feige (frisch)', kcal: 74, p: 0.8, c: 19.2, fat: 0.3, f: 2.9 },
-  { id: 'o25', cat: 'Obst', name: 'Kaki / Sharon', kcal: 70, p: 0.6, c: 18.6, fat: 0.2, f: 3.6 },
-  { id: 'o26', cat: 'Obst', name: 'Brombeeren', kcal: 43, p: 1.4, c: 9.6, fat: 0.5, f: 5.3 },
-  { id: 'o27', cat: 'Obst', name: 'Johannisbeeren', kcal: 56, p: 1.4, c: 13.8, fat: 0.2, f: 4.3 },
-  { id: 'o28', cat: 'Obst', name: 'Rosinen / Sultaninen', kcal: 299, p: 3.1, c: 79.2, fat: 0.5, f: 3.7 },
-  { id: 'o29', cat: 'Obst', name: 'Getrocknete Aprikosen', kcal: 241, p: 3.4, c: 62.6, fat: 0.5, f: 7.3 },
-  { id: 'o30', cat: 'Obst', name: 'Apfelmus (ungesüßt)', kcal: 42, p: 0.2, c: 10.5, fat: 0.1, f: 1.5 },
-
-  // =========================================================
-  // GEMÜSE (35 Einträge)
-  // =========================================================
-  { id: 'v1', cat: 'Gemüse', name: 'Brokkoli', kcal: 34, p: 2.8, c: 7.0, fat: 0.4, f: 2.6 },
-  { id: 'v2', cat: 'Gemüse', name: 'Blumenkohl', kcal: 25, p: 1.9, c: 5.0, fat: 0.3, f: 2.0 },
-  { id: 'v3', cat: 'Gemüse', name: 'Gurke', kcal: 15, p: 0.7, c: 3.6, fat: 0.1, f: 0.5 },
-  { id: 'v4', cat: 'Gemüse', name: 'Tomate', kcal: 18, p: 0.9, c: 3.9, fat: 0.2, f: 1.2 },
-  { id: 'v5', cat: 'Gemüse', name: 'Paprika (rot/gelb/grün)', kcal: 31, p: 1.0, c: 6.0, fat: 0.3, f: 2.1 },
-  { id: 'v6', cat: 'Gemüse', name: 'Spinat', kcal: 23, p: 2.9, c: 3.6, fat: 0.4, f: 2.2 },
-  { id: 'v7', cat: 'Gemüse', name: 'Karotte / Möhre', kcal: 41, p: 0.9, c: 9.6, fat: 0.2, f: 2.8 },
-  { id: 'v8', cat: 'Gemüse', name: 'Zucchini', kcal: 17, p: 1.2, c: 3.1, fat: 0.3, f: 1.0 },
-  { id: 'v9', cat: 'Gemüse', name: 'Aubergine', kcal: 25, p: 1.0, c: 5.9, fat: 0.2, f: 3.0 },
-  { id: 'v10', cat: 'Gemüse', name: 'Zwiebel', kcal: 40, p: 1.1, c: 9.3, fat: 0.1, f: 1.7 },
-  { id: 'v11', cat: 'Gemüse', name: 'Eisbergsalat / Rucola', kcal: 16, p: 1.3, c: 3.0, fat: 0.3, f: 1.4 },
-  { id: 'v12', cat: 'Gemüse', name: 'Champignons / Pilze', kcal: 22, p: 3.1, c: 3.3, fat: 0.3, f: 1.0 },
-  { id: 'v13', cat: 'Gemüse', name: 'Avocado', kcal: 160, p: 2.0, c: 8.5, fat: 14.7, f: 6.7 },
-  { id: 'v14', cat: 'Gemüse', name: 'Mais (Dose/gegart)', kcal: 86, p: 3.2, c: 19.0, fat: 1.2, f: 2.7 },
-  { id: 'v15', cat: 'Gemüse', name: 'Kürbis (Hokkaido)', kcal: 45, p: 1.5, c: 9.5, fat: 0.5, f: 2.5 },
-  { id: 'v16', cat: 'Gemüse', name: 'Spargel (grün/weiß)', kcal: 20, p: 2.2, c: 3.9, fat: 0.1, f: 2.1 },
-  { id: 'v17', cat: 'Gemüse', name: 'Rotkohl / Weißkohl', kcal: 28, p: 1.4, c: 6.5, fat: 0.2, f: 2.5 },
-  { id: 'v18', cat: 'Gemüse', name: 'Kohlrabi', kcal: 27, p: 1.7, c: 6.2, fat: 0.1, f: 3.6 },
-  { id: 'v19', cat: 'Gemüse', name: 'Staudensellerie', kcal: 16, p: 0.7, c: 3.0, fat: 0.2, f: 1.6 },
-  { id: 'v20', cat: 'Gemüse', name: 'Fenchel', kcal: 31, p: 1.2, c: 7.3, fat: 0.2, f: 3.1 },
-  { id: 'v21', cat: 'Gemüse', name: 'Lauch / Porree', kcal: 31, p: 1.5, c: 6.0, fat: 0.3, f: 1.8 },
-  { id: 'v22', cat: 'Gemüse', name: 'Frühlingszwiebel', kcal: 32, p: 1.8, c: 7.3, fat: 0.2, f: 2.6 },
-  { id: 'v23', cat: 'Gemüse', name: 'Knoblauch', kcal: 149, p: 6.4, c: 33.1, fat: 0.5, f: 2.1 },
-  { id: 'v24', cat: 'Gemüse', name: 'Ingwer (frisch)', kcal: 80, p: 1.8, c: 17.8, fat: 0.8, f: 2.0 },
-  { id: 'v25', cat: 'Gemüse', name: 'Rote Bete', kcal: 43, p: 1.6, c: 9.6, fat: 0.2, f: 2.8 },
-  { id: 'v26', cat: 'Gemüse', name: 'Radieschen', kcal: 16, p: 0.7, c: 3.4, fat: 0.1, f: 1.6 },
-  { id: 'v27', cat: 'Gemüse', name: 'Rosenkohl', kcal: 43, p: 3.4, c: 8.9, fat: 0.3, f: 3.8 },
-  { id: 'v28', cat: 'Gemüse', name: 'Grünkohl', kcal: 49, p: 4.3, c: 8.8, fat: 0.9, f: 3.6 },
-  { id: 'v29', cat: 'Gemüse', name: 'Wirsing', kcal: 27, p: 2.0, c: 6.1, fat: 0.1, f: 3.1 },
-  { id: 'v30', cat: 'Gemüse', name: 'Pak Choi', kcal: 13, p: 1.5, c: 2.2, fat: 0.2, f: 1.0 },
-  { id: 'v31', cat: 'Gemüse', name: 'Feldsalat', kcal: 21, p: 2.0, c: 3.6, fat: 0.4, f: 1.5 },
-  { id: 'v32', cat: 'Gemüse', name: 'Sauerkraut', kcal: 19, p: 0.9, c: 4.3, fat: 0.1, f: 2.9 },
-  { id: 'v33', cat: 'Gemüse', name: 'Gewürzgurken / Essiggurken', kcal: 14, p: 0.5, c: 2.6, fat: 0.1, f: 1.1 },
-  { id: 'v34', cat: 'Gemüse', name: 'Oliven (grün/schwarz)', kcal: 145, p: 1.0, c: 3.8, fat: 15.0, f: 3.2 },
-  { id: 'v35', cat: 'Gemüse', name: 'Passierte Tomaten / Tomatenmark', kcal: 34, p: 1.7, c: 5.8, fat: 0.2, f: 1.4 },
-
-  // =========================================================
-  // SÜSSES, SCHOKOLADE, KUCHEN & SNACKS (30 Einträge)
-  // =========================================================
-  { id: 's1', cat: 'Süßes', name: 'Vollmilchschokolade', kcal: 535, p: 7.6, c: 59.0, fat: 30.0, f: 3.4 },
-  { id: 's2', cat: 'Süßes', name: 'Zartbitterschokolade (70%)', kcal: 598, p: 7.8, c: 46.0, fat: 42.6, f: 10.9 },
-  { id: 's3', cat: 'Süßes', name: 'Weiße Schokolade', kcal: 539, p: 5.9, c: 59.0, fat: 32.0, f: 0.2 },
-  { id: 's4', cat: 'Süßes', name: 'Nutella / Nuss-Nougat-Creme', kcal: 539, p: 6.3, c: 57.5, fat: 30.9, f: 3.4 },
-  { id: 's5', cat: 'Süßes', name: 'Schokokuchen / Brownie', kcal: 405, p: 5.5, c: 52.0, fat: 20.0, f: 2.8 },
-  { id: 's6', cat: 'Süßes', name: 'Käsekuchen (Cheesecake)', kcal: 321, p: 6.5, c: 28.0, fat: 21.0, f: 0.5 },
-  { id: 's7', cat: 'Süßes', name: 'Apfelkuchen / Obstkuchen', kcal: 237, p: 2.4, c: 34.0, fat: 11.0, f: 1.6 },
-  { id: 's8', cat: 'Süßes', name: 'Marmorkuchen / Rührkuchen', kcal: 385, p: 5.8, c: 48.0, fat: 19.0, f: 1.5 },
-  { id: 's9', cat: 'Süßes', name: 'Croissant (Buttercroissant)', kcal: 406, p: 8.2, c: 45.8, fat: 21.0, f: 2.6 },
-  { id: 's10', cat: 'Süßes', name: 'Donut / Berliner', kcal: 412, p: 5.5, c: 49.0, fat: 22.0, f: 1.5 },
-  { id: 's11', cat: 'Süßes', name: 'Muffin (Schoko / Blaubeer)', kcal: 377, p: 5.5, c: 51.0, fat: 17.0, f: 2.0 },
-  { id: 's12', cat: 'Süßes', name: 'Butterkekse / Schokokekse', kcal: 480, p: 6.8, c: 68.0, fat: 20.0, f: 2.5 },
-  { id: 's13', cat: 'Süßes', name: 'Gummibärchen / Fruchtgummi', kcal: 343, p: 6.9, c: 77.0, fat: 0.1, f: 0 },
-  { id: 's14', cat: 'Süßes', name: 'Eiscreme (Vanille / Schoko)', kcal: 207, p: 3.5, c: 24.0, fat: 11.0, f: 0.7 },
-  { id: 's15', cat: 'Süßes', name: 'Kartoffelchips', kcal: 536, p: 6.5, c: 53.0, fat: 34.0, f: 4.4 },
-  { id: 's16', cat: 'Süßes', name: 'Popcorn (süß/salzig)', kcal: 387, p: 11.0, c: 74.0, fat: 4.5, f: 10.0 },
-  { id: 's17', cat: 'Süßes', name: 'Zartbitterschokolade (85%)', kcal: 585, p: 9.0, c: 24.0, fat: 46.0, f: 13.0 },
-  { id: 's18', cat: 'Süßes', name: 'Schokoriegel (Erdnuss-Karamell)', kcal: 488, p: 8.6, c: 60.5, fat: 23.8, f: 2.2 },
-  { id: 's19', cat: 'Süßes', name: 'Keks-Karamell-Riegel', kcal: 494, p: 5.0, c: 65.0, fat: 23.9, f: 1.5 },
-  { id: 's20', cat: 'Süßes', name: 'Waffelschnitte / Haselnuss-Waffel', kcal: 534, p: 6.4, c: 58.0, fat: 30.0, f: 2.8 },
-  { id: 's21', cat: 'Süßes', name: 'Müsliriegel', kcal: 415, p: 6.5, c: 67.0, fat: 13.0, f: 5.5 },
-  { id: 's22', cat: 'Süßes', name: 'Haferkekse', kcal: 465, p: 7.5, c: 63.0, fat: 19.5, f: 6.0 },
-  { id: 's23', cat: 'Süßes', name: 'Zimtschnecke', kcal: 365, p: 6.8, c: 54.0, fat: 13.5, f: 2.2 },
-  { id: 's24', cat: 'Süßes', name: 'Tiramisu', kcal: 283, p: 5.6, c: 28.0, fat: 16.5, f: 0.6 },
-  { id: 's25', cat: 'Süßes', name: 'Vanillepudding', kcal: 109, p: 2.8, c: 17.5, fat: 3.1, f: 0.1 },
-  { id: 's26', cat: 'Süßes', name: 'Salzstangen', kcal: 382, p: 11.0, c: 76.0, fat: 2.8, f: 3.2 },
-  { id: 's27', cat: 'Süßes', name: 'Tortilla-Chips / Nachos', kcal: 492, p: 6.6, c: 62.0, fat: 24.0, f: 5.0 },
-  { id: 's28', cat: 'Süßes', name: 'Studentenfutter', kcal: 462, p: 13.0, c: 42.0, fat: 28.0, f: 6.5 },
-  { id: 's29', cat: 'Süßes', name: 'Protein-Cookie', kcal: 390, p: 24.0, c: 38.0, fat: 14.0, f: 5.0 },
-  { id: 's30', cat: 'Süßes', name: 'Milchschnitte / Milch-Riegel', kcal: 421, p: 7.9, c: 34.0, fat: 28.0, f: 0.6 },
-
-  // =========================================================
-  // FAST FOOD & ALLTAGSGERICHTE (27 Einträge)
-  // =========================================================
-  { id: 'ff1', cat: 'Gerichte', name: 'Pizza Margherita / Salami', kcal: 266, p: 11.0, c: 33.0, fat: 10.0, f: 2.3 },
-  { id: 'ff2', cat: 'Gerichte', name: 'Döner Kebab (im Brot)', kcal: 215, p: 13.5, c: 20.0, fat: 9.0, f: 2.0 },
-  { id: 'ff3', cat: 'Gerichte', name: 'Burger (Cheeseburger)', kcal: 263, p: 13.0, c: 27.0, fat: 11.5, f: 1.5 },
-  { id: 'ff4', cat: 'Gerichte', name: 'Pommes Frites', kcal: 312, p: 3.4, c: 41.0, fat: 15.0, f: 3.8 },
-  { id: 'ff5', cat: 'Gerichte', name: 'Spaghetti Bolognese', kcal: 132, p: 6.8, c: 16.5, fat: 4.2, f: 1.5 },
-  { id: 'ff6', cat: 'Gerichte', name: 'Sushi (Lachs Maki / Nigiri)', kcal: 145, p: 6.2, c: 26.0, fat: 1.8, f: 0.8 },
-  { id: 'ff7', cat: 'Gerichte', name: 'Fitness-Kombi: Hähnchen + Reis + Brokkoli', kcal: 142, p: 16.0, c: 14.0, fat: 2.2, f: 1.8 },
-  { id: 'ff8', cat: 'Gerichte', name: 'Fitness-Kombi: Nudeln + Pute + Tomatensauce', kcal: 145, p: 13.0, c: 19.0, fat: 1.8, f: 1.5 },
-  { id: 'ff9', cat: 'Gerichte', name: 'Fitness-Kombi: Kartoffeln + Magerquark', kcal: 82, p: 7.5, c: 11.0, fat: 0.5, f: 1.2 },
-  { id: 'ff10', cat: 'Gerichte', name: 'Fitness-Kombi: Porridge (Hafer + Banane + Whey)', kcal: 168, p: 12.0, c: 24.0, fat: 2.8, f: 3.1 },
-  { id: 'ff11', cat: 'Gerichte', name: 'Currywurst mit Pommes', kcal: 238, p: 8.5, c: 24.0, fat: 12.5, f: 2.2 },
-  { id: 'ff12', cat: 'Gerichte', name: 'Schnitzel Wiener Art (paniert)', kcal: 235, p: 17.5, c: 12.0, fat: 13.0, f: 0.8 },
-  { id: 'ff13', cat: 'Gerichte', name: 'Lasagne Bolognese', kcal: 155, p: 8.5, c: 14.5, fat: 6.8, f: 1.2 },
-  { id: 'ff14', cat: 'Gerichte', name: 'Spaghetti Carbonara', kcal: 195, p: 8.2, c: 21.0, fat: 8.5, f: 1.1 },
-  { id: 'ff15', cat: 'Gerichte', name: 'Chili con Carne', kcal: 128, p: 9.0, c: 12.0, fat: 4.5, f: 3.6 },
-  { id: 'ff16', cat: 'Gerichte', name: 'Chili sin Carne', kcal: 105, p: 5.8, c: 15.0, fat: 2.2, f: 4.5 },
-  { id: 'ff17', cat: 'Gerichte', name: 'Poke Bowl (Lachs/Reis/Avocado)', kcal: 158, p: 8.8, c: 18.0, fat: 5.6, f: 2.0 },
-  { id: 'ff18', cat: 'Gerichte', name: 'Caesar Salad mit Hähnchen', kcal: 134, p: 12.5, c: 5.5, fat: 7.0, f: 1.5 },
-  { id: 'ff19', cat: 'Gerichte', name: 'Griechischer Bauernsalat', kcal: 96, p: 4.0, c: 4.2, fat: 7.0, f: 1.4 },
-  { id: 'ff20', cat: 'Gerichte', name: 'Rührei mit Vollkornbrot', kcal: 198, p: 11.8, c: 19.0, fat: 8.2, f: 3.0 },
-  { id: 'ff21', cat: 'Gerichte', name: 'Protein-Pancakes', kcal: 182, p: 18.0, c: 20.0, fat: 3.2, f: 2.0 },
-  { id: 'ff22', cat: 'Gerichte', name: 'Pfannkuchen / Eierkuchen', kcal: 212, p: 6.5, c: 28.0, fat: 8.0, f: 1.0 },
-  { id: 'ff23', cat: 'Gerichte', name: 'Flammkuchen (Elsässer Art)', kcal: 238, p: 8.0, c: 29.0, fat: 10.0, f: 1.5 },
-  { id: 'ff24', cat: 'Gerichte', name: 'Maultaschen (gegart)', kcal: 188, p: 8.8, c: 23.0, fat: 6.8, f: 1.8 },
-  { id: 'ff25', cat: 'Gerichte', name: 'Ramen Nudelsuppe', kcal: 92, p: 4.8, c: 12.5, fat: 2.5, f: 1.0 },
-  { id: 'ff26', cat: 'Gerichte', name: 'Chicken Tikka Masala mit Reis', kcal: 152, p: 11.5, c: 18.0, fat: 3.8, f: 1.2 },
-  { id: 'ff27', cat: 'Gerichte', name: 'Döner-Teller (Fleisch + Salat + Reis)', kcal: 168, p: 14.0, c: 14.5, fat: 6.0, f: 1.6 },
-
-  // =========================================================
-  // NÜSSE, ÖLE, SAATEN, AUFSTRICHE & SAUCEN (31 Einträge)
-  // =========================================================
-  { id: 'n1', cat: 'Nüsse & Öle', name: 'Olivenöl', kcal: 884, p: 0, c: 0, fat: 100.0, f: 0 },
-  { id: 'n2', cat: 'Nüsse & Öle', name: 'Erdnussbutter / Erdnussmus', kcal: 588, p: 25.0, c: 20.0, fat: 50.0, f: 6.0 },
-  { id: 'n3', cat: 'Nüsse & Öle', name: 'Mandeln', kcal: 579, p: 21.0, c: 21.6, fat: 49.9, f: 12.5 },
-  { id: 'n4', cat: 'Nüsse & Öle', name: 'Walnüsse', kcal: 654, p: 15.0, c: 14.0, fat: 65.2, f: 6.7 },
-  { id: 'n5', cat: 'Nüsse & Öle', name: 'Cashewkerne', kcal: 553, p: 18.0, c: 30.0, fat: 43.8, f: 3.3 },
-  { id: 'n6', cat: 'Nüsse & Öle', name: 'Chiasamen / Leinsamen', kcal: 486, p: 17.0, c: 42.0, fat: 31.0, f: 34.0 },
-  { id: 'n7', cat: 'Nüsse & Öle', name: 'Honig', kcal: 304, p: 0.3, c: 82.0, fat: 0, f: 0.2 },
-  { id: 'n8', cat: 'Nüsse & Öle', name: 'Marmelade / Konfitüre', kcal: 250, p: 0.5, c: 60.0, fat: 0.1, f: 1.2 },
-  { id: 'n15', cat: 'Nüsse & Öle', name: 'Rapsöl', kcal: 884, p: 0, c: 0, fat: 100.0, f: 0 },
-  { id: 'n16', cat: 'Nüsse & Öle', name: 'Sonnenblumenöl', kcal: 884, p: 0, c: 0, fat: 100.0, f: 0 },
-  { id: 'n17', cat: 'Nüsse & Öle', name: 'Kokosöl', kcal: 862, p: 0, c: 0, fat: 99.0, f: 0 },
-  { id: 'n18', cat: 'Nüsse & Öle', name: 'Leinöl', kcal: 884, p: 0, c: 0, fat: 100.0, f: 0 },
-  { id: 'n19', cat: 'Nüsse & Öle', name: 'Sesamöl', kcal: 884, p: 0, c: 0, fat: 100.0, f: 0 },
-  { id: 'n20', cat: 'Nüsse & Öle', name: 'Kürbiskernöl', kcal: 884, p: 0, c: 0, fat: 100.0, f: 0 },
-  { id: 'n21', cat: 'Nüsse & Öle', name: 'Haselnüsse', kcal: 628, p: 15.0, c: 16.7, fat: 60.8, f: 9.7 },
-  { id: 'n22', cat: 'Nüsse & Öle', name: 'Erdnüsse (geröstet)', kcal: 585, p: 24.4, c: 21.0, fat: 49.7, f: 8.4 },
-  { id: 'n23', cat: 'Nüsse & Öle', name: 'Pistazien', kcal: 562, p: 20.2, c: 27.2, fat: 45.3, f: 10.6 },
-  { id: 'n24', cat: 'Nüsse & Öle', name: 'Pekannüsse', kcal: 691, p: 9.2, c: 13.9, fat: 72.0, f: 9.6 },
-  { id: 'n25', cat: 'Nüsse & Öle', name: 'Macadamia', kcal: 718, p: 7.9, c: 13.8, fat: 75.8, f: 8.6 },
-  { id: 'n26', cat: 'Nüsse & Öle', name: 'Paranüsse', kcal: 659, p: 14.3, c: 11.7, fat: 67.1, f: 7.5 },
-  { id: 'n27', cat: 'Nüsse & Öle', name: 'Pinienkerne', kcal: 673, p: 13.7, c: 13.1, fat: 68.4, f: 3.7 },
-  { id: 'n28', cat: 'Nüsse & Öle', name: 'Kürbiskerne', kcal: 559, p: 30.2, c: 10.7, fat: 49.1, f: 6.0 },
-  { id: 'n29', cat: 'Nüsse & Öle', name: 'Sonnenblumenkerne', kcal: 584, p: 20.8, c: 20.0, fat: 51.5, f: 8.6 },
-  { id: 'n30', cat: 'Nüsse & Öle', name: 'Tahini / Sesammus', kcal: 595, p: 17.0, c: 21.2, fat: 53.8, f: 9.3 },
-  { id: 'n31', cat: 'Nüsse & Öle', name: 'Mandelmus', kcal: 614, p: 21.0, c: 18.8, fat: 55.5, f: 10.4 },
-  { id: 'n32', cat: 'Nüsse & Öle', name: 'Ketchup', kcal: 101, p: 1.2, c: 24.0, fat: 0.2, f: 0.5 },
-  { id: 'n33', cat: 'Nüsse & Öle', name: 'Mayonnaise (80%)', kcal: 680, p: 1.0, c: 1.5, fat: 75.0, f: 0 },
-  { id: 'n34', cat: 'Nüsse & Öle', name: 'Senf (mittelscharf)', kcal: 84, p: 4.4, c: 6.0, fat: 4.5, f: 3.5 },
-  { id: 'n35', cat: 'Nüsse & Öle', name: 'Pesto Genovese', kcal: 420, p: 4.5, c: 6.0, fat: 42.0, f: 2.0 },
-  { id: 'n36', cat: 'Nüsse & Öle', name: 'Sojasauce', kcal: 53, p: 8.1, c: 4.9, fat: 0.6, f: 0.8 },
-  { id: 'n37', cat: 'Nüsse & Öle', name: 'Ahornsirup', kcal: 260, p: 0, c: 67.0, fat: 0.1, f: 0 },
-
-  // =========================================================
-  // GETRÄNKE (21 Einträge)
-  // =========================================================
-  { id: 'n9', cat: 'Getränke', name: 'Kaffee mit Milch (1,5%)', kcal: 18, p: 1.2, c: 1.8, fat: 0.5, f: 0 },
-  { id: 'n10', cat: 'Getränke', name: 'Cappuccino / Latte Macchiato', kcal: 42, p: 2.3, c: 3.6, fat: 2.0, f: 0 },
-  { id: 'n11', cat: 'Getränke', name: 'Orangensaft / Apfelsaft', kcal: 45, p: 0.7, c: 10.4, fat: 0.1, f: 0.2 },
-  { id: 'n12', cat: 'Getränke', name: 'Cola / Limonade', kcal: 42, p: 0, c: 10.6, fat: 0, f: 0 },
-  { id: 'n13', cat: 'Getränke', name: 'Cola Zero / Wasser', kcal: 0, p: 0, c: 0, fat: 0, f: 0 },
-  { id: 'n14', cat: 'Getränke', name: 'Bier (Pils / Weizen)', kcal: 43, p: 0.5, c: 3.5, fat: 0, f: 0 },
-  { id: 'g1', cat: 'Getränke', name: 'Espresso / Schwarzer Kaffee', kcal: 2, p: 0.1, c: 0, fat: 0, f: 0 },
-  { id: 'g2', cat: 'Getränke', name: 'Grüner / Schwarzer Tee', kcal: 1, p: 0, c: 0.2, fat: 0, f: 0 },
-  { id: 'g3', cat: 'Getränke', name: 'Matcha Latte (Haferdrink)', kcal: 48, p: 1.1, c: 6.8, fat: 1.6, f: 0.7 },
-  { id: 'g4', cat: 'Getränke', name: 'Eistee (gezuckert)', kcal: 29, p: 0, c: 7.0, fat: 0, f: 0 },
-  { id: 'g5', cat: 'Getränke', name: 'Eistee Zero', kcal: 1, p: 0, c: 0.2, fat: 0, f: 0 },
-  { id: 'g6', cat: 'Getränke', name: 'Apfelschorle', kcal: 26, p: 0.1, c: 6.2, fat: 0, f: 0 },
-  { id: 'g7', cat: 'Getränke', name: 'Spezi / Cola-Mix', kcal: 39, p: 0, c: 9.7, fat: 0, f: 0 },
-  { id: 'g8', cat: 'Getränke', name: 'Energy Drink', kcal: 45, p: 0, c: 11.0, fat: 0, f: 0 },
-  { id: 'g9', cat: 'Getränke', name: 'Energy Drink Zero', kcal: 3, p: 0, c: 0.8, fat: 0, f: 0 },
-  { id: 'g10', cat: 'Getränke', name: 'Iso-Sportgetränk', kcal: 24, p: 0, c: 5.8, fat: 0, f: 0 },
-  { id: 'g11', cat: 'Getränke', name: 'Protein-Shake (fertig, Drink)', kcal: 62, p: 10.0, c: 4.5, fat: 0.4, f: 0.2 },
-  { id: 'g12', cat: 'Getränke', name: 'Frucht-Smoothie', kcal: 54, p: 0.6, c: 12.5, fat: 0.2, f: 1.2 },
-  { id: 'g13', cat: 'Getränke', name: 'Alkoholfreies Weizen', kcal: 25, p: 0.4, c: 5.6, fat: 0, f: 0 },
-  { id: 'g14', cat: 'Getränke', name: 'Rotwein / Weißwein', kcal: 78, p: 0.1, c: 2.6, fat: 0, f: 0 },
-  { id: 'g15', cat: 'Getränke', name: 'Kokoswasser', kcal: 19, p: 0.7, c: 3.7, fat: 0.2, f: 1.1 }
-];
+export { FOODS_DB } from './foodsDb.js';
 
 export const BUDDY_PROFILES = {
   buddy: [
@@ -1020,18 +809,146 @@ export const DEFAULT_REST_BY_GROUP = {
   'Waden': 75
 };
 
+export function getExerciseCategory(exName = '') {
+  const raw = String(exName || '').trim().toLowerCase();
+  const exact = EXERCISE_CATALOG.find((e) => e.name.toLowerCase() === raw);
+  if (exact?.category) return exact.category;
+  const fuzzy = EXERCISE_CATALOG.find((e) => raw && (raw.includes(e.name.toLowerCase()) || e.name.toLowerCase().includes(raw)));
+  if (fuzzy?.category && raw.length >= 4) return fuzzy.category;
+  if (/yoga|pilates|dehn|mobility|stretch|foam.?roll|faszien|thoracic/.test(raw)) return 'mindbody';
+  if (/fahrrad|radfahr|spinning|ergometer|ausdauerruder|rudergerät|rowing|laufband|joggen|incline walk|sprint|hiit|stairmaster|treppensteig|crosstrainer|elliptical|assault.?bike|airbike|skierg|seilspring|jump.?rope|schwimm|boxsack|battle.?rope|sled.?push|wandern|power.?walk|cardio/.test(raw)) return 'cardio';
+  if (/klimmz|chin.?up|liegestütz|push.?up|dip(?!.*maschine)|inverted.?row|muscle.?up|sit.?up|crunch(?!.*kabel|.*maschine)|beinheb|plank|ab.?wheel|hollow|dragon.?flag|mountain.?climber|russian.?twist(?!.*kabel)|burpee|bodyweight|pistol|wall.?sit|superman|glute.?bridge/.test(raw) && !/gewicht|kabel|maschine|scheibe|kurzhantel|langhantel/.test(raw)) return 'bodyweight';
+  return 'weights';
+}
+
+export function getExerciseCategoryMeta(catId = 'weights') {
+  return EXERCISE_CATEGORIES[catId] || EXERCISE_CATEGORIES.weights;
+}
+
+export function getExerciseRig(exName = '', group = '') {
+  const raw = String(exName || '').trim().toLowerCase();
+  const exact = EXERCISE_CATALOG.find((e) => e.name.toLowerCase() === raw);
+  if (exact?.rig) return exact.rig;
+  if (/preacher|scott|spider|konzentration|unterarm-curl|handgelenk/.test(raw)) return 'preacher_curl';
+  if (/schrägbankdrück|incline/.test(raw)) return 'incline_press';
+  if (/brustpresse/.test(raw)) return 'chest_press_machine';
+  if (/kabelzug-fly|cable.?cross|crossover/.test(raw)) return 'cable_fly';
+  if (/fly|fliegende|butterfly|pec.?deck/.test(raw)) return 'dumbbell_fly';
+  if (/bankdrück|floor.?press|jm.?press/.test(raw)) return 'bench_press';
+  if (/fahrrad|spinning|ergometer|bike|radfahr/.test(raw)) return 'cycling';
+  if (/rudergerät|ausdauerruder|rowing|schwimm/.test(raw)) return 'rowing';
+  if (/laufband|joggen|walk|sprint|stairmaster|crosstrainer|elliptical|wandern/.test(raw)) return 'running';
+  if (/seilspring|jump.?rope/.test(raw)) return 'jump_rope';
+  if (/battle.?rope|boxsack/.test(raw)) return 'battle_ropes';
+  if (/klimmz|chin.?up|muscle.?up/.test(raw)) return 'pullup';
+  if (/latzieh/.test(raw)) return 'lat_pulldown';
+  if (/rudern.*kabel|maschinen-rudern|brustgestützt|inverted.?row/.test(raw)) return 'seated_row';
+  if (/rudern|pendlay|t-bar|meadows/.test(raw)) return 'bent_row';
+  if (/rumän|rdl|good.?morning|hyperext|stiff|kettlebell.?swing/.test(raw)) return 'rdl';
+  if (/kreuzheb|deadlift|rack.?pull/.test(raw)) return 'deadlift';
+  if (/schulterdrück|ohp|arnold|schulterpresse/.test(raw)) return 'overhead_press';
+  if (/frontheb/.test(raw)) return 'front_raise';
+  if (/seitheb|schulter-mobility/.test(raw)) return 'lateral_raise';
+  if (/face.?pull|reverse.?butterfly|pallof|kuban/.test(raw)) return 'face_pull';
+  if (/shrug|aufrechtes.?ruder|farmers/.test(raw)) return 'shrug';
+  if (/trizeps.*über.?kopf|overhead/.test(raw)) return 'overhead_tricep';
+  if (/skull|stirndrück|überzüg|pullover/.test(raw)) return 'skullcrusher';
+  if (/trizeps|skierg|straight-arm/.test(raw)) return 'tricep_pushdown';
+  if (/curl/.test(raw)) return 'bicep_curl';
+  if (/beinpresse|hackenschmidt/.test(raw)) return 'leg_press';
+  if (/beinstreck|abdukt|addukt/.test(raw)) return 'leg_extension';
+  if (/beinbeug|nordic/.test(raw)) return 'leg_curl';
+  if (/hip.?thrust|glute.?bridge|brücke/.test(raw)) return 'hip_thrust';
+  if (/ausfallschritt|lunge|split.?squat|step.?up|pistol|sled|krieger|hüftbeuger/.test(raw)) return 'lunge';
+  if (/waden|calf|baum/.test(raw)) return 'calf_raise';
+  if (/kniebeug|squat|wall.?sit/.test(raw)) return 'squat';
+  if (/liegestütz|push.?up/.test(raw)) return 'pushup';
+  if (/dip/.test(raw)) return 'dip';
+  if (/beinheb|dragon.?flag/.test(raw)) return 'leg_raise';
+  if (/seitplank|side.?plank|side.?kick/.test(raw)) return 'side_plank';
+  if (/mountain.?climber/.test(raw)) return 'mountain_climber';
+  if (/burpee/.test(raw)) return 'burpee';
+  if (/russian|woodchop|landmine.?twist/.test(raw)) return 'russian_twist';
+  if (/pilates.*(hundred|stretch|teaser)/.test(raw)) return 'pilates_core';
+  if (/yoga.*(hund|kind)|child/.test(raw)) return 'yoga_dog';
+  if (/yoga.*(kobra|katze|taube)|swan|thoracic/.test(raw)) return 'yoga_cobra';
+  if (/yoga|greatest.?stretch/.test(raw)) return 'yoga_flow';
+  if (/plank|hollow|ab-wheel|superman|foam/.test(raw)) return 'plank';
+  if (/sit.?up|crunch|roll-up|criss-cross/.test(raw)) return 'crunch_situp';
+  const gMap = {
+    'Brust': 'bench_press',
+    'Lat / Rücken': 'lat_pulldown',
+    'Unterer Rücken': 'deadlift',
+    'Trapez': 'shrug',
+    'Vordere Schulter': 'overhead_press',
+    'Hintere Schulter': 'face_pull',
+    'Bizeps': 'bicep_curl',
+    'Trizeps': 'tricep_pushdown',
+    'Unterarme': 'preacher_curl',
+    'Quadrizeps': 'squat',
+    'Hamstrings': 'rdl',
+    'Glutes / Po': 'hip_thrust',
+    'Waden': 'calf_raise',
+    'Core / Bauch': 'crunch_situp',
+    'Obliques': 'russian_twist'
+  };
+  return gMap[group] || 'bench_press';
+}
+
+const GROUP_SECONDARY_FALLBACK = {
+  'Brust': ['Trizeps', 'Vordere Schulter'],
+  'Lat / Rücken': ['Bizeps', 'Hintere Schulter', 'Unterarme'],
+  'Unterer Rücken': ['Glutes / Po', 'Hamstrings'],
+  'Trapez': ['Hintere Schulter', 'Unterarme'],
+  'Vordere Schulter': ['Trizeps', 'Trapez'],
+  'Hintere Schulter': ['Trapez', 'Lat / Rücken'],
+  'Bizeps': ['Unterarme'],
+  'Trizeps': ['Vordere Schulter', 'Brust'],
+  'Unterarme': ['Bizeps'],
+  'Quadrizeps': ['Glutes / Po', 'Hamstrings'],
+  'Hamstrings': ['Glutes / Po', 'Unterer Rücken'],
+  'Glutes / Po': ['Hamstrings', 'Quadrizeps'],
+  'Waden': ['Hamstrings'],
+  'Core / Bauch': ['Obliques'],
+  'Obliques': ['Core / Bauch']
+};
+
+export function getExerciseMuscleActivation(exName = '', group = 'Brust') {
+  const raw = String(exName || '').trim().toLowerCase();
+  const exact = EXERCISE_CATALOG.find((e) => e.name.toLowerCase() === raw);
+  const primaryGroup = exact?.group || group || 'Brust';
+  const secList = Array.isArray(exact?.secondary)
+    ? exact.secondary
+    : (GROUP_SECONDARY_FALLBACK[primaryGroup] || ['Core / Bauch']);
+
+  const primary = [{ muscle: primaryGroup, pct: 95 }];
+  const secondary = [];
+  const stabilizer = [];
+
+  secList.forEach((m, idx) => {
+    if (!m || m === primaryGroup) return;
+    if (idx === 0) secondary.push({ muscle: m, pct: 65 });
+    else if (idx === 1) secondary.push({ muscle: m, pct: 48 });
+    else stabilizer.push({ muscle: m, pct: Math.max(20, 34 - (idx - 2) * 8) });
+  });
+
+  if (!stabilizer.length && primaryGroup !== 'Core / Bauch' && !secList.includes('Core / Bauch')) {
+    stabilizer.push({ muscle: 'Core / Bauch', pct: 25 });
+  }
+  return { primary, secondary, stabilizer };
+}
+
 /**
  * Erkennt den Standard-Tracking-Modus einer Übung:
- * 'time' (Sekunden), 'bodyweight' (+Zusatzgewicht × Wdh), 'weight' (kg × Wdh).
+ * 'time' (Sekunden / Minuten), 'bodyweight' (+Zusatzgewicht × Wdh), 'weight' (kg × Wdh).
  */
 export function inferExerciseTrackingMode(exName = '') {
   const s = String(exName || '').toLowerCase();
-  if (/plank|seitplank|laufband|stairmaster|treppensteiger|crosstrainer|elliptical|rudergerät|rowing|spinning|ergometer|assault bike|airbike|seilspringen|jump rope|skierg|hiit|sprint|schwimmen|yoga|pilates|dehnung|mobility|foam rolling|faszienrolle/.test(s)) {
-    return 'time';
-  }
-  if (/klimmz|liegestütz|dips|crunch|beinheben|burpee|mountain climber|russian twist/.test(s)) {
-    return 'bodyweight';
-  }
+  const cat = getExerciseCategory(s);
+  if (cat === 'cardio') return 'time';
+  if (cat === 'mindbody') return 'time';
+  if (/plank|seitplank|wall.?sit|hollow|superman/.test(s)) return 'time';
+  if (cat === 'bodyweight') return 'bodyweight';
   return 'weight';
 }
 

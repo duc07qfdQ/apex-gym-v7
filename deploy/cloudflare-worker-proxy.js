@@ -41,7 +41,9 @@ export default {
       }
       try {
         const payload = await request.json();
-        const model = String(payload?.model || 'gemini-2.0-flash').replace(/[^a-zA-Z0-9._-]/g, '');
+        const ALLOWED_MODELS = new Set(['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.5-flash-lite']);
+        const reqModel = String(payload?.model || 'gemini-2.5-flash').replace(/[^a-zA-Z0-9._-]/g, '');
+        const model = ALLOWED_MODELS.has(reqModel) ? reqModel : 'gemini-2.5-flash';
         const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`;
         const upstream = await fetch(geminiUrl, {
           method: 'POST',

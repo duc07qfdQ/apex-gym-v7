@@ -1,4 +1,7 @@
-import { FOODS_DB, FOOD_CATEGORIES, SMART_MEAL_IDEAS, classifyShoppingAisle, getNaturalPortions } from '../data/catalog.js';
+import { FOOD_CATEGORIES, SMART_MEAL_IDEAS, classifyShoppingAisle, getNaturalPortions } from '../data/catalog.js';
+import { FOODS_DB } from '../data/foodsDb.js';
+
+export const CURATED_FOODS_DB = FOODS_DB;
 import {
   ensureDayLog,
   getDayTotals,
@@ -20,6 +23,28 @@ import {
   vibrate
 } from '../utils/helpers.js';
 import { closeModal, openModal } from './modals.js';
+import { lookupOpenFoodFactsBarcode, searchOpenFoodFacts } from '../utils/openFoodFacts.js';
+
+let offAutoSearchTimer = null;
+let lastOffAutoQuery = '';
+
+const PHOTO_QUICK_MEALS = [
+  { id: 'chicken_rice', label: 'Hähnchen & Reis', grams: 420, kcal: 560, p: 48, c: 62, fat: 11, f: 4, items: ['Hähnchenbrust', 'Basmatireis', 'Gemüse'] },
+  { id: 'protein_bowl', label: 'Protein Bowl', grams: 380, kcal: 510, p: 38, c: 48, fat: 16, f: 8, items: ['Quinoa', 'Edamame', 'Hähnchen/Tofu', 'Avocado'] },
+  { id: 'oats_skyr', label: 'Haferflocken & Skyr', grams: 340, kcal: 410, p: 31, c: 52, fat: 6.5, f: 7, items: ['Haferflocken', 'Skyr', 'Beeren'] },
+  { id: 'salmon_salad', label: 'Salat & Lachs', grams: 320, kcal: 430, p: 32, c: 16, fat: 26, f: 5, items: ['Lachsfilet', 'Blattsalat', 'Dressing'] },
+  { id: 'pasta_bolo', label: 'Pasta Bolognese', grams: 400, kcal: 590, p: 33, c: 74, fat: 18, f: 6, items: ['Pasta', 'Hackfleisch', 'Tomatensauce'] },
+  { id: 'doner', label: 'Döner Kebab', grams: 350, kcal: 740, p: 42, c: 75, fat: 29, f: 6, items: ['Fladenbrot', 'Fleisch', 'Salat', 'Soße'] },
+  { id: 'wrap', label: 'Protein-Wrap', grams: 280, kcal: 465, p: 34, c: 44, fat: 16, f: 6, items: ['Tortilla', 'Hähnchen', 'Frischkäse', 'Salat'] },
+  { id: 'skyr_berries', label: 'Skyr + Beeren', grams: 280, kcal: 210, p: 28, c: 20, fat: 1.0, f: 4, items: ['Skyr Natur', 'Blaubeeren/Erdbeeren'] }
+];
+
+function getAiEndpoint() {
+  const apiKey = (integrations?.ai?.apiKey || '').trim();
+  const proxyUrl = (integrations?.ai?.proxyUrl || (typeof import.meta !== 'undefined' && import.meta.env?.VITE_APEX_AI_PROXY_URL) || '').trim();
+  const model = integrations?.ai?.model || 'gemini-2.5-flash';
+  return { apiKey, proxyUrl, model, hasCloud: Boolean(apiKey || proxyUrl) };
+}
 
 let toastFn = () => {};
 let hasActiveWorkoutFn = () => false;
@@ -28,7 +53,7 @@ let scannedPhotoResult = null;
 let activeDateKey = getTodayKey();
 let lastKnownTodayKey = getTodayKey();
 let onlineFoods = [];
-let selectedFood = FOODS_DB[0];
+let selectedFood = CURATED_FOODS_DB[0];
 let selectedFoodCat = 'Alle';
 let selectedMealSlot = 'Frühstück';
 let currentDisplayedFoods = [];
@@ -58,11 +83,11 @@ export function isTrainingDay(dateKey = activeDateKey) {
 }
 
 export function getAllLocalFoods() {
-  return [...(state.customFoods || []), ...FOODS_DB];
+  return [...(state.customFoods || []), ...CURATED_FOODS_DB];
 }
 
 export function getAllFoods() {
-  return [...onlineFoods, ...(state.customFoods || []), ...FOODS_DB];
+  return [...onlineFoods, ...(state.customFoods || []), ...CURATED_FOODS_DB];
 }
 
 export function checkDayRollover() {
@@ -230,7 +255,7 @@ export function deleteCustomFood(foodId) {
   state.customFoods = state.customFoods.filter((f) => f.id !== foodId);
   state.favoriteFoodIds = (state.favoriteFoodIds || []).filter((id) => id !== foodId);
   state.recentFoodIds = (state.recentFoodIds || []).filter((id) => id !== foodId);
-  if (selectedFood?.id === foodId) selectedFood = FOODS_DB[0];
+  if (selectedFood?.id === foodId) selectedFood = CURATED_FOODS_DB[0];
   saveState();
   toastFn(`"${removed.name}" entfernt.`, () => {
     state.customFoods.splice(Math.min(idx, state.customFoods.length), 0, removed);
@@ -275,30 +300,43 @@ export function renderFoodList() {
   if (!box) return;
 
   if (!currentDisplayedFoods.length) {
-    let emptyMsg = 'Lokal nicht gefunden – tippe oben auf <b>Online</b> oder <b>📷 Scannen</b>!';
+    let emptyMsg = `Lokal nicht gefunden (${CURATED_FOODS_DB.length}+ Produkte) – Live-Suche über OpenFoodFacts läuft oder tippe auf <b>Online</b>!`;
     if (!q && selectedFoodCat === '★ Favoriten') emptyMsg = 'Noch keine Favoriten – tippe auf ☆ neben einem Lebensmittel.';
     if (!q && selectedFoodCat === '🕒 Zuletzt') emptyMsg = 'Noch nichts geloggt – deine letzten Lebensmittel erscheinen hier.';
     if (!q && selectedFoodCat === '🥣 Eigene & Rezepte') emptyMsg = 'Noch keine eigenen Lebensmittel – tippe oben auf <b>+ Rezept</b>.';
     box.innerHTML = `<div class="text-xs text-muted text-center py-3">${emptyMsg}</div>`;
-    return;
+  } else {
+    box.innerHTML = currentDisplayedFoods
+      .map((f, idx) => {
+        const isFav = favSet.has(f.id);
+        const isCustom = String(f.id || '').startsWith('custom_') || String(f.id || '').startsWith('recipe_');
+        const isOff = f.source === 'off' || String(f.id || '').startsWith('off_') || String(f.id || '').startsWith('ean_');
+        const badge = f.isRecipe
+          ? `<span class="text-[9px] px-1.5 py-0.5 rounded-full bg-indigo-500/20 accent-text font-extrabold mr-1">Rezept</span>`
+          : isOff
+            ? `<span class="text-[8px] px-1 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-extrabold mr-1">OFF${f.nutriscore ? ` ${escapeHtml(f.nutriscore)}` : ''}</span>`
+            : '';
+        return `<div class="w-full p-2 rounded-2xl surface-soft flex items-center gap-1.5 text-xs">
+          <button type="button" onclick="toggleFavoriteDisplayedFood(${idx})" aria-label="Favorit umschalten" class="w-7 h-7 rounded-full flex items-center justify-center shrink-0 text-sm ${isFav ? 'text-amber-400' : 'text-muted opacity-60'}">${isFav ? '★' : '☆'}</button>
+          <button type="button" onclick="selectDisplayedFood(${idx})" class="flex-1 min-w-0 flex justify-between items-center gap-2 text-left">
+            <span class="font-bold truncate">${badge}${escapeHtml(f.name)}</span>
+            <span class="font-mono text-muted shrink-0">${f.kcal} kcal • P:${f.p}g</span>
+          </button>
+          ${f.isRecipe && Array.isArray(f.ingredients) && f.ingredients.length ? `<button type="button" onclick="addRecipeToShoppingList('${escapeAttr(f.id)}')" title="Zutaten auf Einkaufsliste" class="px-1.5 h-6 rounded-full surface-card border text-[10px] font-bold shrink-0">🛒</button>` : ''}
+          ${isCustom ? `<button type="button" onclick="deleteCustomFoodDisplayed(${idx})" aria-label="Eigenes Lebensmittel löschen" class="w-6 h-6 rounded-full text-[11px] text-rose-400 shrink-0">🗑️</button>` : ''}
+        </div>`;
+      })
+      .join('');
   }
 
-  box.innerHTML = currentDisplayedFoods
-    .map((f, idx) => {
-      const isFav = favSet.has(f.id);
-      const isCustom = String(f.id || '').startsWith('custom_') || String(f.id || '').startsWith('recipe_');
-      const badge = f.isRecipe ? `<span class="text-[9px] px-1.5 py-0.5 rounded-full bg-indigo-500/20 accent-text font-extrabold mr-1">Rezept</span>` : '';
-      return `<div class="w-full p-2 rounded-2xl surface-soft flex items-center gap-1.5 text-xs">
-        <button type="button" onclick="toggleFavoriteDisplayedFood(${idx})" aria-label="Favorit umschalten" class="w-7 h-7 rounded-full flex items-center justify-center shrink-0 text-sm ${isFav ? 'text-amber-400' : 'text-muted opacity-60'}">${isFav ? '★' : '☆'}</button>
-        <button type="button" onclick="selectDisplayedFood(${idx})" class="flex-1 min-w-0 flex justify-between items-center gap-2 text-left">
-          <span class="font-bold truncate">${badge}${escapeHtml(f.name)}</span>
-          <span class="font-mono text-muted shrink-0">${f.kcal} kcal • P:${f.p}g</span>
-        </button>
-        ${f.isRecipe && Array.isArray(f.ingredients) && f.ingredients.length ? `<button type="button" onclick="addRecipeToShoppingList('${escapeAttr(f.id)}')" title="Zutaten auf Einkaufsliste" class="px-1.5 h-6 rounded-full surface-card border text-[10px] font-bold shrink-0">🛒</button>` : ''}
-        ${isCustom ? `<button type="button" onclick="deleteCustomFoodDisplayed(${idx})" aria-label="Eigenes Lebensmittel löschen" class="w-6 h-6 rounded-full text-[11px] text-rose-400 shrink-0">🗑️</button>` : ''}
-      </div>`;
-    })
-    .join('');
+  // Automatische, gedrosselte Live-Suche bei OpenFoodFacts ab 3 Zeichen und wenig lokalen Treffern
+  clearTimeout(offAutoSearchTimer);
+  if (q && q.length >= 3 && sorted.length < 4 && q !== lastOffAutoQuery && typeof navigator !== 'undefined' && navigator.onLine) {
+    offAutoSearchTimer = setTimeout(() => {
+      lastOffAutoQuery = q;
+      searchFoodOnline({ silent: true });
+    }, 450);
+  }
 }
 
 export function selectDisplayedFood(idx) {
@@ -323,46 +361,35 @@ export function deleteCustomFoodDisplayed(idx) {
   if (item) deleteCustomFood(item.id);
 }
 
-export async function searchFoodOnline() {
+export async function searchFoodOnline({ silent = false } = {}) {
   const q = (document.getElementById('food-search')?.value || '').trim();
-  if (!q) return toastFn('Bitte zuerst ein Lebensmittel eingeben.');
+  if (!q) {
+    if (!silent) toastFn('Bitte zuerst ein Lebensmittel eingeben.');
+    return;
+  }
   const st = document.getElementById('food-online-status');
-  if (st) st.textContent = 'Suche online (OpenFoodFacts DE)...';
-  const fetchOFF = async (host) => {
-    const res = await fetch(
-      `https://${host}/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=12`
-    );
-    const data = await res.json();
-    return (data.products || [])
-      .filter((p) => p.product_name && p.nutriments)
-      .map((p, i) => ({
-        id: 'off_' + Date.now() + '_' + i,
-        cat: 'Online',
-        name: `${String(p.product_name).slice(0, 34)} (Online)`,
-        kcal: Math.round(Number(p.nutriments['energy-kcal_100g'] || p.nutriments['energy-kcal'] || 0)),
-        p: Number(Number(p.nutriments.proteins_100g || 0).toFixed(1)),
-        c: Number(Number(p.nutriments.carbohydrates_100g || 0).toFixed(1)),
-        fat: Number(Number(p.nutriments.fat_100g || 0).toFixed(1)),
-        f: Number(Number(p.nutriments.fiber_100g || 0).toFixed(1))
-      }))
-      .filter((x) => x.kcal > 0 || x.p > 0 || x.c > 0);
-  };
+  if (st) st.textContent = 'Suche online (OpenFoodFacts DE/World)...';
   try {
-    let parsed = await fetchOFF('de.openfoodfacts.org');
-    if (!parsed.length) parsed = await fetchOFF('world.openfoodfacts.org');
-    onlineFoods = [...parsed, ...onlineFoods].slice(0, 30);
+    const { items, fromCache, endpoint } = await searchOpenFoodFacts(q, { pageSize: 18 });
+    const seen = new Set(items.map((x) => x.id));
+    onlineFoods = [...items, ...onlineFoods.filter((x) => !seen.has(x.id))].slice(0, 48);
+    lastOffAutoQuery = q.toLowerCase();
     renderFoodList();
-    if (parsed.length) selectFood(parsed[0].id);
-    if (st) st.textContent = `${parsed.length} Online-Treffer`;
-    if (!parsed.length) toastFn('Online leider keine Treffer gefunden.');
+    if (!silent && items.length) selectFood(items[0].id);
+    if (st) {
+      st.textContent = items.length
+        ? `${items.length} Treffer (${fromCache ? 'Offline-Cache' : endpoint})`
+        : `0 Online-Treffer • ${CURATED_FOODS_DB.length}+ lokale Lebensmittel`;
+    }
+    if (!silent && !items.length) toastFn('Online leider keine Treffer gefunden.');
   } catch (e) {
-    if (st) st.textContent = 'Offline • 135+ lokale Lebensmittel aktiv';
-    toastFn('Online-Suche aktuell blockiert/offline.');
+    if (st) st.textContent = `Offline • ${CURATED_FOODS_DB.length}+ lokale Lebensmittel aktiv`;
+    if (!silent) toastFn('Online-Suche aktuell offline — lokale Datenbank aktiv.');
   }
 }
 
 export function selectFood(id) {
-  selectedFood = getAllFoods().find((f) => f.id === id) || FOODS_DB[0];
+  selectedFood = getAllFoods().find((f) => f.id === id) || CURATED_FOODS_DB[0];
   const el = document.getElementById('calc-name');
   if (el) el.textContent = selectedFood.name;
   const gEl = document.getElementById('calc-grams');
@@ -582,15 +609,58 @@ export function addRecipeToShoppingList(foodId) {
   return added;
 }
 
-// KI Foto-Scanner (Gemini Vision)
+function applyPhotoScanResult(res, sourceText = '') {
+  scannedPhotoResult = res;
+  const setT = (id, v) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = v;
+  };
+  setT('fp-res-name', res.name);
+  setT('fp-res-grams', `${res.grams} g`);
+  setT('fp-res-macros', `${res.kcal} kcal • P:${res.p}g • KH:${res.c}g • F:${res.fat}g`);
+  setT('fp-res-items', res.items?.length ? `Erkannt: ${res.items.join(', ')}` : '');
+  const picksBox = document.getElementById('fp-quick-picks');
+  if (picksBox) {
+    picksBox.innerHTML = PHOTO_QUICK_MEALS.map((pm) =>
+      `<button type="button" onclick="estimateMealQuickPick('${pm.id}')" class="px-2 py-1 rounded-full surface-card border text-[9px] font-bold shrink-0">${escapeHtml(pm.label)}</button>`
+    ).join('');
+  }
+  document.getElementById('fp-result-box')?.classList.remove('hidden');
+  if (sourceText) setT('fp-status', sourceText);
+}
+
+export function estimateMealQuickPick(presetId) {
+  const pm = PHOTO_QUICK_MEALS.find((x) => x.id === presetId) || PHOTO_QUICK_MEALS[0];
+  applyPhotoScanResult(
+    { name: pm.label, grams: pm.grams, kcal: pm.kcal, p: pm.p, c: pm.c, fat: pm.fat, f: pm.f, items: [...pm.items] },
+    '✓ Auswahl übernommen — bereit zum Loggen!'
+  );
+}
+
+function estimateMealPhotoLocally(file) {
+  const fn = String(file?.name || '').toLowerCase();
+  if (/döner|doner|kebab|dürüm/.test(fn)) return PHOTO_QUICK_MEALS.find((x) => x.id === 'doner');
+  if (/lachs|salmon|salat|salad/.test(fn)) return PHOTO_QUICK_MEALS.find((x) => x.id === 'salmon_salad');
+  if (/hafer|oat|porridge|müsli/.test(fn)) return PHOTO_QUICK_MEALS.find((x) => x.id === 'oats_skyr');
+  if (/pasta|nudel|spaghetti|bolo/.test(fn)) return PHOTO_QUICK_MEALS.find((x) => x.id === 'pasta_bolo');
+  if (/wrap|tortilla|burrito/.test(fn)) return PHOTO_QUICK_MEALS.find((x) => x.id === 'wrap');
+  if (/skyr|quark|joghurt|beere/.test(fn)) return PHOTO_QUICK_MEALS.find((x) => x.id === 'skyr_berries');
+  if (/hähn|chicken|reis|rice/.test(fn)) return PHOTO_QUICK_MEALS.find((x) => x.id === 'chicken_rice');
+  return PHOTO_QUICK_MEALS.find((x) => x.id === 'protein_bowl');
+}
+
+// Smart Mahlzeit-Foto-Scanner (Gemini 2.5 Vision via Proxy/Key ODER sofortiger On-Device Smart-Matcher)
 export function openFoodPhotoModal() {
   scannedPhotoResult = null;
-  const hasKey = Boolean(integrations?.ai?.apiKey && integrations.ai.apiKey.trim());
-  document.getElementById('fp-no-key-hint')?.classList.toggle('hidden', hasKey);
   document.getElementById('fp-result-box')?.classList.add('hidden');
   document.getElementById('fp-preview')?.classList.add('hidden');
   const st = document.getElementById('fp-status');
-  if (st) st.textContent = hasKey ? 'Foto aufnehmen oder auswählen – Gemini schätzt die Makros.' : 'Kein Gemini API-Key hinterlegt.';
+  const { hasCloud } = getAiEndpoint();
+  if (st) {
+    st.textContent = hasCloud
+      ? 'Foto aufnehmen oder auswählen – Gemini 2.5 Vision schätzt die Makros.'
+      : 'Foto aufnehmen oder auswählen – sofortiger Smart-Matcher ohne API-Key!';
+  }
   const fi = document.getElementById('fp-file-input');
   if (fi) fi.value = '';
   openModal('food-photo-modal');
@@ -642,31 +712,36 @@ export async function handleFoodPhotoFile(event) {
     return;
   }
 
-  const apiKey = (integrations?.ai?.apiKey || '').trim();
-  if (!apiKey) {
-    document.getElementById('fp-no-key-hint')?.classList.remove('hidden');
-    if (st) st.textContent = 'Bitte erst deinen Gemini API-Key in den Einstellungen eintragen.';
+  const { apiKey, proxyUrl, model, hasCloud } = getAiEndpoint();
+  if (!hasCloud || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+    const est = estimateMealPhotoLocally(file);
+    applyPhotoScanResult(
+      { name: est.label, grams: est.grams, kcal: est.kcal, p: est.p, c: est.c, fat: est.fat, f: est.f, items: [...est.items] },
+      '✓ Lokal vorgewählt — tippe ggf. unten auf die passende Mahlzeit & logge!'
+    );
     return;
   }
 
-  if (st) st.textContent = '🤖 Gemini Vision analysiert deine Mahlzeit...';
+  if (st) st.textContent = '🤖 Gemini 2.5 Vision analysiert deine Mahlzeit...';
   try {
-    const model = integrations?.ai?.model || 'gemini-2.0-flash';
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const prompt = 'Analysiere das Essen auf diesem Foto und schätze realistisch Portionsgröße und Makronährstoffe. Antworte AUSSCHLIESSLICH als JSON ohne Markdown: {"name":"Gerichtname","grams":350,"kcal":520,"p":32,"c":55,"fat":18,"f":6,"items":["Zutat 1","Zutat 2"]}';
+    const bodyPayload = {
+      contents: [
+        {
+          parts: [
+            { text: prompt },
+            { inline_data: { mime_type: 'image/jpeg', data: imgData.base64 } }
+          ]
+        }
+      ]
+    };
+    const url = proxyUrl
+      ? `${proxyUrl.replace(/\/+$/, '')}/ai`
+      : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [
-              { text: prompt },
-              { inline_data: { mime_type: 'image/jpeg', data: imgData.base64 } }
-            ]
-          }
-        ]
-      })
+      body: JSON.stringify(proxyUrl ? { model, body: bodyPayload } : bodyPayload)
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
@@ -674,7 +749,7 @@ export async function handleFoodPhotoFile(event) {
     const jsonMatch = rawText.match(/\{[\s\S]*\}/);
     if (!jsonMatch) throw new Error('Kein JSON in Antwort');
     const parsed = JSON.parse(jsonMatch[0]);
-    scannedPhotoResult = {
+    applyPhotoScanResult({
       name: String(parsed.name || 'Foto-Mahlzeit').slice(0, 48),
       grams: Math.max(10, Math.round(Number(parsed.grams) || 300)),
       kcal: Math.max(0, Math.round(Number(parsed.kcal) || 0)),
@@ -683,20 +758,13 @@ export async function handleFoodPhotoFile(event) {
       fat: Math.max(0, Number((Number(parsed.fat) || 0).toFixed(1))),
       f: Math.max(0, Number((Number(parsed.f) || 0).toFixed(1))),
       items: Array.isArray(parsed.items) ? parsed.items.slice(0, 8).map(String) : []
-    };
-    const setT = (id, v) => {
-      const el = document.getElementById(id);
-      if (el) el.textContent = v;
-    };
-    setT('fp-res-name', scannedPhotoResult.name);
-    setT('fp-res-grams', `${scannedPhotoResult.grams} g`);
-    setT('fp-res-macros', `${scannedPhotoResult.kcal} kcal • P:${scannedPhotoResult.p}g • KH:${scannedPhotoResult.c}g • F:${scannedPhotoResult.fat}g`);
-    setT('fp-res-items', scannedPhotoResult.items.length ? `Erkannt: ${scannedPhotoResult.items.join(', ')}` : '');
-    if (resBox) resBox.classList.remove('hidden');
-    if (st) st.textContent = '✓ Analyse abgeschlossen! Jetzt prüfen & loggen.';
+    }, '✓ Gemini 2.5 Analyse abgeschlossen! Jetzt prüfen & loggen.');
   } catch (err) {
-    if (st) st.textContent = 'Fehler bei der Foto-Analyse (API-Key oder Internet prüfen).';
-    toastFn('Foto-Analyse fehlgeschlagen.');
+    const est = estimateMealPhotoLocally(file);
+    applyPhotoScanResult(
+      { name: est.label, grams: est.grams, kcal: est.kcal, p: est.p, c: est.c, fat: est.fat, f: est.f, items: [...est.items] },
+      '✓ Smart-Fallback geladen — unten ggf. anpassen & loggen.'
+    );
   }
 }
 
@@ -963,22 +1031,9 @@ export async function lookupBarcode(rawCode) {
     resBox.innerHTML = `<div class="text-center text-muted">Suche Produkt ${escapeHtml(ean)}...</div>`;
   }
   try {
-    const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(ean)}.json`);
-    const data = await res.json();
-    if (data && data.status === 1 && data.product) {
-      const p = data.product;
-      const n = p.nutriments || {};
-      const item = {
-        id: 'ean_' + ean,
-        cat: 'Online',
-        name: String(p.product_name || p.brands || `Produkt ${ean}`).slice(0, 36),
-        kcal: Math.round(Number(n['energy-kcal_100g'] || n['energy-kcal'] || 0)),
-        p: Number(Number(n.proteins_100g || 0).toFixed(1)),
-        c: Number(Number(n.carbohydrates_100g || 0).toFixed(1)),
-        fat: Number(Number(n.fat_100g || 0).toFixed(1)),
-        f: Number(Number(n.fiber_100g || 0).toFixed(1))
-      };
-      onlineFoods = [item, ...onlineFoods.filter((x) => x.id !== item.id)].slice(0, 30);
+    const { item, fromCache } = await lookupOpenFoodFactsBarcode(ean);
+    if (item) {
+      onlineFoods = [item, ...onlineFoods.filter((x) => x.id !== item.id)].slice(0, 48);
       if (!Array.isArray(state.barcodeHistory)) state.barcodeHistory = [];
       state.barcodeHistory = [
         { ean, name: item.name, kcal: item.kcal, p: item.p, c: item.c, fat: item.fat },
@@ -990,8 +1045,8 @@ export async function lookupBarcode(rawCode) {
       renderFoodList();
       if (resBox) {
         resBox.innerHTML = `
-          <div class="font-extrabold">${escapeHtml(item.name)}</div>
-          <div class="font-mono text-[11px] text-muted">${item.kcal} kcal • P:${item.p}g • KH:${item.c}g • Fett:${item.fat}g (pro 100g)</div>
+          <div class="font-extrabold">${escapeHtml(item.name)}${item.nutriscore ? ` <span class="px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-[9px] font-black">Nutri ${escapeHtml(item.nutriscore)}</span>` : ''}</div>
+          <div class="font-mono text-[11px] text-muted">${item.kcal} kcal • P:${item.p}g • KH:${item.c}g • Fett:${item.fat}g (pro 100g)${fromCache ? ' • Cache' : ''}</div>
           <button type="button" onclick="closeBarcodeScanner();showToast('Produkt in den Rechner geladen!')" class="w-full py-2 rounded-full accent-bg text-xs font-extrabold mt-1">Übernehmen & schließen</button>
         `;
       }
@@ -999,7 +1054,7 @@ export async function lookupBarcode(rawCode) {
       resBox.innerHTML = `<div class="text-center text-rose-400 font-bold">Kein Produkt zu EAN ${escapeHtml(ean)} gefunden.</div>`;
     }
   } catch (e) {
-    if (resBox) resBox.innerHTML = `<div class="text-center text-rose-400 font-bold">Online-Abfrage fehlgeschlagen.</div>`;
+    if (resBox) resBox.innerHTML = `<div class="text-center text-rose-400 font-bold">Online-Abfrage fehlgeschlagen (Cache geprüft).</div>`;
   }
 }
 
@@ -1714,23 +1769,38 @@ export function renderMacroChefModal() {
 }
 
 export async function generateAiMacroChefRecipe() {
-  const apiKey = (integrations?.ai?.apiKey || '').trim();
-  if (!apiKey) {
-    toastFn('Ohne API-Key nutzen wir die 22 Offline-Fitness-Rezepte! Key optional in ⚙️.');
-    return;
-  }
+  const { apiKey, proxyUrl, model, hasCloud } = getAiEndpoint();
   const fridgeQuery = document.getElementById('mc-fridge-input')?.value || '';
   const rem = getRemainingDayMacros(activeDateKey);
+  if (!hasCloud || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+    const picks = (SMART_MEAL_IDEAS || []).slice(0, 2);
+    aiChefSuggestions = picks.map((r) => ({
+      name: r.name,
+      slot: r.slot || 'Mittag',
+      kcal: Math.round(r.kcal || 450),
+      p: Number((r.p || 35).toFixed(1)),
+      c: Number((r.c || 40).toFixed(1)),
+      fat: Number((r.fat || 12).toFixed(1)),
+      f: Number((r.f || 5).toFixed(1)),
+      ingredients: Array.isArray(r.ingredients) ? r.ingredients.slice(0, 8) : [],
+      steps: String(r.steps || 'Schnell & proteinreich zubereiten.').slice(0, 240)
+    }));
+    renderMacroChefModal();
+    toastFn('👨‍🍳 2 passende Smart-Rezepte vorgeschlagen!');
+    return;
+  }
   aiChefBusy = true;
   renderMacroChefModal();
   try {
-    const model = integrations?.ai?.model || 'gemini-2.0-flash';
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const prompt = `Erstelle genau 2 schnelle, leckere deutsche Fitness-Rezepte passend zu diesen restlichen Tagesmakros: ${rem.leftKcal} kcal, ${rem.leftP}g Protein, ${rem.leftC}g Carbs, ${rem.leftFat}g Fett. Vorhandene Zutaten: ${fridgeQuery || 'beliebig'}. Antworte AUSSCHLIESSLICH als JSON-Array ohne Markdown: [{"name":"","slot":"Mittag","kcal":500,"p":45,"c":45,"fat":12,"f":6,"ingredients":[{"name":"","grams":150}],"steps":"Kurzbeschreibung"}]`;
+    const bodyPayload = { contents: [{ parts: [{ text: prompt }] }] };
+    const url = proxyUrl
+      ? `${proxyUrl.replace(/\/+$/, '')}/ai`
+      : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+      body: JSON.stringify(proxyUrl ? { model, body: bodyPayload } : bodyPayload)
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();

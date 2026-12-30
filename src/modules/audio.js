@@ -1250,3 +1250,7 @@ export function renderMusicStudioUI() {
   renderMp3List();
   renderMusicWidgets();
 }
+
+export function isApexAudioPlaying() {
+  return Boolean(playbackState?.playing);
+}

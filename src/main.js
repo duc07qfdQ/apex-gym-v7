@@ -1,8 +1,8 @@
 import './styles/main.css';
-import { Apple, Dumbbell, Home, Moon, Music, Settings, Users, createIcons } from 'lucide';
+import { Activity, Apple, Dumbbell, Home, Moon, Music, Settings, Sparkles, Users, createIcons } from 'lucide';
 import { registerSW } from 'virtual:pwa-register';
 
-const APP_ICONS = { Apple, Dumbbell, Home, Moon, Music, Settings, Users };
+const APP_ICONS = { Activity, Apple, Dumbbell, Home, Moon, Music, Settings, Sparkles, Users };
 
 import {
   ensureDayLog,
@@ -31,6 +31,8 @@ import {
   addExToDraft,
   addExerciseToActiveSession,
   addExerciseToActiveSessionByIdx,
+  addFocusSet,
+  addNwBuilderSet,
   addPresetPlan,
   addSetToActiveEx,
   adjustFocusRestTarget,
@@ -41,6 +43,7 @@ import {
   applyProgressionToActiveEx,
   calc1RM,
   calcBodyFat,
+  closeExerciseInfoModal,
   closeFocusMode,
   closeMobilityFlow,
   closeNewWorkoutModal,
@@ -52,25 +55,31 @@ import {
   createDeloadWorkoutPlan,
   cycleActiveSetRPE,
   cycleActiveSetType,
+  cycleEx3DSpeed,
   cycleExerciseMode,
   cycleExerciseRest,
   cycleFocusRestPreset,
   cycleFocusSetRPE,
   cycleFocusSetType,
   cycleTempoPreset,
+  deleteFocusSet,
   deleteTemplateByIdx,
+  filterExerciseLibrary,
   finishActiveWorkout,
   generateWarmupSets,
   getActiveSessionMeta,
   importSharedPlanFromInput,
   importSharedPlanFromUrl,
+  jumpFocusToSet,
   logWeightEntry,
   moveDraftEx,
   nextMobilityStep,
   openEditWorkoutModal,
   openExerciseInfoModal,
+  openExerciseLibraryModal,
   openFocusMode,
   openJointGuardModal,
+  openLockScreenPreview,
   openMobilityFlow,
   openNewWorkoutModal,
   openPlanImportModal,
@@ -79,6 +88,7 @@ import {
   openPlateModalFromFocus,
   openTemplatesModal,
   removeDraftEx,
+  removeNwBuilderSet,
   removeSetFromActiveEx,
   renderActiveExSuggestions,
   renderBodyHistoryChart,
@@ -97,9 +107,12 @@ import {
   selectNwSuggestionByIdx,
   selectProgressExercise,
   setBodyHistoryMetric,
+  setEx3DView,
   setHistoryFilter,
   setHistorySearch,
+  setNwCategoryFilter,
   setNwWeight,
+  skipFocusSet,
   startMesocycle,
   startWorkout,
   startWorkoutByIdx,
@@ -115,13 +128,18 @@ import {
   toggleActiveSet,
   toggleActiveSuperset,
   toggleDraftSuperset,
+  toggleEx3DPlay,
   toggleFocusCustomizePopup,
+  toggleFocusLockScreenWidget,
   toggleFocusModule,
   toggleHistoryItem,
+  toggleNwExtraWeight,
+  toggleSkipActiveSet,
   toggleTempoCoach,
   toggleVoiceWorkoutLogger,
   updateActiveSetVal,
-  updateExerciseNote
+  updateExerciseNote,
+  updateNwBuilderSet
 } from './modules/training.js';
 import { getStorageVaultStats, restoreStateFromVault } from './utils/storageVault.js';
 import {
@@ -292,6 +310,17 @@ let globalTimerEndAt = null;
 let globalTimerInt = null;
 
 // Lazy-loaded heavy modules (Three.js + GLB & IRON RUSH)
+let legalModPromise = null;
+function getLegalMod() {
+  if (!legalModPromise) {
+    legalModPromise = import('./modules/legalPrivacy.js').then((mod) => {
+      mod.configureLegalPrivacy({ showToast, exportBackup });
+      return mod;
+    });
+  }
+  return legalModPromise;
+}
+
 let heatmapModPromise = null;
 let heatmapModCache = null;
 function getHeatmapMod() {
@@ -299,7 +328,7 @@ function getHeatmapMod() {
     heatmapModPromise = import('./modules/heatmap3d.js').then((mod) => {
       heatmapModCache = mod;
       mod.configureHeatmap({
-        isTrainingTab: () => currentTab === 'training' && currentTrainingSubTab === 'analytics',
+        isTrainingTab: () => currentTab === 'analytics',
         showToast
       });
       return mod;
@@ -569,9 +598,42 @@ async function handleCloudMagicLink() {
   await signInWithMagicLink(email);
 }
 
+let currentExtrasSubTab = 'audio';
+
+function switchExtrasSubTab(sub = 'audio') {
+  currentExtrasSubTab = ['audio', 'social', 'arcade'].includes(sub) ? sub : 'audio';
+  ['audio', 'social', 'arcade'].forEach((k) => {
+    document.getElementById(`extras-sub-${k}`)?.classList.toggle('hidden', k !== currentExtrasSubTab);
+    const btn = document.getElementById(`extras-btn-${k}`);
+    if (btn) {
+      btn.className = k === currentExtrasSubTab
+        ? 'py-1.5 rounded-full text-[11px] font-extrabold accent-bg transition'
+        : 'py-1.5 rounded-full text-[11px] font-extrabold text-muted transition';
+    }
+  });
+  if (currentExtrasSubTab === 'social') {
+    getSocialMod().then((s) => {
+      s.initBuddySwipeGestures();
+      s.renderSocialAll();
+      s.refreshCloudSocial();
+    });
+  } else if (currentExtrasSubTab === 'audio') {
+    getAudioMod().then((a) => a.renderMusicStudioUI());
+  } else if (currentExtrasSubTab === 'arcade') {
+    const hsEl = document.getElementById('extras-arcade-best');
+    if (hsEl) hsEl.textContent = String(state.arcadeBest || 0);
+    const shEl = document.getElementById('extras-arcade-shakes');
+    if (shEl) shEl.textContent = String(state.arcadeShakes || 0);
+  }
+}
+
 function switchTrainingSubTab(sub = 'workouts') {
-  currentTrainingSubTab = ['workouts', 'analytics', 'body'].includes(sub) ? sub : 'workouts';
-  ['workouts', 'analytics', 'body'].forEach((k) => {
+  if (sub === 'analytics') {
+    switchTab('analytics');
+    return;
+  }
+  currentTrainingSubTab = ['workouts', 'body'].includes(sub) ? sub : 'workouts';
+  ['workouts', 'body'].forEach((k) => {
     document.getElementById(`train-sub-${k}`)?.classList.toggle('hidden', k !== currentTrainingSubTab);
     const btn = document.getElementById(`tsub-btn-${k}`);
     if (btn) {
@@ -580,31 +642,23 @@ function switchTrainingSubTab(sub = 'workouts') {
         : 'py-1.5 rounded-full text-muted';
     }
   });
-  if (currentTab === 'training' && currentTrainingSubTab === 'analytics') {
-    renderTrainingAnalytics();
+  heatmapModCache?.stopHeatmap3DLoop?.();
+  if (currentTrainingSubTab === 'body') {
     renderWeightChart();
-    renderExerciseProgress();
-    setTimeout(async () => {
-      const hm = await getHeatmapMod();
-      hm.initHeatmap3D();
-      hm.renderHeatmap();
-      hm.resizeHeatmap3D();
-      hm.startHeatmap3DLoop();
-    }, 30);
-    getWrappedMod().then((w) => w.renderProExerciseChart());
-  } else {
-    heatmapModCache?.stopHeatmap3DLoop?.();
-    if (currentTrainingSubTab === 'body') {
-      renderWeightChart();
-      renderBodyHistoryChart();
-      calc1RM();
-      getWrappedMod().then((w) => w.renderBodyAnalyticsCards());
-      getHealthMod().then((h) => h.renderBodyHealthCard());
-    }
+    renderBodyHistoryChart();
+    calc1RM();
+    getWrappedMod().then((w) => w.renderBodyAnalyticsCards());
+    getHealthMod().then((h) => h.renderBodyHealthCard());
   }
 }
 
 function switchTab(tab) {
+  // Rückwärtskompatibilität für direkte Sprünge auf Musik/Buddies/Arcade
+  let targetExtrasSub = null;
+  if (tab === 'social' || tab === 'audio' || tab === 'arcade') {
+    targetExtrasSub = tab;
+    tab = 'extras';
+  }
   currentTab = tab;
   document.querySelectorAll('.tab-content').forEach((el) => el.classList.add('hidden'));
   document.getElementById(`tab-${tab}`)?.classList.remove('hidden');
@@ -619,12 +673,23 @@ function switchTab(tab) {
   }
   updateActiveWorkoutBanner();
   if (tab === 'training') {
+    heatmapModCache?.stopHeatmap3DLoop?.();
     renderWeightChart();
     renderBodyHistoryChart();
-    renderTrainingAnalytics();
-    renderExerciseProgress();
     renderWorkoutHistory();
     switchTrainingSubTab(getActiveSessionMeta() ? 'workouts' : currentTrainingSubTab);
+  } else if (tab === 'analytics') {
+    renderTrainingAnalytics();
+    renderWeightChart();
+    renderExerciseProgress();
+    setTimeout(async () => {
+      const hm = await getHeatmapMod();
+      hm.initHeatmap3D();
+      hm.renderHeatmap();
+      hm.resizeHeatmap3D();
+      hm.startHeatmap3DLoop();
+    }, 30);
+    getWrappedMod().then((w) => w.renderProExerciseChart());
   } else {
     heatmapModCache?.stopHeatmap3DLoop?.();
   }
@@ -632,15 +697,8 @@ function switchTab(tab) {
     getNutritionMod().then((n) => n.renderNutritionTabAll());
     getMicrosMod().then((m) => m.renderMicrosCard());
   }
-  if (tab === 'social') {
-    getSocialMod().then((s) => {
-      s.initBuddySwipeGestures();
-      s.renderSocialAll();
-      s.refreshCloudSocial();
-    });
-  }
-  if (tab === 'audio') {
-    getAudioMod().then((a) => a.renderMusicStudioUI());
+  if (tab === 'extras') {
+    switchExtrasSubTab(targetExtrasSub || currentExtrasSubTab);
   }
 }
 
@@ -1055,11 +1113,11 @@ function handleSaveAiConfig() {
   saveIntegrations({
     ai: {
       apiKey: String(document.getElementById('ai-api-key')?.value || '').trim(),
-      model: String(document.getElementById('ai-model')?.value || 'gemini-2.0-flash').trim()
+      model: String(document.getElementById('ai-model')?.value || 'gemini-2.5-flash').trim()
     }
   });
   coachModCache?.updateCoachModeBadge?.();
-  showToast('KI-Coach-Konfiguration gespeichert.');
+  showToast('KI-Konfiguration gespeichert (Gemini 2.5).');
 }
 
 function renderCloudStatusUI(info) {
@@ -1185,6 +1243,31 @@ Object.assign(window, {
   resetHeatmap: () => getHeatmapMod().then((h) => h.resetHeatmap()),
   // Training & Sub-Tabs & Plan Sharing
   switchTrainingSubTab,
+  switchExtrasSubTab,
+  setNwCategoryFilter,
+  addNwBuilderSet,
+  removeNwBuilderSet,
+  updateNwBuilderSet,
+  toggleNwExtraWeight,
+  openExerciseLibraryModal,
+  filterExerciseLibrary,
+  closeExerciseInfoModal,
+  setEx3DView,
+  toggleEx3DPlay,
+  cycleEx3DSpeed,
+  jumpFocusToSet,
+  addFocusSet,
+  skipFocusSet,
+  deleteFocusSet,
+  toggleSkipActiveSet,
+  toggleFocusLockScreenWidget,
+  openLockScreenPreview,
+  openLegalModal: (t) => getLegalMod().then((m) => m.openLegalModal(t)),
+  switchLegalTab: (t) => getLegalMod().then((m) => m.switchLegalTab(t)),
+  clearAppCacheOnly: () => getLegalMod().then((m) => m.clearAppCacheOnly()),
+  deleteAllUserDataGdpr: () => getLegalMod().then((m) => m.deleteAllUserDataGdpr()),
+  exportBackupAndShow: () => getLegalMod().then((m) => m.exportBackupAndShow()),
+  estimateMealQuickPick: (id) => getNutritionMod().then((n) => n.estimateMealQuickPick(id)),
   createDeloadWorkoutPlan,
   toggleVoiceWorkoutLogger,
   submitManualVoiceCommand,
@@ -1493,7 +1576,8 @@ function boot() {
     onRestCueDuck: (ms) => audioModCache?.duckMusicForRestCue?.(ms),
     onFocusModeOpen: (isOpen = true) => getAudioMod().then((a) => a.setFocusModeOpen(isOpen)),
     onWorkoutSetBroadcast: (ev) => liveHubModCache?.broadcastLiveWorkoutEvent?.(ev),
-    onProChartRender: (ex) => getWrappedMod().then((w) => w.renderProExerciseChart(ex))
+    onProChartRender: (ex) => getWrappedMod().then((w) => w.renderProExerciseChart(ex)),
+    isApexAudioPlaying: () => Boolean(audioModCache?.isApexAudioPlaying?.())
   });
   configureEngagement({
     showToast,
@@ -1516,6 +1600,10 @@ function boot() {
   }
   if (typeof window !== 'undefined' && window.location?.search?.includes('live=')) {
     getLiveHubMod().then((l) => l.prefillLiveInviteFromUrl());
+  }
+  if (typeof window !== 'undefined' && window.location?.search?.includes('legal=')) {
+    const leg = new URLSearchParams(window.location.search).get('legal');
+    getLegalMod().then((m) => m.openLegalModal(leg === 'privacy' ? 'privacy' : 'impressum'));
   }
   onStateChange(() => renderAll());
 
