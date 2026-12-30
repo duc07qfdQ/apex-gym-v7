@@ -1,15 +1,290 @@
 /**
- * APEX GYM — 3D Anatomische Übungs-Demo-Engine (Écorché-Grafikniveau wie 3D-Heatmap)
- * - Nutzt dieselben 512×512 Muskelfaser-Bump/Roughness-Texturen & Muskelbauch-Geometrien aus anatomyMesh.js
- * - Silber-graue Faszien/Muskeln + dynamisch glühende Primär- (Rot-Orange) & Sekundärmuskeln (Amber)
- * - Matte Stahlgeräte & karmesinrote Lederpolster (Preacher-Curl, Bank, Kabelturm, Ergometer, Ruderer etc.)
- * - 360° Touch/Mouse Orbit, Kamera-Presets, Play/Pause, Tempo (0.5x/1x/1.5x) & Phasen-HUD
+ * APEX GYM v17 — Studio-Grade 3D Exercise Demo Engine (Hevy / McFIT Level)
+ * - Echte 177-Muskel BodyParts3D-Anatomie (`public/models/muscles.glb`) als 17-Knochen GPU THREE.SkinnedMesh
+ * - Semantisch-räumliche Hermite-Skin-Weights (saubere Gelenke ohne Ballons/Abrisse)
+ * - RoomEnvironment PBR Studio-Reflections, gebürsteter Stahl, Chrom, rotes Leder, bewegliche Hantelstapel
+ * - Dynamisches Live-Kabel & Langhantel-Tracking direkt an den echten Hand-Bones (wristL / wristR)
+ * - Exaktes Box3 Auto-Framing über beide Extremphasen (garantiert Kopf bis Füße vollständig sichtbar!)
  * Lazy-loaded Modul (0 Bytes im Haupt-Bundle!).
  */
 import * as THREE from 'three';
-import { createAnatomicalMuscleGeo, createHighDefFiberTextures, createLoftedBodyPart } from './anatomyMesh.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { TENDON_IDS, fetchAnatomyGlbBuffer, mapMeshNameToMuscleGroup } from './anatomyGlb.js';
+import { createHighDefFiberTextures } from './anatomyMesh.js';
 
 let viewerState = null;
+let cachedRigTemplate = null; // Gecachte bind-pose Geometrie-Buckets (schneller Übungswechsel!)
+let cachedMountSeq = 0;
+
+// Exakte 17-Bone Gelenk-Landmarks passend zu muscles.glb (targetH = 1.78m, Füße auf y = 0.000)
+const BONE_DEF = [
+  { name: 'pelvis',    parent: -1, pos: [0,      0.940, -0.025] }, // 0
+  { name: 'spine',     parent:  0, pos: [0,      0.130,  0.000] }, // 1 -> world (0, 1.070, -0.025)
+  { name: 'chest',     parent:  1, pos: [0,      0.220,  0.000] }, // 2 -> world (0, 1.290, -0.025)
+  { name: 'neck',      parent:  2, pos: [0,      0.210,  0.003] }, // 3 -> world (0, 1.500, -0.022)
+  { name: 'head',      parent:  3, pos: [0,      0.110,  0.012] }, // 4 -> world (0, 1.610, -0.010)
+  { name: 'shoulderL', parent:  2, pos: [-0.195, 0.140, -0.017] }, // 5 -> world (-0.195, 1.430, -0.042)
+  { name: 'elbowL',    parent:  5, pos: [-0.043,-0.295,  0.010] }, // 6 -> world (-0.238, 1.135, -0.032)
+  { name: 'wristL',    parent:  6, pos: [-0.057,-0.250,  0.040] }, // 7 -> world (-0.295, 0.885,  0.008)
+  { name: 'shoulderR', parent:  2, pos: [ 0.195, 0.140, -0.017] }, // 8 -> world (+0.195, 1.430, -0.042)
+  { name: 'elbowR',    parent:  8, pos: [ 0.043,-0.295,  0.010] }, // 9 -> world (+0.238, 1.135, -0.032)
+  { name: 'wristR',    parent:  9, pos: [ 0.057,-0.250,  0.040] }, // 10 -> world (+0.295, 0.885, 0.008)
+  { name: 'hipL',      parent:  0, pos: [-0.095,-0.025,  0.000] }, // 11 -> world (-0.095, 0.915, -0.025)
+  { name: 'kneeL',     parent: 11, pos: [ 0,    -0.435,  0.013] }, // 12 -> world (-0.095, 0.480, -0.012)
+  { name: 'ankleL',    parent: 12, pos: [ 0,    -0.398, -0.040] }, // 13 -> world (-0.095, 0.082, -0.052)
+  { name: 'hipR',      parent:  0, pos: [ 0.095,-0.025,  0.000] }, // 14 -> world (+0.095, 0.915, -0.025)
+  { name: 'kneeR',     parent: 14, pos: [ 0,    -0.435,  0.013] }, // 15 -> world (+0.095, 0.480, -0.012)
+  { name: 'ankleR',    parent: 15, pos: [ 0,    -0.398, -0.040] }  // 16 -> world (+0.095, 0.082, -0.052)
+];
+
+const BONE_IDX = Object.fromEntries(BONE_DEF.map((b, i) => [b.name, i]));
+
+function smoothstep(edge0, edge1, x) {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+function normalizeWeights(pairs) {
+  const merged = new Map();
+  for (const [idx, w] of pairs) {
+    if (w > 0.0005) merged.set(idx, (merged.get(idx) || 0) + w);
+  }
+  const top = [...merged.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4);
+  const sum = top.reduce((s, [, w]) => s + w, 0) || 1;
+  const si = [0, 0, 0, 0];
+  const sw = [0, 0, 0, 0];
+  top.forEach(([idx, w], i) => { si[i] = idx; sw[i] = w / sum; });
+  return { si, sw };
+}
+
+const HEAD_NECK_RE = /frontalis|occipital|epicran|temporo|orbicul|corrug|procer|nasal|depressor|levator-lab|zygomat|risor|buccin|mental|masseter|pteryg|platysma|digastr|stylohy|mylohy|geniohy|sternohy|omohy|sternothy|thyrohy|scalen|longus-c|rectus-cap|obliquus-cap|splenius-cap/;
+const HAND_RE = /-hand$|palmar-inteross|pollicis-brevis|abductor-digiti-minimi-hand|opponens/;
+const FOREARM_RE = /brachiorad|pronator|flexor-carpi|palmaris-long|flexor-digitorum-(superf|profund)|flexor-pollicis|supinator|extensor-carpi|extensor-digitorum$|extensor-digiti-minimi$|abductor-pollicis-long|extensor-pollicis|extensor-indicis/;
+const UPPER_ARM_RE = /biceps-brachii|triceps-brachii|brachialis|coracobrach|anconeus/;
+const FOOT_RE = /-foot$|calcaneal|extensor-hallucis-brevis|flexor-digitorum-brevis|abductor-hallucis|quadratus-plantae/;
+const SHIN_RE = /gastrocnem|soleus|plantaris|tibialis|fibular|extensor-digitorum-long|extensor-hallucis-long|popliteus|flexor-digitorum-long|flexor-hallucis-long/;
+const THIGH_RE = /rectus-femoris|vastus|biceps-femoris|semitend|semimemb|sartorius|pectineus|adductor|gracilis/;
+const GLUTE_RE = /gluteus|piriform|gemell|obturator|quadratus-femoris|tensor-fasc/;
+
+function computeVertexSkinning(rawId, x, y) {
+  const id = String(rawId || '').toLowerCase();
+  const isLeft = x < 0;
+
+  if (HEAD_NECK_RE.test(id)) {
+    const t = smoothstep(1.46, 1.58, y);
+    return normalizeWeights([[BONE_IDX.neck, 1 - t], [BONE_IDX.head, t]]);
+  }
+  if (id === 'sternocleidomastoid' || id === 'splenius-cervicis' || id === 'levator-scapulae') {
+    const t = smoothstep(1.43, 1.56, y);
+    return normalizeWeights([[BONE_IDX.chest, (1 - t) * 0.6], [BONE_IDX.neck, 0.4 + 0.35 * t], [BONE_IDX.head, 0.25 * t]]);
+  }
+  if (HAND_RE.test(id) || (Math.abs(x) > 0.255 && y < 0.935)) {
+    return normalizeWeights([[isLeft ? BONE_IDX.wristL : BONE_IDX.wristR, 1]]);
+  }
+  if (FOREARM_RE.test(id)) {
+    const eB = isLeft ? BONE_IDX.elbowL : BONE_IDX.elbowR;
+    const wB = isLeft ? BONE_IDX.wristL : BONE_IDX.wristR;
+    const t = smoothstep(1.16, 0.90, y);
+    return normalizeWeights([[eB, 1 - t * 0.85], [wB, t * 0.85]]);
+  }
+  if (UPPER_ARM_RE.test(id)) {
+    const sB = isLeft ? BONE_IDX.shoulderL : BONE_IDX.shoulderR;
+    const eB = isLeft ? BONE_IDX.elbowL : BONE_IDX.elbowR;
+    const t = smoothstep(1.22, 1.09, y);
+    return normalizeWeights([[sB, 1 - t * 0.72], [eB, t * 0.72]]);
+  }
+  if (id === 'deltoid') {
+    const sB = isLeft ? BONE_IDX.shoulderL : BONE_IDX.shoulderR;
+    const med = smoothstep(0.195, 0.14, Math.abs(x));
+    return normalizeWeights([[sB, 1 - med * 0.35], [BONE_IDX.chest, med * 0.35]]);
+  }
+  if (id === 'pectoralis-major' || id === 'pectoralis-minor') {
+    const sB = isLeft ? BONE_IDX.shoulderL : BONE_IDX.shoulderR;
+    const lat = smoothstep(0.145, 0.205, Math.abs(x));
+    return normalizeWeights([[BONE_IDX.chest, 1 - lat * 0.5], [sB, lat * 0.5]]);
+  }
+  if (FOOT_RE.test(id)) {
+    return normalizeWeights([[isLeft ? BONE_IDX.ankleL : BONE_IDX.ankleR, 1]]);
+  }
+  if (SHIN_RE.test(id)) {
+    const kB = isLeft ? BONE_IDX.kneeL : BONE_IDX.kneeR;
+    const aB = isLeft ? BONE_IDX.ankleL : BONE_IDX.ankleR;
+    const t = smoothstep(0.24, 0.08, y);
+    return normalizeWeights([[kB, 1 - t * 0.78], [aB, t * 0.78]]);
+  }
+  if (THIGH_RE.test(id)) {
+    const hB = isLeft ? BONE_IDX.hipL : BONE_IDX.hipR;
+    const kB = isLeft ? BONE_IDX.kneeL : BONE_IDX.kneeR;
+    const t = smoothstep(0.56, 0.40, y);
+    return normalizeWeights([[hB, 1 - t * 0.7], [kB, t * 0.7]]);
+  }
+  if (GLUTE_RE.test(id)) {
+    const hB = isLeft ? BONE_IDX.hipL : BONE_IDX.hipR;
+    const t = smoothstep(0.96, 0.76, y);
+    return normalizeWeights([[BONE_IDX.pelvis, 1 - t * 0.65], [hB, t * 0.65]]);
+  }
+  if (id === 'trapezius') {
+    const up = smoothstep(1.42, 1.56, y);
+    return normalizeWeights([[BONE_IDX.chest, 1 - up * 0.5], [BONE_IDX.neck, up * 0.5]]);
+  }
+  if (id === 'iliacus' || id === 'psoas-major') {
+    const hB = isLeft ? BONE_IDX.hipL : BONE_IDX.hipR;
+    const low = smoothstep(1.02, 0.88, y);
+    return normalizeWeights([[BONE_IDX.spine, 1 - low * 0.6], [hB, low * 0.6]]);
+  }
+  if (y < 0.99) {
+    const t = smoothstep(0.90, 1.03, y);
+    return normalizeWeights([[BONE_IDX.pelvis, 1 - t], [BONE_IDX.spine, t]]);
+  }
+  if (y < 1.24) {
+    const t = smoothstep(1.04, 1.24, y);
+    return normalizeWeights([[BONE_IDX.spine, 1 - t], [BONE_IDX.chest, t]]);
+  }
+  if (y > 1.49) {
+    const t = smoothstep(1.49, 1.60, y);
+    return normalizeWeights([[BONE_IDX.neck, 1 - t], [BONE_IDX.head, t]]);
+  }
+  if (Math.abs(x) > 0.215 && y >= 0.82 && y <= 1.46) {
+    const sB = isLeft ? BONE_IDX.shoulderL : BONE_IDX.shoulderR;
+    const eB = isLeft ? BONE_IDX.elbowL : BONE_IDX.elbowR;
+    const t = smoothstep(1.22, 1.06, y);
+    return normalizeWeights([[sB, 1 - t], [eB, t]]);
+  }
+  return normalizeWeights([[BONE_IDX.chest, 1]]);
+}
+
+function makeSolidInternalCoreParts() {
+  const parts = [];
+  const pushPart = (geo, rawId) => {
+    const g = geo.index ? geo.toNonIndexed() : geo.clone();
+    g.computeVertexNormals();
+    const pos = g.attributes.position;
+    const n = pos.count;
+    const si = new Uint16Array(n * 4);
+    const sw = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) {
+      const skin = computeVertexSkinning(rawId, pos.getX(i), pos.getY(i));
+      si[i * 4] = skin.si[0]; si[i * 4 + 1] = skin.si[1]; si[i * 4 + 2] = skin.si[2]; si[i * 4 + 3] = skin.si[3];
+      sw[i * 4] = skin.sw[0]; sw[i * 4 + 1] = skin.sw[1]; sw[i * 4 + 2] = skin.sw[2]; sw[i * 4 + 3] = skin.sw[3];
+    }
+    g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
+    g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+    Object.keys(g.attributes).forEach((k) => {
+      if (!['position', 'normal', 'skinIndex', 'skinWeight'].includes(k)) g.deleteAttribute(k);
+    });
+    parts.push(g);
+  };
+  const skull = new THREE.SphereGeometry(0.088, 16, 14);
+  skull.scale(0.84, 1.05, 0.94);
+  skull.translate(0, 1.66, -0.004);
+  pushPart(skull, 'frontalis');
+
+  const neck = new THREE.CylinderGeometry(0.046, 0.055, 0.16, 12);
+  neck.translate(0, 1.50, -0.014);
+  pushPart(neck, 'sternocleidomastoid');
+
+  const chest = new THREE.CylinderGeometry(0.115, 0.095, 0.34, 14);
+  chest.scale(1.0, 1.0, 0.56);
+  chest.translate(0, 1.24, -0.012);
+  pushPart(chest, 'rectus-abdominis');
+
+  const pelvis = new THREE.SphereGeometry(0.098, 12, 10);
+  pelvis.scale(1.08, 0.72, 0.62);
+  pelvis.translate(0, 0.94, -0.018);
+  pushPart(pelvis, 'gluteus-maximus');
+  return parts;
+}
+
+async function prepareRigTemplate() {
+  if (cachedRigTemplate) return cachedRigTemplate;
+  const rawBuffer = await fetchAnatomyGlbBuffer('./models/muscles.glb');
+  const parseCopy = rawBuffer.slice(0);
+  const loader = new GLTFLoader();
+  await MeshoptDecoder.ready;
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  const gltf = await loader.parseAsync(parseCopy, '');
+
+  const modelRoot = gltf.scene || gltf.scenes?.[0];
+  if (!modelRoot) throw new Error('GLB enthält keine Szene.');
+
+  modelRoot.updateMatrixWorld(true);
+  const rawBox = new THREE.Box3().setFromObject(modelRoot);
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  rawBox.getSize(size);
+  rawBox.getCenter(center);
+
+  const targetH = 1.78;
+  const scale = size.y > 0.0001 ? targetH / size.y : 1;
+  modelRoot.scale.setScalar(scale);
+  modelRoot.position.set(-center.x * scale, -rawBox.min.y * scale, -center.z * scale);
+  modelRoot.updateMatrixWorld(true);
+
+  const bucketArrays = new Map();
+  const addToBucket = (bucketKey, geo) => {
+    if (!bucketArrays.has(bucketKey)) bucketArrays.set(bucketKey, []);
+    bucketArrays.get(bucketKey).push(geo);
+  };
+
+  const tmpV = new THREE.Vector3();
+  modelRoot.traverse((obj) => {
+    if (!obj.isMesh || !obj.geometry?.attributes?.position) return;
+    const rawId = obj.userData?.structureId || obj.name || obj.parent?.name || '';
+    const normId = String(rawId).trim().toLowerCase();
+    const isTendon = TENDON_IDS.has(normId);
+    const mappedGroup = mapMeshNameToMuscleGroup(rawId);
+    const bucketKey = mappedGroup || (isTendon ? '__tendon__' : '__neutral__');
+
+    let srcGeo = obj.geometry.clone();
+    const posSrc = srcGeo.attributes.position;
+    const bakedPos = new Float32Array(posSrc.count * 3);
+    for (let i = 0; i < posSrc.count; i++) {
+      tmpV.set(posSrc.getX(i), posSrc.getY(i), posSrc.getZ(i)).applyMatrix4(obj.matrixWorld);
+      bakedPos[i * 3] = tmpV.x;
+      bakedPos[i * 3 + 1] = tmpV.y;
+      bakedPos[i * 3 + 2] = tmpV.z;
+    }
+    srcGeo.setAttribute('position', new THREE.BufferAttribute(bakedPos, 3));
+    if (srcGeo.attributes.normal) srcGeo.deleteAttribute('normal');
+    srcGeo.computeVertexNormals();
+    if (srcGeo.index) {
+      const nonIdx = srcGeo.toNonIndexed();
+      srcGeo.dispose();
+      srcGeo = nonIdx;
+    }
+    const pos = srcGeo.attributes.position;
+    const n = pos.count;
+    const si = new Uint16Array(n * 4);
+    const sw = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) {
+      const skin = computeVertexSkinning(normId, pos.getX(i), pos.getY(i));
+      si[i * 4] = skin.si[0]; si[i * 4 + 1] = skin.si[1]; si[i * 4 + 2] = skin.si[2]; si[i * 4 + 3] = skin.si[3];
+      sw[i * 4] = skin.sw[0]; sw[i * 4 + 1] = skin.sw[1]; sw[i * 4 + 2] = skin.sw[2]; sw[i * 4 + 3] = skin.sw[3];
+    }
+    srcGeo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
+    srcGeo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+    Object.keys(srcGeo.attributes).forEach((k) => {
+      if (!['position', 'normal', 'skinIndex', 'skinWeight'].includes(k)) srcGeo.deleteAttribute(k);
+    });
+    addToBucket(bucketKey, srcGeo);
+  });
+
+  for (const part of makeSolidInternalCoreParts()) {
+    addToBucket('__neutral__', part);
+  }
+
+  const buckets = [];
+  for (const [key, geos] of bucketArrays.entries()) {
+    const merged = mergeGeometries(geos, false);
+    geos.forEach((g) => g.dispose());
+    if (merged) buckets.push({ key, geometry: merged });
+  }
+  cachedRigTemplate = { buckets };
+  return cachedRigTemplate;
+}
 
 function buildActivationLookup(activation = {}) {
   const map = new Map();
@@ -19,1023 +294,715 @@ function buildActivationLookup(activation = {}) {
   return map;
 }
 
-function makeMuscleMat(muscleGroup, activationLookup, textures, dynamicMats) {
-  const info = activationLookup.get(muscleGroup);
-  let baseHex = 0x8d97a5; // silber-grauer Écorché-Look wie Referenzbild
-  let emissiveHex = 0x000000;
-  let roughness = 0.44;
-  let metalness = 0.16;
-  let baseEmissive = 0.0;
-  if (info?.tier === 'primary') {
-    baseHex = 0xec4114;
-    emissiveHex = 0xc82605;
-    roughness = 0.34;
-    metalness = 0.12;
-    baseEmissive = 0.34;
-  } else if (info?.tier === 'secondary') {
-    baseHex = 0xe88d24;
-    emissiveHex = 0xb5570a;
-    roughness = 0.4;
-    metalness = 0.12;
-    baseEmissive = 0.16;
-  } else if (info?.tier === 'stabilizer') {
-    baseHex = 0x6f7cd6;
-    emissiveHex = 0x3f4fb0;
-    roughness = 0.44;
-    metalness = 0.14;
-    baseEmissive = 0.08;
-  }
-  const mat = new THREE.MeshStandardMaterial({
-    color: baseHex,
-    emissive: emissiveHex,
-    emissiveIntensity: baseEmissive,
-    roughness,
-    metalness,
-    bumpMap: textures.bumpTex || null,
-    bumpScale: info ? 0.055 : 0.042,
-    roughnessMap: textures.roughTex || null
-  });
-  if (info) {
-    dynamicMats.push({ mat, tier: info.tier, baseEmissive });
-  }
-  return mat;
-}
-
-function buildArticulatedEcorcheRig(activation, textures) {
+function instantiateSkinnedAthlete(template, activation, textures) {
   const actMap = buildActivationLookup(activation);
+  const bones = BONE_DEF.map((def) => {
+    const b = new THREE.Bone();
+    b.name = def.name;
+    b.position.set(def.pos[0], def.pos[1], def.pos[2]);
+    return b;
+  });
+  BONE_DEF.forEach((def, i) => {
+    if (def.parent >= 0) bones[def.parent].add(bones[i]);
+  });
+
+  const rigRoot = new THREE.Group();
+  rigRoot.add(bones[0]);
+  rigRoot.updateMatrixWorld(true);
+  const skeleton = new THREE.Skeleton(bones);
+
   const dynamicMats = [];
-  const mm = (grp) => makeMuscleMat(grp, actMap, textures, dynamicMats);
+  const meshes = [];
+  for (const bucket of template.buckets) {
+    const info = actMap.get(bucket.key);
+    let color = 0x727c8c; // Kontrastreiches Graphit-Silber wie Referenzbild
+    let emissive = 0x000000;
+    let roughness = 0.44;
+    let metalness = 0.16;
+    let baseEmissive = 0;
 
-  const jointMat = new THREE.MeshStandardMaterial({
-    color: 0x6d7785,
-    roughness: 0.56,
-    metalness: 0.18
-  });
+    if (bucket.key === '__tendon__') {
+      color = 0xc5ceda; roughness = 0.36; metalness = 0.12;
+    } else if (bucket.key === '__neutral__') {
+      color = 0x677181; roughness = 0.50; metalness = 0.10;
+    } else if (info?.tier === 'primary') {
+      color = 0xe83b0e; emissive = 0xc01d03; roughness = 0.30; metalness = 0.12; baseEmissive = 0.32;
+    } else if (info?.tier === 'secondary') {
+      color = 0xe88b1c; emissive = 0xab4f08; roughness = 0.36; metalness = 0.12; baseEmissive = 0.15;
+    } else if (info?.tier === 'stabilizer') {
+      color = 0x5c6bc9; emissive = 0x3846a3; roughness = 0.42; metalness = 0.14; baseEmissive = 0.08;
+    }
 
-  const root = new THREE.Group();
-
-  // Becken / Pelvis (Zentrum)
-  const pelvis = new THREE.Group();
-  pelvis.position.set(0, 0.96, 0);
-  root.add(pelvis);
-
-  const pelvisCoreGeo = createLoftedBodyPart([
-    { y: -0.11, rx: 0.155, rz: 0.112 },
-    { y: -0.02, rx: 0.175, rz: 0.126 },
-    { y: 0.09, rx: 0.162, rz: 0.116 }
-  ], 24);
-  const pelvisCore = new THREE.Mesh(pelvisCoreGeo, jointMat);
-  pelvisCore.castShadow = true;
-  pelvis.add(pelvisCore);
-
-  // Glutes / Po links & rechts
-  [-1, 1].forEach((side) => {
-    const glute = new THREE.Mesh(
-      createAnatomicalMuscleGeo({ length: 0.22, width: 0.15, thickness: 0.11, archZ: -0.02, bellPos: 0.45, radialSegs: 16, heightSegs: 14 }),
-      mm('Glutes / Po')
-    );
-    glute.position.set(side * 0.088, -0.02, -0.092);
-    glute.rotation.x = 0.15;
-    glute.castShadow = true;
-    pelvis.add(glute);
-  });
-
-  // Torso (dreht um Hüfte)
-  const torso = new THREE.Group();
-  torso.position.set(0, 0.07, 0);
-  pelvis.add(torso);
-
-  const torsoCoreGeo = createLoftedBodyPart([
-    { y: 0.0, rx: 0.145, rz: 0.102 },
-    { y: 0.18, rx: 0.152, rz: 0.108 },
-    { y: 0.36, rx: 0.195, rz: 0.128 },
-    { y: 0.50, rx: 0.215, rz: 0.122 },
-    { y: 0.58, rx: 0.135, rz: 0.094 }
-  ], 26);
-  const torsoCore = new THREE.Mesh(torsoCoreGeo, jointMat);
-  torsoCore.castShadow = true;
-  torso.add(torsoCore);
-
-  // Brust (Pectoralis Major L/R)
-  [-1, 1].forEach((side) => {
-    const pec = new THREE.Mesh(
-      createAnatomicalMuscleGeo({ length: 0.18, width: 0.175, thickness: 0.082, archZ: 0.032, grooveDepth: 0.015, radialSegs: 18, heightSegs: 14 }),
-      mm('Brust')
-    );
-    pec.position.set(side * 0.105, 0.43, 0.088);
-    pec.rotation.z = side * -0.18;
-    pec.rotation.y = side * 0.22;
-    pec.castShadow = true;
-    torso.add(pec);
-  });
-
-  // Core / Bauch (Rectus Abdominis 6-Pack)
-  [0.09, 0.185, 0.28].forEach((yPos, idx) => {
-    [-1, 1].forEach((side) => {
-      const ab = new THREE.Mesh(
-        createAnatomicalMuscleGeo({ length: 0.09, width: 0.074 - idx * 0.002, thickness: 0.044, archZ: 0.014, radialSegs: 12, heightSegs: 8 }),
-        mm('Core / Bauch')
-      );
-      ab.position.set(side * 0.044, yPos, 0.098 + idx * 0.004);
-      ab.castShadow = true;
-      torso.add(ab);
+    const mat = new THREE.MeshStandardMaterial({
+      color,
+      emissive,
+      emissiveIntensity: baseEmissive,
+      roughness,
+      metalness,
+      bumpMap: bucket.key !== '__tendon__' ? (textures.bumpTex || null) : null,
+      bumpScale: info ? 0.014 : 0.008
     });
-  });
+    if (info) dynamicMats.push({ mat, tier: info.tier, baseEmissive });
 
-  // Obliques (seitliche Bauchmuskeln)
-  [-1, 1].forEach((side) => {
-    const obl = new THREE.Mesh(
-      createAnatomicalMuscleGeo({ length: 0.26, width: 0.095, thickness: 0.064, archX: side * 0.015, radialSegs: 14, heightSegs: 12 }),
-      mm('Obliques')
-    );
-    obl.position.set(side * 0.132, 0.20, 0.042);
-    obl.rotation.z = side * -0.08;
-    torso.add(obl);
-  });
-
-  // Lat / Rücken (V-Taper)
-  [-1, 1].forEach((side) => {
-    const lat = new THREE.Mesh(
-      createAnatomicalMuscleGeo({ length: 0.34, width: 0.145, thickness: 0.076, archX: side * 0.025, archZ: -0.018, taperStart: 0.12, taperEnd: 0.26, radialSegs: 16, heightSegs: 14 }),
-      mm('Lat / Rücken')
-    );
-    lat.position.set(side * 0.122, 0.33, -0.078);
-    lat.rotation.z = side * -0.22;
-    lat.castShadow = true;
-    torso.add(lat);
-  });
-
-  // Unterer Rücken (Erector Spinae)
-  [-1, 1].forEach((side) => {
-    const er = new THREE.Mesh(
-      createAnatomicalMuscleGeo({ length: 0.28, width: 0.074, thickness: 0.056, archZ: -0.012, radialSegs: 12, heightSegs: 12 }),
-      mm('Unterer Rücken')
-    );
-    er.position.set(side * 0.048, 0.17, -0.088);
-    torso.add(er);
-  });
-
-  // Trapez (oberer Rücken/Nacken)
-  [-1, 1].forEach((side) => {
-    const trap = new THREE.Mesh(
-      createAnatomicalMuscleGeo({ length: 0.24, width: 0.115, thickness: 0.068, archZ: -0.02, taperStart: 0.2, taperEnd: 0.15, radialSegs: 14, heightSegs: 12 }),
-      mm('Trapez')
-    );
-    trap.position.set(side * 0.078, 0.51, -0.055);
-    trap.rotation.z = side * 0.42;
-    torso.add(trap);
-  });
-
-  // Kopf & Hals
-  const headGroup = new THREE.Group();
-  headGroup.position.set(0, 0.58, 0);
-  torso.add(headGroup);
-
-  const neckGeo = createLoftedBodyPart([
-    { y: 0.0, rx: 0.066, rz: 0.068 },
-    { y: 0.08, rx: 0.058, rz: 0.062 },
-    { y: 0.13, rx: 0.062, rz: 0.066 }
-  ], 18);
-  headGroup.add(new THREE.Mesh(neckGeo, jointMat));
-
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.112, 24, 20), makeMuscleMat('__head__', actMap, textures, dynamicMats));
-  skull.scale.set(0.86, 1.12, 0.98);
-  skull.position.set(0, 0.23, 0.012);
-  skull.castShadow = true;
-  headGroup.add(skull);
-
-  const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.072, 16, 12), jointMat);
-  jaw.scale.set(0.9, 1.0, 1.08);
-  jaw.position.set(0, 0.155, 0.048);
-  headGroup.add(jaw);
-
-  // Hilfsfunktion: Arm aufbauen (Schulter -> Oberarm -> Unterarm -> Hand)
-  function buildArm(side) {
-    const shoulder = new THREE.Group();
-    shoulder.position.set(side * 0.245, 0.47, 0);
-    torso.add(shoulder);
-
-    // Deltoid (Vorne + Hinten Cap)
-    const deltFront = new THREE.Mesh(
-      createAnatomicalMuscleGeo({ length: 0.17, width: 0.115, thickness: 0.095, archX: side * 0.02, bellPos: 0.55, radialSegs: 16, heightSegs: 12 }),
-      mm('Vordere Schulter')
-    );
-    deltFront.position.set(side * 0.024, -0.025, 0.018);
-    deltFront.castShadow = true;
-    shoulder.add(deltFront);
-
-    const deltRear = new THREE.Mesh(
-      createAnatomicalMuscleGeo({ length: 0.15, width: 0.105, thickness: 0.082, archZ: -0.015, bellPos: 0.55, radialSegs: 14, heightSegs: 12 }),
-      mm('Hintere Schulter')
-    );
-    deltRear.position.set(side * 0.022, -0.028, -0.032);
-    shoulder.add(deltRear);
-
-    const upperBone = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.041, 0.28, 12), jointMat);
-    upperBone.position.set(0, -0.15, 0);
-    shoulder.add(upperBone);
-
-    const bicep = new THREE.Mesh(
-      createAnatomicalMuscleGeo({ length: 0.22, width: 0.086, thickness: 0.072, archZ: 0.018, bellPos: 0.48, radialSegs: 14, heightSegs: 12 }),
-      mm('Bizeps')
-    );
-    bicep.position.set(0, -0.155, 0.034);
-    bicep.castShadow = true;
-    shoulder.add(bicep);
-
-    const tricep = new THREE.Mesh(
-      createAnatomicalMuscleGeo({ length: 0.22, width: 0.088, thickness: 0.074, archZ: -0.018, bellPos: 0.58, radialSegs: 14, heightSegs: 12 }),
-      mm('Trizeps')
-    );
-    tricep.position.set(0, -0.145, -0.034);
-    tricep.castShadow = true;
-    shoulder.add(tricep);
-
-    // Ellbogen / Unterarm
-    const elbow = new THREE.Group();
-    elbow.position.set(0, -0.295, 0);
-    shoulder.add(elbow);
-
-    const elbowCap = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 10), jointMat);
-    elbow.add(elbowCap);
-
-    const forearm = new THREE.Mesh(
-      createAnatomicalMuscleGeo({ length: 0.27, width: 0.082, thickness: 0.072, taperStart: 0.46, taperEnd: 0.9, bellPos: 0.68, radialSegs: 14, heightSegs: 12 }),
-      mm('Unterarme')
-    );
-    forearm.position.set(0, -0.135, 0);
-    forearm.castShadow = true;
-    elbow.add(forearm);
-
-    const hand = new THREE.Group();
-    hand.position.set(0, -0.285, 0);
-    elbow.add(hand);
-    const fist = new THREE.Mesh(new THREE.SphereGeometry(0.043, 12, 10), jointMat);
-    fist.scale.set(0.85, 1.05, 1.15);
-    hand.add(fist);
-
-    return { shoulder, elbow, hand };
+    const sm = new THREE.SkinnedMesh(bucket.geometry, mat);
+    sm.castShadow = true;
+    sm.receiveShadow = true;
+    sm.frustumCulled = false;
+    sm.bind(skeleton);
+    rigRoot.add(sm);
+    meshes.push(sm);
   }
 
-  // Hilfsfunktion: Bein aufbauen (Hüfte -> Oberschenkel -> Knie/Unterschenkel -> Fuß)
-  function buildLeg(side) {
-    const hip = new THREE.Group();
-    hip.position.set(side * 0.105, -0.04, 0);
-    pelvis.add(hip);
-
-    const thighCore = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.058, 0.42, 14), jointMat);
-    thighCore.position.set(0, -0.22, 0);
-    hip.add(thighCore);
-
-    // Quadrizeps (vorn + außen)
-    const quad = new THREE.Mesh(
-      createAnatomicalMuscleGeo({ length: 0.36, width: 0.14, thickness: 0.11, archZ: 0.025, grooveDepth: 0.012, bellPos: 0.56, radialSegs: 16, heightSegs: 14 }),
-      mm('Quadrizeps')
-    );
-    quad.position.set(side * 0.008, -0.21, 0.036);
-    quad.castShadow = true;
-    hip.add(quad);
-
-    // Hamstrings (hinten)
-    const ham = new THREE.Mesh(
-      createAnatomicalMuscleGeo({ length: 0.34, width: 0.125, thickness: 0.095, archZ: -0.02, bellPos: 0.52, radialSegs: 14, heightSegs: 12 }),
-      mm('Hamstrings')
-    );
-    ham.position.set(0, -0.21, -0.044);
-    ham.castShadow = true;
-    hip.add(ham);
-
-    const knee = new THREE.Group();
-    knee.position.set(0, -0.44, 0);
-    hip.add(knee);
-
-    const kneeCap = new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 10), jointMat);
-    knee.add(kneeCap);
-
-    const shinCore = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.036, 0.40, 12), jointMat);
-    shinCore.position.set(0, -0.21, 0);
-    knee.add(shinCore);
-
-    // Waden (Gastrocnemius + Soleus)
-    const calf = new THREE.Mesh(
-      createAnatomicalMuscleGeo({ length: 0.28, width: 0.105, thickness: 0.098, archZ: -0.026, grooveDepth: 0.01, bellPos: 0.62, taperStart: 0.34, radialSegs: 14, heightSegs: 12 }),
-      mm('Waden')
-    );
-    calf.position.set(0, -0.155, -0.034);
-    calf.castShadow = true;
-    knee.add(calf);
-
-    const foot = new THREE.Group();
-    foot.position.set(0, -0.43, 0.01);
-    knee.add(foot);
-    const footMesh = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.056, 0.21), jointMat);
-    footMesh.position.set(0, -0.028, 0.062);
-    footMesh.castShadow = true;
-    foot.add(footMesh);
-
-    return { hip, knee, foot };
-  }
-
-  const lArm = buildArm(-1);
-  const rArm = buildArm(1);
-  const lLeg = buildLeg(-1);
-  const rLeg = buildLeg(1);
-
-  return { root, pelvis, torso, headGroup, lArm, rArm, lLeg, rLeg, dynamicMats };
+  return {
+    root: rigRoot,
+    bones,
+    skeleton,
+    b: Object.fromEntries(BONE_DEF.map((d, i) => [d.name, bones[i]])),
+    dynamicMats,
+    meshes
+  };
 }
 
-function makeSteelMat() {
-  return new THREE.MeshStandardMaterial({ color: 0x161b26, roughness: 0.36, metalness: 0.72 });
-}
-function makeChromeMat() {
-  return new THREE.MeshStandardMaterial({ color: 0xdce3ec, roughness: 0.18, metalness: 0.9 });
-}
-function makePadMat() {
-  return new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.42, metalness: 0.08 });
-}
-function makePlateMat(hex = 0x111827) {
-  return new THREE.MeshStandardMaterial({ color: hex, roughness: 0.48, metalness: 0.35 });
+function makeMats() {
+  return {
+    steel: new THREE.MeshStandardMaterial({ color: 0x1e2430, roughness: 0.26, metalness: 0.82 }),
+    steelLite: new THREE.MeshStandardMaterial({ color: 0x333c4d, roughness: 0.32, metalness: 0.72 }),
+    chrome: new THREE.MeshStandardMaterial({ color: 0xe6ecf2, roughness: 0.13, metalness: 0.94 }),
+    pad: new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.40, metalness: 0.06 }),
+    rubber: new THREE.MeshStandardMaterial({ color: 0x11151d, roughness: 0.78, metalness: 0.08 }),
+    accent: new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.32, metalness: 0.22 }),
+    yellowPin: new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.30, metalness: 0.3 }),
+    matBlue: new THREE.MeshStandardMaterial({ color: 0x262f5c, roughness: 0.86, metalness: 0.04 })
+  };
 }
 
-function makeBarbell(barWidth = 1.38, plateR = 0.19) {
+function makeOlympicBarbell(m, width = 1.62, plates = [0.21, 0.16]) {
   const g = new THREE.Group();
-  const chrome = makeChromeMat();
-  const plateMat = makePlateMat(0x1f2937);
-  const accentMat = new THREE.MeshStandardMaterial({ color: 0xea380c, roughness: 0.35, metalness: 0.2 });
-  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, barWidth, 16), chrome);
-  bar.rotation.z = Math.PI / 2;
-  bar.castShadow = true;
-  g.add(bar);
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, width, 16), m.chrome);
+  shaft.rotation.z = Math.PI / 2;
+  shaft.castShadow = true;
+  g.add(shaft);
   [-1, 1].forEach((side) => {
-    const p1 = new THREE.Mesh(new THREE.CylinderGeometry(plateR, plateR, 0.045, 22), plateMat);
-    p1.rotation.z = Math.PI / 2;
-    p1.position.x = side * (barWidth / 2 - 0.12);
-    g.add(p1);
-    const ring = new THREE.Mesh(new THREE.CylinderGeometry(plateR * 0.56, plateR * 0.56, 0.049, 18), accentMat);
-    ring.rotation.z = Math.PI / 2;
-    ring.position.x = side * (barWidth / 2 - 0.12);
-    g.add(ring);
+    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.26, 16), m.chrome);
+    sleeve.rotation.z = Math.PI / 2;
+    sleeve.position.x = side * (width / 2 - 0.13);
+    g.add(sleeve);
+    plates.forEach((r, idx) => {
+      const px = side * (width / 2 - 0.21 + idx * 0.052);
+      const plate = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.042, 24), m.rubber);
+      plate.rotation.z = Math.PI / 2;
+      plate.position.x = px;
+      plate.castShadow = true;
+      g.add(plate);
+      const ring = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.62, r * 0.62, 0.045, 20), idx === 0 ? m.accent : m.steelLite);
+      ring.rotation.z = Math.PI / 2;
+      ring.position.x = px;
+      g.add(ring);
+    });
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.032, 14), m.chrome);
+    collar.rotation.z = Math.PI / 2;
+    collar.position.x = side * (width / 2 - 0.06);
+    g.add(collar);
   });
   return g;
 }
 
-function makeDumbbell() {
+function makeHexDumbbell(m) {
   const g = new THREE.Group();
-  const chrome = makeChromeMat();
-  const hex = makePlateMat(0x1e293b);
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.14, 10), chrome);
-  handle.rotation.z = Math.PI / 2;
-  g.add(handle);
-  [-0.075, 0.075].forEach((x) => {
-    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.046, 6), hex);
-    w.rotation.z = Math.PI / 2;
-    w.position.x = x;
-    g.add(w);
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.14, 12), m.chrome);
+  shaft.rotation.z = Math.PI / 2;
+  g.add(shaft);
+  [-0.08, 0.08].forEach((x) => {
+    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.054, 6), m.rubber);
+    head.rotation.z = Math.PI / 2;
+    head.position.x = x;
+    head.castShadow = true;
+    g.add(head);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.056, 6), m.steelLite);
+    cap.rotation.z = Math.PI / 2;
+    cap.position.x = x;
+    g.add(cap);
   });
   return g;
 }
 
-function buildEquipmentProp(rigId, rig) {
+function buildCommercialCableTower(m, towerZ, topPulleyY = 2.08, hasSeat = true) {
+  const g = new THREE.Group();
+  const movingStack = new THREE.Group();
+  [-0.24, 0.24].forEach((x) => {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.055, 0.92), m.steel);
+    rail.position.set(x, 0.028, towerZ - 0.08);
+    rail.castShadow = true;
+    g.add(rail);
+  });
+  [-0.20, 0.20].forEach((x) => {
+    const col = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.22, 0.06), m.steel);
+    col.position.set(x, 1.11, towerZ);
+    col.castShadow = true;
+    g.add(col);
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 1.92, 10), m.chrome);
+    rod.position.set(x * 0.55, 1.0, towerZ);
+    g.add(rod);
+  });
+  const topBeam = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.075, 0.09), m.steel);
+  topBeam.position.set(0, 2.22, towerZ);
+  g.add(topBeam);
+  const boomDir = towerZ < 0 ? 1 : -1;
+  const boom = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.07, 0.62), m.steel);
+  boom.position.set(0, topPulleyY + 0.09, towerZ + boomDir * 0.28);
+  g.add(boom);
+  const pulleyWheel = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.022, 20), m.steelLite);
+  pulleyWheel.rotation.z = Math.PI / 2;
+  pulleyWheel.position.set(0, topPulleyY, towerZ + boomDir * 0.52);
+  g.add(pulleyWheel);
+  const pulleyPos = new THREE.Vector3(0, topPulleyY, towerZ + boomDir * 0.52);
+
+  for (let i = 0; i < 12; i++) {
+    const brick = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.048, 0.16), i === 6 ? m.steelLite : m.rubber);
+    brick.position.set(0, 0.12 + i * 0.062, towerZ);
+    brick.castShadow = true;
+    if (i >= 6) movingStack.add(brick);
+    else g.add(brick);
+  }
+  const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.22, 8), m.yellowPin);
+  pin.rotation.x = Math.PI / 2;
+  pin.position.set(0, 0.12 + 6 * 0.062, towerZ + 0.04);
+  movingStack.add(pin);
+  g.add(movingStack);
+
+  if (hasSeat) {
+    const seatPost = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.44, 0.07), m.steel);
+    seatPost.position.set(0, 0.22, 0.0);
+    g.add(seatPost);
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.075, 0.40), m.pad);
+    seat.position.set(0, 0.46, 0.0);
+    seat.castShadow = true;
+    g.add(seat);
+  }
+
+  const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 1.0, 8), m.rubber);
+  g.add(cable);
+  const handleBar = new THREE.Group();
+  const barShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.88, 12), m.steelLite);
+  barShaft.rotation.z = Math.PI / 2;
+  barShaft.castShadow = true;
+  handleBar.add(barShaft);
+  [-0.36, 0.36].forEach((gx) => {
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.021, 0.16, 12), m.rubber);
+    grip.rotation.z = Math.PI / 2;
+    grip.position.x = gx;
+    handleBar.add(grip);
+  });
+  g.add(handleBar);
+
+  return { group: g, parts: { movingStack, cable, handleBar, pulleyPos, pulleyWheel } };
+}
+
+function buildCommercialBench(m, incline = false) {
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.05, 1.32), m.steel);
+  base.position.set(0, 0.025, -0.05);
+  base.castShadow = true;
+  g.add(base);
+  [-0.58, 0.42].forEach((z) => {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.42, 0.068), m.steel);
+    leg.position.set(0, 0.22, z);
+    g.add(leg);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.045, 0.09), m.rubber);
+    foot.position.set(0, 0.023, z);
+    g.add(foot);
+  });
+  const padMesh = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.075, 1.24), m.pad);
+  padMesh.position.set(0, incline ? 0.56 : 0.44, incline ? -0.18 : -0.05);
+  if (incline) padMesh.rotation.x = 0.44;
+  padMesh.castShadow = true;
+  padMesh.receiveShadow = true;
+  g.add(padMesh);
+  return g;
+}
+
+function buildStudioEquipment(rigId, athlete) {
+  const m = makeMats();
   const group = new THREE.Group();
-  const steel = makeSteelMat();
-  const pad = makePadMat();
-  const chrome = makeChromeMat();
-  const parts = {};
+  let parts = {};
 
   if (rigId === 'preacher_curl') {
-    // Wie Referenzbild: schwarzes Stahl-Gestell + karmesinrotes Preacher-Polster & Sitz
-    const base = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.05, 1.05), steel);
-    base.position.set(0, 0.025, 0.1);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.05, 1.06), m.steel);
+    base.position.set(0, 0.025, 0.08);
     group.add(base);
-    const upright = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.92, 0.08), steel);
-    upright.position.set(0, 0.48, 0.25);
-    upright.rotation.x = -0.18;
-    group.add(upright);
-    const seatPost = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.56, 0.08), steel);
-    seatPost.position.set(0, 0.29, -0.2);
+    const spine = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.92, 0.09), m.steel);
+    spine.position.set(0, 0.47, 0.28);
+    spine.rotation.x = -0.18;
+    group.add(spine);
+    const damper = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.03, 0.42, 12), m.accent);
+    damper.position.set(0, 0.32, 0.12);
+    damper.rotation.x = 0.35;
+    group.add(damper);
+    const seatPost = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.52, 0.07), m.steel);
+    seatPost.position.set(0, 0.27, -0.12);
     group.add(seatPost);
-    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.08, 0.34), pad);
-    seat.position.set(0, 0.56, -0.18);
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.075, 0.36), m.pad);
+    seat.position.set(0, 0.55, -0.12);
     seat.castShadow = true;
     group.add(seat);
-    const armPad = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.38, 0.10), pad);
-    armPad.position.set(0, 0.96, 0.26);
+    const armPad = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.40, 0.09), m.pad);
+    armPad.position.set(0, 1.02, 0.28);
     armPad.rotation.x = 0.62;
     armPad.castShadow = true;
     group.add(armPad);
-    const bar = makeBarbell(0.72, 0.08);
-    rig.lArm.hand.add(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.14, 10), chrome).rotateZ(Math.PI / 2));
-    rig.rArm.hand.add(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.14, 10), chrome).rotateZ(Math.PI / 2));
-    bar.position.set(0, 0.88, 0.55);
+    const bar = makeOlympicBarbell(m, 0.78, [0.09]);
     group.add(bar);
     parts.bar = bar;
-  } else if (rigId === 'bench_press' || rigId === 'incline_press' || rigId === 'dumbbell_fly' || rigId === 'skullcrusher') {
-    const base = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.05, 1.25), steel);
-    base.position.set(0, 0.025, -0.1);
-    group.add(base);
-    const leg1 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.42, 0.07), steel);
-    leg1.position.set(0, 0.22, -0.58);
-    group.add(leg1);
-    const leg2 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.42, 0.07), steel);
-    leg2.position.set(0, 0.22, 0.34);
-    group.add(leg2);
-    const benchPad = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.08, 1.18), pad);
-    benchPad.position.set(0, 0.45, -0.12);
-    if (rigId === 'incline_press') {
-      benchPad.rotation.x = 0.48;
-      benchPad.position.set(0, 0.60, -0.25);
-    }
-    benchPad.castShadow = true;
-    group.add(benchPad);
-    if (rigId === 'bench_press' || rigId === 'incline_press' || rigId === 'skullcrusher') {
-      const bar = makeBarbell(rigId === 'skullcrusher' ? 0.9 : 1.38, rigId === 'skullcrusher' ? 0.11 : 0.18);
-      group.add(bar);
-      parts.bar = bar;
-    } else {
-      rig.lArm.hand.add(makeDumbbell());
-      rig.rArm.hand.add(makeDumbbell());
-    }
+  } else if (rigId === 'lat_pulldown') {
+    const tower = buildCommercialCableTower(m, 0.62, 2.08, true);
+    group.add(tower.group);
+    parts = tower.parts;
+    const rollerBar = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.48, 16), m.pad);
+    rollerBar.rotation.z = Math.PI / 2;
+    rollerBar.position.set(0, 0.72, 0.22);
+    group.add(rollerBar);
+  } else if (rigId === 'seated_row' || rigId === 'face_pull' || rigId === 'tricep_pushdown' || rigId === 'overhead_tricep' || rigId === 'cable_fly') {
+    const pulleyY = rigId === 'seated_row' ? 0.92 : rigId === 'face_pull' ? 1.56 : 2.06;
+    const zPos = rigId === 'seated_row' ? 0.85 : 0.74;
+    const tower = buildCommercialCableTower(m, zPos, pulleyY, rigId === 'seated_row');
+    if (rigId === 'tricep_pushdown' || rigId === 'overhead_tricep') tower.parts.handleBar.scale.y = 0.55;
+    group.add(tower.group);
+    parts = tower.parts;
+  } else if (rigId === 'bench_press' || rigId === 'incline_press' || rigId === 'skullcrusher') {
+    group.add(buildCommercialBench(m, rigId === 'incline_press'));
+    const bar = makeOlympicBarbell(m, rigId === 'skullcrusher' ? 1.0 : 1.62, rigId === 'skullcrusher' ? [0.12] : [0.21, 0.16]);
+    group.add(bar);
+    parts.bar = bar;
+  } else if (rigId === 'dumbbell_fly') {
+    group.add(buildCommercialBench(m, false));
+    athlete.b.wristL.add(makeHexDumbbell(m));
+    athlete.b.wristR.add(makeHexDumbbell(m));
   } else if (rigId === 'squat' || rigId === 'deadlift' || rigId === 'rdl' || rigId === 'bent_row' || rigId === 'overhead_press' || rigId === 'hip_thrust') {
-    const bar = makeBarbell(1.42, rigId === 'overhead_press' ? 0.14 : 0.19);
+    const bar = makeOlympicBarbell(m, 1.66, rigId === 'overhead_press' ? [0.15] : [0.215, 0.165]);
     group.add(bar);
     parts.bar = bar;
-    if (rigId === 'hip_thrust') {
-      const bench = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.38, 0.36), pad);
-      bench.position.set(0, 0.19, -0.45);
+    if (rigId === 'squat') {
+      [-0.62, 0.62].forEach((x) => {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.05, 0.06), m.steel);
+        post.position.set(x, 1.02, -0.34);
+        post.castShadow = true;
+        group.add(post);
+      });
+    } else if (rigId === 'hip_thrust') {
+      const bench = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.40, 0.38), m.pad);
+      bench.position.set(0, 0.20, -0.44);
       bench.castShadow = true;
       group.add(bench);
     }
   } else if (rigId === 'bicep_curl' || rigId === 'lateral_raise' || rigId === 'front_raise' || rigId === 'shrug' || rigId === 'lunge') {
-    rig.lArm.hand.add(makeDumbbell());
-    rig.rArm.hand.add(makeDumbbell());
+    athlete.b.wristL.add(makeHexDumbbell(m));
+    athlete.b.wristR.add(makeHexDumbbell(m));
   } else if (rigId === 'pullup' || rigId === 'leg_raise') {
-    [-0.62, 0.62].forEach((x) => {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.035, 2.35, 12), steel);
-      post.position.set(x, 1.17, 0);
-      group.add(post);
+    [-0.64, 0.64].forEach((x) => {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(0.065, 2.34, 0.065), m.steel);
+      p.position.set(x, 1.17, 0);
+      p.castShadow = true;
+      group.add(p);
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.045, 0.92), m.steel);
+      foot.position.set(x, 0.023, 0);
+      group.add(foot);
     });
-    const topBar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.32, 14), chrome);
+    const topBar = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, 1.38, 14), m.chrome);
     topBar.rotation.z = Math.PI / 2;
     topBar.position.set(0, 2.26, 0);
     group.add(topBar);
-  } else if (rigId === 'lat_pulldown' || rigId === 'seated_row' || rigId === 'tricep_pushdown' || rigId === 'face_pull' || rigId === 'cable_fly' || rigId === 'overhead_tricep') {
-    const tower = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.15, 0.28), steel);
-    tower.position.set(0, 1.07, rigId === 'lat_pulldown' ? 0.55 : -0.68);
-    group.add(tower);
-    if (rigId === 'lat_pulldown' || rigId === 'seated_row') {
-      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.08, 0.44), pad);
-      seat.position.set(0, 0.48, 0.0);
-      group.add(seat);
-      const seatLeg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.46, 0.08), steel);
-      seatLeg.position.set(0, 0.23, 0.0);
-      group.add(seatLeg);
-    }
-    const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.9, 8), chrome);
-    group.add(cable);
-    parts.cable = cable;
-    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, rigId === 'lat_pulldown' ? 0.85 : 0.36, 12), chrome);
-    handle.rotation.z = Math.PI / 2;
-    group.add(handle);
-    parts.handle = handle;
   } else if (rigId === 'cycling') {
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 1.15), steel);
-    frame.position.set(0, 0.05, 0);
-    group.add(frame);
-    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.06, 24), makePlateMat(0x27272a));
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.06, 1.24), m.steel);
+    base.position.set(0, 0.03, 0);
+    group.add(base);
+    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.065, 28), m.steelLite);
     wheel.rotation.z = Math.PI / 2;
-    wheel.position.set(0, 0.42, 0.36);
+    wheel.position.set(0, 0.44, 0.36);
     group.add(wheel);
     parts.wheel = wheel;
-    const saddlePost = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.72, 0.06), steel);
-    saddlePost.position.set(0, 0.42, -0.25);
-    group.add(saddlePost);
-    const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.07, 0.28), pad);
-    saddle.position.set(0, 0.80, -0.25);
-    group.add(saddle);
-    const stem = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.88, 0.06), steel);
+    const sp = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.72, 0.06), m.steel);
+    sp.position.set(0, 0.40, -0.26);
+    group.add(sp);
+    const sd = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.075, 0.30), m.pad);
+    sd.position.set(0, 0.80, -0.26);
+    group.add(sd);
+    const stem = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.92, 0.06), m.steel);
     stem.position.set(0, 0.48, 0.36);
     group.add(stem);
-    const handlebar = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.46, 12), chrome);
-    handlebar.rotation.z = Math.PI / 2;
-    handlebar.position.set(0, 0.92, 0.34);
-    group.add(handlebar);
+    const hb = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.48, 12), m.chrome);
+    hb.rotation.z = Math.PI / 2;
+    hb.position.set(0, 0.94, 0.32);
+    group.add(hb);
   } else if (rigId === 'rowing') {
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 1.65), steel);
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.065, 1.72), m.steel);
     rail.position.set(0, 0.22, 0);
     group.add(rail);
-    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.06, 0.24), pad);
-    seat.position.set(0, 0.30, -0.2);
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.06, 0.26), m.pad);
+    seat.position.set(0, 0.29, -0.2);
     group.add(seat);
     parts.seat = seat;
-    const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.14, 20), steel);
+    const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.14, 24), m.steelLite);
     drum.rotation.z = Math.PI / 2;
-    drum.position.set(0, 0.44, 0.72);
+    drum.position.set(0, 0.44, 0.78);
     group.add(drum);
-    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.42, 10), chrome);
-    handle.rotation.z = Math.PI / 2;
-    group.add(handle);
-    parts.handle = handle;
-  } else if (rigId === 'pushup' || rigId === 'plank' || rigId === 'side_plank' || rigId === 'crunch_situp' || rigId === 'mountain_climber' || rigId === 'yoga_flow' || rigId === 'yoga_dog' || rigId === 'yoga_cobra' || rigId === 'pilates_core' || rigId === 'russian_twist') {
-    const mat = new THREE.Mesh(
-      new THREE.BoxGeometry(0.76, 0.025, 1.88),
-      new THREE.MeshStandardMaterial({ color: 0x312e81, roughness: 0.85, metalness: 0.05 })
-    );
-    mat.position.set(0, 0.012, 0);
+  } else if (rigId === 'dip') {
+    [-0.31, 0.31].forEach((x) => {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(0.055, 1.24, 0.055), m.steel);
+      p.position.set(x, 0.62, 0);
+      group.add(p);
+      const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.46, 12), m.chrome);
+      rail.rotation.x = Math.PI / 2;
+      rail.position.set(x, 1.22, 0.16);
+      group.add(rail);
+    });
+  } else if (rigId === 'leg_press' || rigId === 'leg_extension' || rigId === 'leg_curl' || rigId === 'chest_press_machine') {
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.055, 1.02), m.steel);
+    base.position.set(0, 0.028, 0);
+    group.add(base);
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.075, 0.44), m.pad);
+    seat.position.set(0, 0.54, -0.02);
+    seat.castShadow = true;
+    group.add(seat);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.58, 0.08), m.pad);
+    back.position.set(0, 0.86, -0.26);
+    back.rotation.x = -0.18;
+    back.castShadow = true;
+    group.add(back);
+  } else if (['pushup', 'plank', 'side_plank', 'crunch_situp', 'mountain_climber', 'yoga_flow', 'yoga_dog', 'yoga_cobra', 'pilates_core', 'russian_twist'].includes(rigId)) {
+    const mat = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.022, 1.92), m.matBlue);
+    mat.position.set(0, 0.011, 0);
     mat.receiveShadow = true;
     group.add(mat);
-  } else if (rigId === 'dip' || rigId === 'leg_press' || rigId === 'leg_extension' || rigId === 'leg_curl' || rigId === 'chest_press_machine') {
-    const base = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.05, 0.88), steel);
-    base.position.set(0, 0.025, 0);
-    group.add(base);
-    if (rigId === 'dip') {
-      [-0.3, 0.3].forEach((x) => {
-        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 1.25, 12), steel);
-        p.position.set(x, 0.62, 0);
-        group.add(p);
-      });
-    } else {
-      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.08, 0.44), pad);
-      seat.position.set(0, 0.56, -0.05);
-      group.add(seat);
-      const back = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.56, 0.08), pad);
-      back.position.set(0, 0.86, -0.28);
-      back.rotation.x = -0.18;
-      group.add(back);
-    }
   }
 
   return { group, parts };
 }
 
-function resetRigPose(rig) {
-  rig.root.position.set(0, 0, 0);
-  rig.root.rotation.set(0, 0, 0);
-  rig.pelvis.position.set(0, 0.96, 0);
-  rig.pelvis.rotation.set(0, 0, 0);
-  rig.torso.rotation.set(0, 0, 0);
-  rig.headGroup.rotation.set(0, 0, 0);
-  [rig.lArm, rig.rArm].forEach((a) => {
-    a.shoulder.rotation.set(0, 0, 0);
-    a.elbow.rotation.set(0, 0, 0);
-  });
-  [rig.lLeg, rig.rLeg].forEach((l) => {
-    l.hip.rotation.set(0, 0, 0);
-    l.knee.rotation.set(0, 0, 0);
-    l.foot.rotation.set(0, 0, 0);
+function resetBonesToBind(athlete) {
+  BONE_DEF.forEach((def, i) => {
+    const bone = athlete.bones[i];
+    bone.position.set(def.pos[0], def.pos[1], def.pos[2]);
+    bone.rotation.set(0, 0, 0);
   });
 }
 
-function lerp(a, b, t) {
-  return a + (b - a) * t;
-}
+const lerp = (a, b, t) => a + (b - a) * t;
+const _vL = new THREE.Vector3();
+const _vR = new THREE.Vector3();
+const _mid = new THREE.Vector3();
+const _dir = new THREE.Vector3();
+const _up = new THREE.Vector3(0, 1, 0);
 
-/**
- * Setzt die Gelenk-Kinematik für Phase t (0..1 -> sanfte Hin- & Rückbewegung).
- * Gibt { phaseLabel, intensity } zurück, damit Muskelglühen & HUD synchron laufen.
- */
-function applyExercisePose(rig, prop, rigId, rawPhase01) {
-  resetRigPose(rig);
-  const w = 0.5 - 0.5 * Math.cos(rawPhase01 * Math.PI * 2); // 0 -> 1 -> 0
-  const phaseLabel = rawPhase01 < 0.42
-    ? '⬆️ Konzentrisch'
-    : rawPhase01 < 0.58
-      ? '🔥 Spitzenkontraktion'
-      : '⬇️ Exzentrisch';
-
-  const setBarPos = (x, y, z, rx = 0) => {
-    if (!prop.parts.bar) return;
-    prop.parts.bar.position.set(x, y, z);
-    prop.parts.bar.rotation.x = rx;
-  };
-  const setHandlePos = (x, y, z, cy = 1.6) => {
-    if (prop.parts.handle) prop.parts.handle.position.set(x, y, z);
-    if (prop.parts.cable) {
-      const len = Math.max(0.2, Math.abs(cy - y));
-      prop.parts.cable.scale.y = len / 0.9;
-      prop.parts.cable.position.set(x, (cy + y) / 2, z);
-    }
-  };
+function applyPose(athlete, equip, rigId, rawPhase01) {
+  resetBonesToBind(athlete);
+  const { b } = athlete;
+  const w = 0.5 - 0.5 * Math.cos(rawPhase01 * Math.PI * 2);
 
   switch (rigId) {
     case 'preacher_curl': {
-      // Sitzende Position wie Referenzbild + Preacher Curl Hebel
-      rig.pelvis.position.set(0, 0.62, -0.18);
-      rig.torso.rotation.x = 0.34;
-      rig.lLeg.hip.rotation.x = -1.22;
-      rig.lLeg.knee.rotation.x = 1.24;
-      rig.rLeg.hip.rotation.x = -1.22;
-      rig.rLeg.knee.rotation.x = 1.24;
-      const curl = lerp(-0.18, -1.68, w);
-      rig.lArm.shoulder.rotation.x = -0.96;
-      rig.rArm.shoulder.rotation.x = -0.96;
-      rig.lArm.elbow.rotation.x = curl;
-      rig.rArm.elbow.rotation.x = curl;
-      setBarPos(0, lerp(0.84, 1.18, w), lerp(0.58, 0.36, w));
+      b.pelvis.position.set(0, 0.62, -0.12);
+      b.spine.rotation.x = 0.14;
+      b.chest.rotation.x = 0.22;
+      b.hipL.rotation.x = -1.22; b.hipR.rotation.x = -1.22;
+      b.kneeL.rotation.x = 1.24; b.kneeR.rotation.x = 1.24;
+      b.shoulderL.rotation.set(-0.92, 0, 0.08);
+      b.shoulderR.rotation.set(-0.92, 0, -0.08);
+      const curl = lerp(-0.18, -1.65, w);
+      b.elbowL.rotation.x = curl; b.elbowR.rotation.x = curl;
+      break;
+    }
+    case 'lat_pulldown': {
+      b.pelvis.position.set(0, 0.54, 0.0);
+      b.hipL.rotation.x = -1.42; b.hipR.rotation.x = -1.42;
+      b.kneeL.rotation.x = 1.44; b.kneeR.rotation.x = 1.44;
+      b.spine.rotation.x = lerp(-0.04, -0.22, w);
+      b.shoulderL.rotation.set(lerp(-2.85, -1.28, w), 0, -0.45);
+      b.shoulderR.rotation.set(lerp(-2.85, -1.28, w), 0, 0.45);
+      b.elbowL.rotation.x = lerp(-0.15, -1.35, w);
+      b.elbowR.rotation.x = lerp(-0.15, -1.35, w);
+      break;
+    }
+    case 'seated_row': {
+      b.pelvis.position.set(0, 0.54, -0.04);
+      b.hipL.rotation.x = -1.32; b.hipR.rotation.x = -1.32;
+      b.kneeL.rotation.x = 0.42; b.kneeR.rotation.x = 0.42;
+      b.spine.rotation.x = lerp(0.24, -0.14, w);
+      b.shoulderL.rotation.x = lerp(-1.35, -0.25, w);
+      b.shoulderR.rotation.x = lerp(-1.35, -0.25, w);
+      b.elbowL.rotation.x = lerp(-0.12, -1.35, w);
+      b.elbowR.rotation.x = lerp(-0.12, -1.35, w);
+      break;
+    }
+    case 'tricep_pushdown':
+    case 'overhead_tricep': {
+      if (rigId === 'overhead_tricep') {
+        b.shoulderL.rotation.x = -2.6; b.shoulderR.rotation.x = -2.6;
+        b.elbowL.rotation.x = lerp(-1.55, -0.12, w); b.elbowR.rotation.x = lerp(-1.55, -0.12, w);
+      } else {
+        b.spine.rotation.x = 0.14;
+        b.shoulderL.rotation.x = -0.2; b.shoulderR.rotation.x = -0.2;
+        b.elbowL.rotation.x = lerp(-1.5, -0.12, w); b.elbowR.rotation.x = lerp(-1.5, -0.12, w);
+      }
+      break;
+    }
+    case 'face_pull': {
+      b.shoulderL.rotation.set(-1.38, 0, -0.18); b.shoulderR.rotation.set(-1.38, 0, 0.18);
+      b.elbowL.rotation.x = lerp(-0.18, -1.62, w); b.elbowR.rotation.x = lerp(-0.18, -1.62, w);
+      break;
+    }
+    case 'cable_fly': {
+      b.spine.rotation.x = 0.12;
+      b.shoulderL.rotation.set(-1.35, 0, lerp(-1.18, -0.12, w));
+      b.shoulderR.rotation.set(-1.35, 0, lerp(1.18, 0.12, w));
+      b.elbowL.rotation.x = -0.26; b.elbowR.rotation.x = -0.26;
       break;
     }
     case 'bench_press':
     case 'incline_press':
     case 'dumbbell_fly':
     case 'skullcrusher': {
-      const incline = rigId === 'incline_press' ? 0.45 : 0;
-      rig.pelvis.position.set(0, 0.56, -0.05);
-      rig.torso.rotation.x = -Math.PI / 2 + incline;
-      rig.lLeg.hip.rotation.x = -0.95;
-      rig.lLeg.knee.rotation.x = 1.25;
-      rig.rLeg.hip.rotation.x = -0.95;
-      rig.rLeg.knee.rotation.x = 1.25;
+      const inc = rigId === 'incline_press' ? 0.44 : 0;
+      b.pelvis.position.set(0, 0.56, 0.16);
+      b.pelvis.rotation.x = -Math.PI / 2 + inc;
+      b.hipL.rotation.x = Math.PI / 2 - inc - 0.85; b.hipR.rotation.x = Math.PI / 2 - inc - 0.85;
+      b.kneeL.rotation.x = 1.25; b.kneeR.rotation.x = 1.25;
       if (rigId === 'dumbbell_fly') {
         const open = lerp(0.18, 1.15, w);
-        rig.lArm.shoulder.rotation.set(-1.45, 0, -open);
-        rig.rArm.shoulder.rotation.set(-1.45, 0, open);
-        rig.lArm.elbow.rotation.x = -0.25;
-        rig.rArm.elbow.rotation.x = -0.25;
+        b.shoulderL.rotation.set(-1.45, 0, -open); b.shoulderR.rotation.set(-1.45, 0, open);
+        b.elbowL.rotation.x = -0.25; b.elbowR.rotation.x = -0.25;
       } else if (rigId === 'skullcrusher') {
-        rig.lArm.shoulder.rotation.x = -2.25;
-        rig.rArm.shoulder.rotation.x = -2.25;
-        const ext = lerp(-1.55, -0.1, w);
-        rig.lArm.elbow.rotation.x = ext;
-        rig.rArm.elbow.rotation.x = ext;
-        setBarPos(0, lerp(0.76, 1.05, w), lerp(-0.56, -0.32, w));
+        b.shoulderL.rotation.x = -2.25; b.shoulderR.rotation.x = -2.25;
+        b.elbowL.rotation.x = lerp(-1.5, -0.1, w); b.elbowR.rotation.x = lerp(-1.5, -0.1, w);
       } else {
-        rig.lArm.shoulder.rotation.x = lerp(-1.15, -1.65, w);
-        rig.rArm.shoulder.rotation.x = lerp(-1.15, -1.65, w);
-        rig.lArm.shoulder.rotation.z = lerp(-0.6, -0.16, w);
-        rig.rArm.shoulder.rotation.z = lerp(0.6, 0.16, w);
-        rig.lArm.elbow.rotation.x = lerp(-1.25, -0.1, w);
-        rig.rArm.elbow.rotation.x = lerp(-1.25, -0.1, w);
-        setBarPos(0, lerp(0.76, 1.18, w) + (incline ? 0.18 : 0), -0.34);
+        b.shoulderL.rotation.set(lerp(-1.15, -1.62, w), 0, lerp(-0.55, -0.18, w));
+        b.shoulderR.rotation.set(lerp(-1.15, -1.62, w), 0, lerp(0.55, 0.18, w));
+        b.elbowL.rotation.x = lerp(-1.25, -0.10, w); b.elbowR.rotation.x = lerp(-1.25, -0.10, w);
       }
       break;
     }
     case 'squat': {
-      rig.pelvis.position.set(0, lerp(0.96, 0.56, w), lerp(0, -0.14, w));
-      rig.torso.rotation.x = lerp(0.06, 0.52, w);
-      rig.lLeg.hip.rotation.x = lerp(0, -1.35, w);
-      rig.rLeg.hip.rotation.x = lerp(0, -1.35, w);
-      rig.lLeg.knee.rotation.x = lerp(0, 1.62, w);
-      rig.rLeg.knee.rotation.x = lerp(0, 1.62, w);
-      rig.lArm.shoulder.rotation.set(-0.35, 0, -0.78);
-      rig.rArm.shoulder.rotation.set(-0.35, 0, 0.78);
-      rig.lArm.elbow.rotation.x = -1.65;
-      rig.rArm.elbow.rotation.x = -1.65;
-      setBarPos(0, lerp(1.48, 0.99, w), lerp(-0.08, 0.04, w));
+      b.pelvis.position.set(0, lerp(0.94, 0.56, w), lerp(-0.025, -0.14, w));
+      b.spine.rotation.x = lerp(0.04, 0.34, w);
+      b.hipL.rotation.x = lerp(0, -1.32, w); b.hipR.rotation.x = lerp(0, -1.32, w);
+      b.kneeL.rotation.x = lerp(0, 1.56, w); b.kneeR.rotation.x = lerp(0, 1.56, w);
+      b.ankleL.rotation.x = lerp(0, -0.24, w); b.ankleR.rotation.x = lerp(0, -0.24, w);
+      b.shoulderL.rotation.set(-0.35, 0, -0.82); b.shoulderR.rotation.set(-0.35, 0, 0.82);
+      b.elbowL.rotation.x = -1.72; b.elbowR.rotation.x = -1.72;
       break;
     }
     case 'deadlift':
     case 'rdl': {
-      const hinge = rigId === 'rdl' ? lerp(0.05, 1.18, w) : lerp(0.05, 1.05, w);
-      const kneeBend = rigId === 'rdl' ? lerp(0.08, 0.25, w) : lerp(0.05, 0.95, w);
-      rig.pelvis.position.set(0, rigId === 'rdl' ? lerp(0.96, 0.88, w) : lerp(0.96, 0.72, w), lerp(0, -0.16, w));
-      rig.torso.rotation.x = hinge;
-      rig.lLeg.hip.rotation.x = -hinge * 0.72;
-      rig.rLeg.hip.rotation.x = -hinge * 0.72;
-      rig.lLeg.knee.rotation.x = kneeBend;
-      rig.rLeg.knee.rotation.x = kneeBend;
-      rig.lArm.shoulder.rotation.x = -hinge * 0.82;
-      rig.rArm.shoulder.rotation.x = -hinge * 0.82;
-      setBarPos(0, rigId === 'rdl' ? lerp(0.85, 0.44, w) : lerp(0.85, 0.24, w), 0.24);
+      const hinge = rigId === 'rdl' ? lerp(0.04, 1.08, w) : lerp(0.04, 0.96, w);
+      b.pelvis.position.set(0, rigId === 'rdl' ? lerp(0.94, 0.86, w) : lerp(0.94, 0.72, w), lerp(-0.025, -0.16, w));
+      b.spine.rotation.x = hinge * 0.55;
+      b.chest.rotation.x = hinge * 0.45;
+      b.hipL.rotation.x = -hinge * 0.7; b.hipR.rotation.x = -hinge * 0.7;
+      b.kneeL.rotation.x = rigId === 'rdl' ? lerp(0.06, 0.24, w) : lerp(0.06, 0.92, w);
+      b.kneeR.rotation.x = rigId === 'rdl' ? lerp(0.06, 0.24, w) : lerp(0.06, 0.92, w);
+      b.shoulderL.rotation.x = -hinge * 0.85; b.shoulderR.rotation.x = -hinge * 0.85;
       break;
     }
     case 'bent_row': {
-      rig.pelvis.position.set(0, 0.86, -0.08);
-      rig.torso.rotation.x = 0.82;
-      rig.lLeg.hip.rotation.x = -0.35;
-      rig.rLeg.hip.rotation.x = -0.35;
-      rig.lLeg.knee.rotation.x = 0.35;
-      rig.rLeg.knee.rotation.x = 0.35;
-      rig.lArm.shoulder.rotation.x = lerp(-0.82, -0.15, w);
-      rig.rArm.shoulder.rotation.x = lerp(-0.82, -0.15, w);
-      rig.lArm.elbow.rotation.x = lerp(-0.08, -1.55, w);
-      rig.rArm.elbow.rotation.x = lerp(-0.08, -1.55, w);
-      setBarPos(0, lerp(0.68, 0.94, w), lerp(0.32, 0.16, w));
+      b.pelvis.position.set(0, 0.84, -0.06);
+      b.spine.rotation.x = 0.42; b.chest.rotation.x = 0.36;
+      b.hipL.rotation.x = -0.35; b.hipR.rotation.x = -0.35;
+      b.kneeL.rotation.x = 0.35; b.kneeR.rotation.x = 0.35;
+      b.shoulderL.rotation.x = lerp(-0.82, -0.18, w); b.shoulderR.rotation.x = lerp(-0.82, -0.18, w);
+      b.elbowL.rotation.x = lerp(-0.08, -1.48, w); b.elbowR.rotation.x = lerp(-0.08, -1.48, w);
       break;
     }
     case 'overhead_press': {
-      const press = lerp(-1.3, -2.95, w);
-      rig.lArm.shoulder.rotation.x = press;
-      rig.rArm.shoulder.rotation.x = press;
-      rig.lArm.shoulder.rotation.z = lerp(-0.32, -0.1, w);
-      rig.rArm.shoulder.rotation.z = lerp(0.32, 0.1, w);
-      rig.lArm.elbow.rotation.x = lerp(-1.35, -0.06, w);
-      rig.rArm.elbow.rotation.x = lerp(-1.35, -0.06, w);
-      setBarPos(0, lerp(1.44, 2.02, w), 0.16);
+      b.shoulderL.rotation.set(lerp(-1.25, -2.95, w), 0, lerp(-0.34, -0.1, w));
+      b.shoulderR.rotation.set(lerp(-1.25, -2.95, w), 0, lerp(0.34, 0.1, w));
+      b.elbowL.rotation.x = lerp(-1.35, -0.06, w); b.elbowR.rotation.x = lerp(-1.35, -0.06, w);
       break;
     }
     case 'lateral_raise':
     case 'front_raise': {
       if (rigId === 'front_raise') {
-        rig.lArm.shoulder.rotation.x = lerp(-0.08, -1.58, w);
-        rig.rArm.shoulder.rotation.x = lerp(-0.08, -1.58, w);
+        b.shoulderL.rotation.x = lerp(-0.08, -1.55, w); b.shoulderR.rotation.x = lerp(-0.08, -1.55, w);
       } else {
-        rig.lArm.shoulder.rotation.z = lerp(-0.1, -1.52, w);
-        rig.rArm.shoulder.rotation.z = lerp(0.1, 1.52, w);
+        b.shoulderL.rotation.z = lerp(-0.08, -1.48, w); b.shoulderR.rotation.z = lerp(0.08, 1.48, w);
       }
-      rig.lArm.elbow.rotation.x = -0.18;
-      rig.rArm.elbow.rotation.x = -0.18;
+      b.elbowL.rotation.x = -0.18; b.elbowR.rotation.x = -0.18;
       break;
     }
     case 'bicep_curl': {
-      const c = lerp(-0.1, -2.1, w);
-      rig.lArm.elbow.rotation.x = c;
-      rig.rArm.elbow.rotation.x = c;
-      rig.lArm.shoulder.rotation.x = -0.08;
-      rig.rArm.shoulder.rotation.x = -0.08;
-      break;
-    }
-    case 'tricep_pushdown':
-    case 'overhead_tricep': {
-      if (rigId === 'overhead_tricep') {
-        rig.lArm.shoulder.rotation.x = -2.65;
-        rig.rArm.shoulder.rotation.x = -2.65;
-        rig.lArm.elbow.rotation.x = lerp(-1.6, -0.1, w);
-        rig.rArm.elbow.rotation.x = lerp(-1.6, -0.1, w);
-        setHandlePos(0, lerp(1.62, 1.98, w), -0.05, 1.9);
-      } else {
-        rig.torso.rotation.x = 0.14;
-        rig.lArm.shoulder.rotation.x = -0.18;
-        rig.rArm.shoulder.rotation.x = -0.18;
-        rig.lArm.elbow.rotation.x = lerp(-1.55, -0.12, w);
-        rig.rArm.elbow.rotation.x = lerp(-1.55, -0.12, w);
-        setHandlePos(0, lerp(1.24, 0.88, w), 0.24, 2.05);
-      }
-      break;
-    }
-    case 'face_pull': {
-      rig.lArm.shoulder.rotation.set(-1.35, 0, -0.2);
-      rig.rArm.shoulder.rotation.set(-1.35, 0, 0.2);
-      rig.lArm.elbow.rotation.x = lerp(-0.15, -1.65, w);
-      rig.rArm.elbow.rotation.x = lerp(-0.15, -1.65, w);
-      setHandlePos(0, 1.48, lerp(0.55, 0.18, w), 1.5);
-      break;
-    }
-    case 'shrug': {
-      rig.lArm.shoulder.position.y = lerp(0.47, 0.56, w);
-      rig.rArm.shoulder.position.y = lerp(0.47, 0.56, w);
+      const c = lerp(-0.08, -2.02, w);
+      b.elbowL.rotation.x = c; b.elbowR.rotation.x = c;
       break;
     }
     case 'pullup': {
-      rig.pelvis.position.set(0, lerp(1.18, 1.62, w), 0);
-      rig.lArm.shoulder.rotation.set(-2.95, 0, lerp(-0.4, -0.7, w));
-      rig.rArm.shoulder.rotation.set(-2.95, 0, lerp(0.4, 0.7, w));
-      rig.lArm.elbow.rotation.x = lerp(-0.1, -1.65, w);
-      rig.rArm.elbow.rotation.x = lerp(-0.1, -1.65, w);
-      rig.lLeg.knee.rotation.x = 0.45;
-      rig.rLeg.knee.rotation.x = 0.45;
-      break;
-    }
-    case 'lat_pulldown': {
-      rig.pelvis.position.set(0, 0.56, 0);
-      rig.lLeg.hip.rotation.x = -1.42;
-      rig.lLeg.knee.rotation.x = 1.45;
-      rig.rLeg.hip.rotation.x = -1.42;
-      rig.rLeg.knee.rotation.x = 1.45;
-      rig.torso.rotation.x = lerp(0, -0.18, w);
-      rig.lArm.shoulder.rotation.set(lerp(-2.9, -1.35, w), 0, -0.42);
-      rig.rArm.shoulder.rotation.set(lerp(-2.9, -1.35, w), 0, 0.42);
-      rig.lArm.elbow.rotation.x = lerp(-0.1, -1.4, w);
-      rig.rArm.elbow.rotation.x = lerp(-0.1, -1.4, w);
-      setHandlePos(0, lerp(1.62, 1.12, w), 0.14, 2.08);
-      break;
-    }
-    case 'seated_row': {
-      rig.pelvis.position.set(0, 0.56, -0.1);
-      rig.lLeg.hip.rotation.x = -1.3;
-      rig.lLeg.knee.rotation.x = 0.45;
-      rig.rLeg.hip.rotation.x = -1.3;
-      rig.rLeg.knee.rotation.x = 0.45;
-      rig.torso.rotation.x = lerp(0.28, -0.12, w);
-      rig.lArm.shoulder.rotation.x = lerp(-1.35, -0.25, w);
-      rig.rArm.shoulder.rotation.x = lerp(-1.35, -0.25, w);
-      rig.lArm.elbow.rotation.x = lerp(-0.1, -1.45, w);
-      rig.rArm.elbow.rotation.x = lerp(-0.1, -1.45, w);
-      setHandlePos(0, 0.92, lerp(0.45, 0.08, w), 0.95);
-      break;
-    }
-    case 'cable_fly': {
-      rig.torso.rotation.x = 0.14;
-      rig.lArm.shoulder.rotation.set(-1.35, 0, lerp(-1.2, -0.15, w));
-      rig.rArm.shoulder.rotation.set(-1.35, 0, lerp(1.2, 0.15, w));
-      rig.lArm.elbow.rotation.x = -0.28;
-      rig.rArm.elbow.rotation.x = -0.28;
-      setHandlePos(0, 1.15, lerp(0.1, 0.45, w), 1.3);
-      break;
-    }
-    case 'hip_thrust': {
-      rig.pelvis.position.set(0, lerp(0.24, 0.56, w), 0.18);
-      rig.torso.rotation.x = lerp(-1.05, -1.52, w);
-      rig.lLeg.hip.rotation.x = lerp(-1.1, -0.1, w);
-      rig.rLeg.hip.rotation.x = lerp(-1.1, -0.1, w);
-      rig.lLeg.knee.rotation.x = 1.45;
-      rig.rLeg.knee.rotation.x = 1.45;
-      setBarPos(0, lerp(0.32, 0.65, w), 0.2);
-      break;
-    }
-    case 'leg_press':
-    case 'leg_extension':
-    case 'leg_curl':
-    case 'chest_press_machine': {
-      rig.pelvis.position.set(0, 0.64, -0.05);
-      rig.torso.rotation.x = -0.16;
-      if (rigId === 'leg_extension') {
-        rig.lLeg.hip.rotation.x = -1.48;
-        rig.rLeg.hip.rotation.x = -1.48;
-        rig.lLeg.knee.rotation.x = lerp(1.45, 0.08, w);
-        rig.rLeg.knee.rotation.x = lerp(1.45, 0.08, w);
-      } else if (rigId === 'leg_curl') {
-        rig.lLeg.hip.rotation.x = -1.35;
-        rig.rLeg.hip.rotation.x = -1.35;
-        rig.lLeg.knee.rotation.x = lerp(0.25, 1.55, w);
-        rig.rLeg.knee.rotation.x = lerp(0.25, 1.55, w);
-      } else if (rigId === 'chest_press_machine') {
-        rig.lLeg.hip.rotation.x = -1.42;
-        rig.lLeg.knee.rotation.x = 1.45;
-        rig.rLeg.hip.rotation.x = -1.42;
-        rig.rLeg.knee.rotation.x = 1.45;
-        rig.lArm.shoulder.rotation.x = lerp(-1.0, -1.55, w);
-        rig.rArm.shoulder.rotation.x = lerp(-1.0, -1.55, w);
-        rig.lArm.elbow.rotation.x = lerp(-1.4, -0.1, w);
-        rig.rArm.elbow.rotation.x = lerp(-1.4, -0.1, w);
-      } else {
-        rig.lLeg.hip.rotation.x = lerp(-1.8, -0.8, w);
-        rig.rLeg.hip.rotation.x = lerp(-1.8, -0.8, w);
-        rig.lLeg.knee.rotation.x = lerp(1.7, 0.15, w);
-        rig.rLeg.knee.rotation.x = lerp(1.7, 0.15, w);
-      }
-      break;
-    }
-    case 'lunge': {
-      rig.pelvis.position.set(0, lerp(0.95, 0.64, w), 0);
-      rig.lLeg.hip.rotation.x = lerp(-0.25, -1.2, w);
-      rig.lLeg.knee.rotation.x = lerp(0.25, 1.4, w);
-      rig.rLeg.hip.rotation.x = lerp(0.25, 0.72, w);
-      rig.rLeg.knee.rotation.x = lerp(0.15, 1.45, w);
-      break;
-    }
-    case 'calf_raise': {
-      rig.pelvis.position.set(0, lerp(0.96, 1.07, w), 0);
-      rig.lLeg.foot.rotation.x = lerp(0, 0.42, w);
-      rig.rLeg.foot.rotation.x = lerp(0, 0.42, w);
+      b.pelvis.position.set(0, lerp(1.08, 1.48, w), 0);
+      b.shoulderL.rotation.set(-2.95, 0, lerp(-0.42, -0.68, w));
+      b.shoulderR.rotation.set(-2.95, 0, lerp(0.42, 0.68, w));
+      b.elbowL.rotation.x = lerp(-0.12, -1.58, w); b.elbowR.rotation.x = lerp(-0.12, -1.58, w);
+      b.kneeL.rotation.x = 0.48; b.kneeR.rotation.x = 0.48;
       break;
     }
     case 'dip': {
-      rig.pelvis.position.set(0, lerp(1.12, 0.86, w), 0);
-      rig.torso.rotation.x = 0.24;
-      rig.lArm.shoulder.rotation.x = lerp(0.1, 0.72, w);
-      rig.rArm.shoulder.rotation.x = lerp(0.1, 0.72, w);
-      rig.lArm.elbow.rotation.x = lerp(-0.15, -1.45, w);
-      rig.rArm.elbow.rotation.x = lerp(-0.15, -1.45, w);
-      rig.lLeg.knee.rotation.x = 0.65;
-      rig.rLeg.knee.rotation.x = 0.65;
+      b.pelvis.position.set(0, lerp(1.08, 0.86, w), 0.14);
+      b.spine.rotation.x = 0.22;
+      b.shoulderL.rotation.x = lerp(0.12, 0.68, w); b.shoulderR.rotation.x = lerp(0.12, 0.68, w);
+      b.elbowL.rotation.x = lerp(-0.12, -1.42, w); b.elbowR.rotation.x = lerp(-0.12, -1.42, w);
+      b.kneeL.rotation.x = 0.68; b.kneeR.rotation.x = 0.68;
       break;
     }
     case 'pushup': {
-      rig.root.position.set(0, lerp(0.32, 0.14, w), 0);
-      rig.pelvis.position.set(0, 0.18, 0);
-      rig.root.rotation.x = 1.38;
-      rig.lArm.shoulder.rotation.x = lerp(-1.35, -0.7, w);
-      rig.rArm.shoulder.rotation.x = lerp(-1.35, -0.7, w);
-      rig.lArm.elbow.rotation.x = lerp(-0.1, -1.45, w);
-      rig.rArm.elbow.rotation.x = lerp(-0.1, -1.45, w);
+      b.pelvis.position.set(0, lerp(0.32, 0.16, w), 0);
+      b.pelvis.rotation.x = 1.38;
+      b.shoulderL.rotation.x = lerp(-1.32, -0.72, w); b.shoulderR.rotation.x = lerp(-1.32, -0.72, w);
+      b.elbowL.rotation.x = lerp(-0.1, -1.45, w); b.elbowR.rotation.x = lerp(-0.1, -1.45, w);
       break;
     }
     case 'plank':
     case 'side_plank': {
-      rig.pelvis.position.set(0, 0.34 + Math.sin(rawPhase01 * Math.PI * 2) * 0.015, 0);
-      rig.root.rotation.x = 1.5;
-      if (rigId === 'side_plank') rig.root.rotation.z = 1.25;
-      rig.lArm.shoulder.rotation.x = -1.4;
-      rig.rArm.shoulder.rotation.x = -1.4;
-      rig.lArm.elbow.rotation.x = -1.5;
-      rig.rArm.elbow.rotation.x = -1.5;
+      b.pelvis.position.set(0, 0.34, 0);
+      b.pelvis.rotation.x = 1.48;
+      if (rigId === 'side_plank') b.pelvis.rotation.z = 1.2;
+      b.shoulderL.rotation.x = -1.4; b.shoulderR.rotation.x = -1.4;
+      b.elbowL.rotation.x = -1.45; b.elbowR.rotation.x = -1.45;
       break;
     }
     case 'crunch_situp':
     case 'pilates_core':
     case 'russian_twist': {
-      rig.pelvis.position.set(0, 0.18, 0);
-      rig.torso.rotation.x = lerp(-1.42, -0.42, w);
+      b.pelvis.position.set(0, 0.18, 0.12);
+      b.pelvis.rotation.x = -0.35;
+      b.spine.rotation.x = lerp(-0.98, -0.1, w);
       if (rigId === 'russian_twist') {
-        rig.torso.rotation.x = -0.68;
-        rig.torso.rotation.y = Math.sin(rawPhase01 * Math.PI * 2) * 0.62;
+        b.spine.rotation.x = -0.3;
+        b.chest.rotation.y = Math.sin(rawPhase01 * Math.PI * 2) * 0.58;
       }
-      rig.lLeg.hip.rotation.x = -0.85;
-      rig.rLeg.hip.rotation.x = -0.85;
-      rig.lLeg.knee.rotation.x = 1.45;
-      rig.rLeg.knee.rotation.x = 1.45;
-      rig.lArm.shoulder.rotation.x = -1.35;
-      rig.rArm.shoulder.rotation.x = -1.35;
+      b.hipL.rotation.x = -0.82; b.hipR.rotation.x = -0.82;
+      b.kneeL.rotation.x = 1.42; b.kneeR.rotation.x = 1.42;
+      b.shoulderL.rotation.x = -1.2; b.shoulderR.rotation.x = -1.2;
       break;
     }
     case 'leg_raise': {
-      rig.pelvis.position.set(0, 1.38, 0);
-      rig.lArm.shoulder.rotation.x = -3.0;
-      rig.rArm.shoulder.rotation.x = -3.0;
-      rig.lLeg.hip.rotation.x = lerp(0, -1.55, w);
-      rig.rLeg.hip.rotation.x = lerp(0, -1.55, w);
-      break;
-    }
-    case 'mountain_climber': {
-      const alt = Math.sin(rawPhase01 * Math.PI * 2);
-      rig.pelvis.position.set(0, 0.36, 0);
-      rig.root.rotation.x = 1.32;
-      rig.lLeg.hip.rotation.x = -0.6 - alt * 0.6;
-      rig.rLeg.hip.rotation.x = -0.6 + alt * 0.6;
-      rig.lLeg.knee.rotation.x = 0.7 + alt * 0.6;
-      rig.rLeg.knee.rotation.x = 0.7 - alt * 0.6;
-      break;
-    }
-    case 'burpee': {
-      const sq = Math.sin(rawPhase01 * Math.PI);
-      rig.pelvis.position.set(0, lerp(0.96, 0.36, sq), 0);
-      rig.torso.rotation.x = lerp(0, 1.15, sq);
-      rig.lArm.shoulder.rotation.x = lerp(-2.7, -0.4, sq);
-      rig.rArm.shoulder.rotation.x = lerp(-2.7, -0.4, sq);
+      b.pelvis.position.set(0, 1.28, 0);
+      b.shoulderL.rotation.x = -2.98; b.shoulderR.rotation.x = -2.98;
+      b.hipL.rotation.x = lerp(0, -1.48, w); b.hipR.rotation.x = lerp(0, -1.48, w);
       break;
     }
     case 'cycling': {
       const a = rawPhase01 * Math.PI * 2;
-      rig.pelvis.position.set(0, 0.86, -0.24);
-      rig.torso.rotation.x = 0.48;
-      rig.lArm.shoulder.rotation.x = -0.82;
-      rig.rArm.shoulder.rotation.x = -0.82;
-      rig.lLeg.hip.rotation.x = -1.1 + Math.sin(a) * 0.45;
-      rig.rLeg.hip.rotation.x = -1.1 - Math.sin(a) * 0.45;
-      rig.lLeg.knee.rotation.x = 1.15 + Math.cos(a) * 0.42;
-      rig.rLeg.knee.rotation.x = 1.15 - Math.cos(a) * 0.42;
-      if (prop.parts.wheel) prop.parts.wheel.rotation.x = a * 2;
+      b.pelvis.position.set(0, 0.88, -0.24);
+      b.spine.rotation.x = 0.28; b.chest.rotation.x = 0.2;
+      b.shoulderL.rotation.x = -0.82; b.shoulderR.rotation.x = -0.82;
+      b.hipL.rotation.x = -1.1 + Math.sin(a) * 0.42; b.hipR.rotation.x = -1.1 - Math.sin(a) * 0.42;
+      b.kneeL.rotation.x = 1.15 + Math.cos(a) * 0.4; b.kneeR.rotation.x = 1.15 - Math.cos(a) * 0.4;
+      if (equip.parts.wheel) equip.parts.wheel.rotation.x = a * 2;
       break;
     }
     case 'rowing': {
-      rig.pelvis.position.set(0, 0.36, lerp(0.18, -0.36, w));
-      rig.torso.rotation.x = lerp(0.45, -0.32, w);
-      rig.lLeg.hip.rotation.x = lerp(-1.55, -0.5, w);
-      rig.rLeg.hip.rotation.x = lerp(-1.55, -0.5, w);
-      rig.lLeg.knee.rotation.x = lerp(1.75, 0.25, w);
-      rig.rLeg.knee.rotation.x = lerp(1.75, 0.25, w);
-      rig.lArm.shoulder.rotation.x = lerp(-1.35, -0.2, w);
-      rig.rArm.shoulder.rotation.x = lerp(-1.35, -0.2, w);
-      rig.lArm.elbow.rotation.x = lerp(-0.1, -1.35, w);
-      rig.rArm.elbow.rotation.x = lerp(-0.1, -1.35, w);
-      if (prop.parts.seat) prop.parts.seat.position.z = lerp(0.18, -0.36, w);
-      if (prop.parts.handle) prop.parts.handle.position.set(0, 0.68, lerp(0.48, -0.02, w));
+      b.pelvis.position.set(0, 0.36, lerp(0.18, -0.34, w));
+      b.spine.rotation.x = lerp(0.32, -0.24, w);
+      b.hipL.rotation.x = lerp(-1.52, -0.5, w); b.hipR.rotation.x = lerp(-1.52, -0.5, w);
+      b.kneeL.rotation.x = lerp(1.68, 0.25, w); b.kneeR.rotation.x = lerp(1.68, 0.25, w);
+      b.shoulderL.rotation.x = lerp(-1.32, -0.2, w); b.shoulderR.rotation.x = lerp(-1.32, -0.2, w);
+      b.elbowL.rotation.x = lerp(-0.1, -1.32, w); b.elbowR.rotation.x = lerp(-0.1, -1.32, w);
+      if (equip.parts.seat) equip.parts.seat.position.z = lerp(0.18, -0.34, w);
       break;
     }
-    case 'running':
-    case 'jump_rope':
-    case 'battle_ropes': {
-      const a = rawPhase01 * Math.PI * 2;
-      if (rigId === 'jump_rope') {
-        rig.pelvis.position.set(0, 0.96 + Math.abs(Math.sin(a)) * 0.14, 0);
-        rig.lArm.elbow.rotation.x = -0.75;
-        rig.rArm.elbow.rotation.x = -0.75;
-      } else if (rigId === 'battle_ropes') {
-        rig.pelvis.position.set(0, 0.80, 0);
-        rig.torso.rotation.x = 0.28;
-        rig.lArm.shoulder.rotation.x = -0.8 + Math.sin(a * 2) * 0.55;
-        rig.rArm.shoulder.rotation.x = -0.8 - Math.sin(a * 2) * 0.55;
-      } else {
-        rig.pelvis.position.set(0, 0.96 + Math.abs(Math.sin(a)) * 0.05, 0);
-        rig.torso.rotation.x = 0.16;
-        rig.lLeg.hip.rotation.x = Math.sin(a) * 0.65;
-        rig.rLeg.hip.rotation.x = -Math.sin(a) * 0.65;
-        rig.lLeg.knee.rotation.x = Math.max(0.1, Math.cos(a) * 0.8);
-        rig.rLeg.knee.rotation.x = Math.max(0.1, -Math.cos(a) * 0.8);
-        rig.lArm.shoulder.rotation.x = -Math.sin(a) * 0.65;
-        rig.rArm.shoulder.rotation.x = Math.sin(a) * 0.65;
-        rig.lArm.elbow.rotation.x = -1.1;
-        rig.rArm.elbow.rotation.x = -1.1;
-      }
+    case 'lunge': {
+      b.pelvis.position.set(0, lerp(0.94, 0.64, w), 0);
+      b.hipL.rotation.x = lerp(-0.2, -1.18, w); b.kneeL.rotation.x = lerp(0.2, 1.38, w);
+      b.hipR.rotation.x = lerp(0.2, 0.68, w); b.kneeR.rotation.x = lerp(0.12, 1.38, w);
       break;
     }
-    case 'yoga_dog':
-    case 'yoga_cobra':
-    case 'yoga_flow': {
-      rig.pelvis.position.set(0, lerp(0.76, 0.34, w), 0);
-      rig.torso.rotation.x = rigId === 'yoga_cobra' ? lerp(1.5, 0.8, w) : lerp(2.05, 1.35, w);
-      rig.lArm.shoulder.rotation.x = -1.8;
-      rig.rArm.shoulder.rotation.x = -1.8;
-      rig.lLeg.hip.rotation.x = rigId === 'yoga_cobra' ? 0.1 : lerp(-0.9, -0.1, w);
-      rig.rLeg.hip.rotation.x = rigId === 'yoga_cobra' ? 0.1 : lerp(-0.9, -0.1, w);
+    case 'calf_raise': {
+      b.pelvis.position.set(0, lerp(0.94, 1.05, w), 0);
+      b.ankleL.rotation.x = lerp(0, 0.42, w); b.ankleR.rotation.x = lerp(0, 0.42, w);
+      break;
+    }
+    case 'hip_thrust': {
+      b.pelvis.position.set(0, lerp(0.26, 0.56, w), 0.16);
+      b.pelvis.rotation.x = lerp(-0.98, -1.48, w);
+      b.hipL.rotation.x = lerp(-0.1, 0.9, w); b.hipR.rotation.x = lerp(-0.1, 0.9, w);
+      b.kneeL.rotation.x = 1.4; b.kneeR.rotation.x = 1.4;
+      break;
+    }
+    case 'leg_extension': {
+      b.pelvis.position.set(0, 0.58, -0.02);
+      b.hipL.rotation.x = -1.48; b.hipR.rotation.x = -1.48;
+      b.kneeL.rotation.x = lerp(1.42, 0.1, w); b.kneeR.rotation.x = lerp(1.42, 0.1, w);
+      break;
+    }
+    case 'leg_curl': {
+      b.pelvis.position.set(0, 0.58, -0.02);
+      b.hipL.rotation.x = -1.35; b.hipR.rotation.x = -1.35;
+      b.kneeL.rotation.x = lerp(0.22, 1.52, w); b.kneeR.rotation.x = lerp(0.22, 1.52, w);
       break;
     }
     default: {
-      rig.lArm.elbow.rotation.x = lerp(-0.1, -1.6, w);
-      rig.rArm.elbow.rotation.x = lerp(-0.1, -1.6, w);
+      b.elbowL.rotation.x = lerp(-0.1, -1.55, w);
+      b.elbowR.rotation.x = lerp(-0.1, -1.55, w);
     }
   }
 
-  // Dynamisches Muskelglühen passend zur Kontraktion (w = 0..1)
-  rig.dynamicMats.forEach(({ mat, tier, baseEmissive }) => {
-    if (tier === 'primary') mat.emissiveIntensity = baseEmissive + w * 0.65;
-    else if (tier === 'secondary') mat.emissiveIntensity = baseEmissive + w * 0.30;
-    else mat.emissiveIntensity = baseEmissive + w * 0.12;
+  athlete.root.updateMatrixWorld(true);
+
+  if (equip.parts.bar || equip.parts.cable) {
+    b.wristL.getWorldPosition(_vL);
+    b.wristR.getWorldPosition(_vR);
+    _mid.addVectors(_vL, _vR).multiplyScalar(0.5);
+
+    if (equip.parts.bar) {
+      equip.parts.bar.position.copy(_mid);
+    }
+    if (equip.parts.handleBar) {
+      equip.parts.handleBar.position.copy(_mid);
+    }
+    if (equip.parts.cable && equip.parts.pulleyPos) {
+      const pPos = equip.parts.pulleyPos;
+      _dir.subVectors(_mid, pPos);
+      const len = Math.max(0.15, _dir.length());
+      equip.parts.cable.scale.set(1, len, 1);
+      equip.parts.cable.position.addVectors(pPos, _mid).multiplyScalar(0.5);
+      equip.parts.cable.quaternion.setFromUnitVectors(_up, _dir.normalize());
+    }
+    if (equip.parts.movingStack) {
+      equip.parts.movingStack.position.y = w * 0.42;
+    }
+  }
+
+  athlete.dynamicMats.forEach(({ mat, tier, baseEmissive }) => {
+    if (tier === 'primary') mat.emissiveIntensity = baseEmissive + w * 0.56;
+    else if (tier === 'secondary') mat.emissiveIntensity = baseEmissive + w * 0.24;
+    else mat.emissiveIntensity = baseEmissive + w * 0.10;
   });
 
-  return {
-    phaseLabel: rigId === 'plank' || rigId === 'side_plank' ? '🔥 Spannung halten' : phaseLabel,
-    intensity: w
-  };
+  const phaseLabel = rigId === 'plank' || rigId === 'side_plank'
+    ? '🔥 Spannung halten'
+    : rawPhase01 < 0.42
+      ? '⬆️ Konzentrisch'
+      : rawPhase01 < 0.58
+        ? '🔥 Spitzenkontraktion'
+        : '⬇️ Exzentrisch';
+
+  return { phaseLabel, intensity: w };
+}
+
+function computeCombinedFramingBox(athlete, equip, rigId) {
+  const box = new THREE.Box3();
+  const pt = new THREE.Vector3();
+  for (const ph of [0, 0.5]) {
+    applyPose(athlete, equip, rigId, ph);
+    athlete.bones.forEach((bn) => {
+      bn.getWorldPosition(pt);
+      box.expandByPoint(pt);
+    });
+    const eqBox = new THREE.Box3().setFromObject(equip.group);
+    if (!eqBox.isEmpty()) box.union(eqBox);
+  }
+  box.min.y = Math.min(box.min.y - 0.10, 0);
+  box.max.y += 0.22;
+  box.min.x -= 0.18;
+  box.max.x += 0.18;
+  box.min.z -= 0.16;
+  box.max.z += 0.16;
+  return box;
 }
 
 export function getExercise3DRig(rigId = 'bench_press') {
@@ -1047,12 +1014,15 @@ export function disposeExercise3DViewer() {
   try {
     if (viewerState.rafId) cancelAnimationFrame(viewerState.rafId);
     viewerState.scene?.traverse((obj) => {
-      if (obj.geometry) { try { obj.geometry.dispose(); } catch {} }
+      if (obj.geometry && !obj.isSkinnedMesh) {
+        try { obj.geometry.dispose(); } catch {}
+      }
       if (obj.material) {
         if (Array.isArray(obj.material)) obj.material.forEach((m) => { try { m.dispose(); } catch {} });
         else { try { obj.material.dispose(); } catch {} }
       }
     });
+    viewerState.envRT?.dispose?.();
     viewerState.textures?.bumpTex?.dispose?.();
     viewerState.textures?.roughTex?.dispose?.();
     viewerState.renderer?.dispose?.();
@@ -1062,9 +1032,9 @@ export function disposeExercise3DViewer() {
 
 export function setEx3DView(preset = 'iso') {
   if (!viewerState) return;
-  if (preset === 'front') { viewerState.rotY = 0; viewerState.rotX = 0.08; }
-  else if (preset === 'side') { viewerState.rotY = Math.PI / 2; viewerState.rotX = 0.06; }
-  else { viewerState.rotY = 0.58; viewerState.rotX = 0.16; }
+  if (preset === 'front') { viewerState.rotY = 0; viewerState.rotX = 0.06; }
+  else if (preset === 'side') { viewerState.rotY = Math.PI / 2; viewerState.rotX = 0.05; }
+  else { viewerState.rotY = 0.62; viewerState.rotX = 0.14; }
 }
 
 export function toggleEx3DPlay() {
@@ -1085,25 +1055,34 @@ export function cycleEx3DSpeed() {
   return next;
 }
 
+export function zoomEx3D(delta = 0) {
+  if (!viewerState) return 1;
+  viewerState.zoomMult = Math.max(0.68, Math.min(1.65, (viewerState.zoomMult || 1) + Number(delta || 0)));
+  return viewerState.zoomMult;
+}
+
 export function mountExercise3DViewer(containerEl, { rigId = 'preacher_curl', activation = {} } = {}) {
   if (!containerEl || typeof document === 'undefined') return false;
   disposeExercise3DViewer();
+  const seq = ++cachedMountSeq;
 
-  // UI-Shell mit hellem Studio-Hintergrund (wie Referenzbild) + Steuerung
   containerEl.innerHTML = `
-    <div class="relative w-full h-[258px] bg-[radial-gradient(circle_at_50%_26%,#f4f5f7_0%,#e2e6ed_62%,#cfd6e1_100%)] overflow-hidden">
+    <div class="relative w-full h-[320px] bg-[radial-gradient(circle_at_50%_24%,#f8fafc_0%,#e5e9f0_58%,#cbd5e1_100%)] overflow-hidden">
       <canvas id="ex3d-canvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+      <div id="ex3d-loading" class="absolute inset-0 flex items-center justify-center bg-slate-100/75 text-[11px] font-extrabold text-slate-600 pointer-events-none">Lade HD 3D-Anatomie…</div>
       <div class="absolute top-2 left-2 flex items-center gap-1 z-10">
         <button type="button" onclick="setEx3DView('iso')" class="px-2 py-0.5 rounded-full bg-slate-900/75 text-white text-[9px] font-bold">Iso</button>
         <button type="button" onclick="setEx3DView('front')" class="px-2 py-0.5 rounded-full bg-slate-900/75 text-white text-[9px] font-bold">Vorne</button>
         <button type="button" onclick="setEx3DView('side')" class="px-2 py-0.5 rounded-full bg-slate-900/75 text-white text-[9px] font-bold">Seite</button>
       </div>
-      <div id="ex3d-phase-badge" class="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-slate-900/80 text-orange-300 text-[9px] font-extrabold z-10">3D Demo</div>
-      <div class="absolute bottom-2 left-2 right-2 flex items-center gap-2 z-10">
+      <div id="ex3d-phase-badge" class="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-slate-900/80 text-orange-300 text-[9px] font-extrabold z-10">HD 3D</div>
+      <div class="absolute bottom-2 left-2 right-2 flex items-center gap-1.5 z-10">
         <button type="button" id="ex3d-play-btn" onclick="toggleEx3DPlay()" class="w-7 h-7 rounded-full bg-slate-900/85 text-white text-[11px] font-black flex items-center justify-center shrink-0">⏸</button>
         <div class="flex-1 h-1.5 rounded-full bg-slate-900/20 overflow-hidden">
           <div id="ex3d-progress-bar" class="h-full bg-gradient-to-r from-orange-600 to-rose-500 transition-none" style="width:0%"></div>
         </div>
+        <button type="button" onclick="zoomEx3D(-0.14)" aria-label="Heranzoomen" class="w-6 h-6 rounded-full bg-slate-900/75 text-white text-[11px] font-bold flex items-center justify-center shrink-0">+</button>
+        <button type="button" onclick="zoomEx3D(0.14)" aria-label="Herauszoomen" class="w-6 h-6 rounded-full bg-slate-900/75 text-white text-[11px] font-bold flex items-center justify-center shrink-0">−</button>
         <button type="button" id="ex3d-speed-btn" onclick="cycleEx3DSpeed()" class="px-2 py-0.5 rounded-full bg-slate-900/80 text-white font-mono text-[9px] font-bold shrink-0">1×</button>
       </div>
     </div>`;
@@ -1111,116 +1090,128 @@ export function mountExercise3DViewer(containerEl, { rigId = 'preacher_curl', ac
   const canvas = containerEl.querySelector('#ex3d-canvas');
   if (!canvas) return false;
 
-  try {
-    const width = containerEl.clientWidth || 320;
-    const height = 258;
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'default' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(width, height, false);
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+  prepareRigTemplate()
+    .then((template) => {
+      if (seq !== cachedMountSeq || !document.body.contains(canvas)) return;
+      const loadEl = containerEl.querySelector('#ex3d-loading');
+      if (loadEl) loadEl.remove();
 
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 30);
+      const width = containerEl.clientWidth || 336;
+      const height = 320;
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'default' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(width, height, false);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.06;
 
-    // 3-Punkt Studio-Beleuchtung für starke Muskelfaser-Plastizität
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xc8d0db, 1.15));
-    const key = new THREE.DirectionalLight(0xffffff, 1.65);
-    key.position.set(2.8, 4.6, 3.6);
-    key.castShadow = true;
-    scene.add(key);
-    const rim = new THREE.DirectionalLight(0xcfe4ff, 0.85);
-    rim.position.set(-3.2, 2.4, -2.8);
-    scene.add(rim);
-    const fill = new THREE.DirectionalLight(0xffeedd, 0.45);
-    fill.position.set(0, -1.5, 2.5);
-    scene.add(fill);
+      const scene = new THREE.Scene();
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
+      scene.environment = envRT.texture;
+      pmrem.dispose();
 
-    // Dezenter Studio-Boden mit Schatten
-    const floor = new THREE.Mesh(
-      new THREE.CircleGeometry(2.6, 40),
-      new THREE.MeshStandardMaterial({ color: 0xe6eaf0, roughness: 0.92, metalness: 0.02 })
-    );
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.y = 0;
-    floor.receiveShadow = true;
-    scene.add(floor);
+      const camera = new THREE.PerspectiveCamera(34, width / height, 0.05, 30);
 
-    const textures = createHighDefFiberTextures();
-    const pivot = new THREE.Group();
-    scene.add(pivot);
+      scene.add(new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 0.72));
+      const key = new THREE.DirectionalLight(0xffffff, 1.5);
+      key.position.set(2.6, 4.8, 3.8);
+      key.castShadow = true;
+      key.shadow.mapSize.set(1024, 1024);
+      scene.add(key);
+      const rim = new THREE.DirectionalLight(0xdbeafe, 0.75);
+      rim.position.set(-3.2, 2.8, -2.8);
+      scene.add(rim);
 
-    const rig = buildArticulatedEcorcheRig(activation, textures);
-    pivot.add(rig.root);
-    const prop = buildEquipmentProp(rigId, rig);
-    pivot.add(prop.group);
+      const floor = new THREE.Mesh(
+        new THREE.CircleGeometry(3.2, 48),
+        new THREE.MeshStandardMaterial({ color: 0xe6eaf0, roughness: 0.9, metalness: 0.02 })
+      );
+      floor.rotation.x = -Math.PI / 2;
+      floor.receiveShadow = true;
+      scene.add(floor);
 
-    let rotY = 0.58;
-    let rotX = 0.16;
-    let dragging = false;
-    let prevX = 0;
-    let prevY = 0;
+      const textures = createHighDefFiberTextures();
+      const athlete = instantiateSkinnedAthlete(template, activation, textures);
+      scene.add(athlete.root);
+      const equip = buildStudioEquipment(rigId, athlete);
+      scene.add(equip.group);
 
-    canvas.addEventListener('pointerdown', (e) => {
-      dragging = true;
-      prevX = e.clientX;
-      prevY = e.clientY;
-    });
-    canvas.addEventListener('pointermove', (e) => {
-      if (!dragging || !viewerState) return;
-      viewerState.rotY += (e.clientX - prevX) * 0.012;
-      viewerState.rotX = Math.max(-0.2, Math.min(0.65, viewerState.rotX + (e.clientY - prevY) * 0.008));
-      prevX = e.clientX;
-      prevY = e.clientY;
-    });
-    const endDrag = () => { dragging = false; };
-    canvas.addEventListener('pointerup', endDrag);
-    canvas.addEventListener('pointerleave', endDrag);
+      const frameBox = computeCombinedFramingBox(athlete, equip, rigId);
+      const boxCenter = new THREE.Vector3();
+      const boxSize = new THREE.Vector3();
+      frameBox.getCenter(boxCenter);
+      frameBox.getSize(boxSize);
 
-    let lastTs = performance.now();
-    let phase = 0;
-    const baseDist = ['pullup', 'leg_raise', 'overhead_press', 'squat', 'deadlift'].includes(rigId) ? 3.55 : 2.95;
-    const targetY = ['pushup', 'plank', 'side_plank', 'crunch_situp', 'hip_thrust', 'yoga_cobra', 'yoga_dog', 'pilates_core', 'russian_twist'].includes(rigId) ? 0.52 : 0.96;
+      const vFov = THREE.MathUtils.degToRad(camera.fov);
+      const hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
+      const fitDist = Math.max(
+        (boxSize.y * 0.5) / Math.tan(vFov / 2),
+        (Math.max(boxSize.x, boxSize.z) * 0.52) / Math.tan(hFov / 2)
+      ) * 1.18;
 
-    viewerState = {
-      scene,
-      renderer,
-      camera,
-      textures,
-      rafId: null,
-      playing: true,
-      speed: 1,
-      rotY,
-      rotX
-    };
+      let dragging = false;
+      let prevX = 0;
+      let prevY = 0;
+      canvas.addEventListener('pointerdown', (e) => { dragging = true; prevX = e.clientX; prevY = e.clientY; });
+      canvas.addEventListener('pointermove', (e) => {
+        if (!dragging || !viewerState) return;
+        viewerState.rotY += (e.clientX - prevX) * 0.012;
+        viewerState.rotX = Math.max(-0.18, Math.min(0.62, viewerState.rotX + (e.clientY - prevY) * 0.008));
+        prevX = e.clientX;
+        prevY = e.clientY;
+      });
+      const endDrag = () => { dragging = false; };
+      canvas.addEventListener('pointerup', endDrag);
+      canvas.addEventListener('pointerleave', endDrag);
 
-    const tick = (now) => {
-      if (!viewerState) return;
-      const dt = Math.min(0.08, (now - lastTs) / 1000);
-      lastTs = now;
-      if (viewerState.playing) {
-        phase = (phase + dt * 0.36 * viewerState.speed) % 1;
-      }
-      const res = applyExercisePose(rig, prop, rigId, phase);
-      const badge = document.getElementById('ex3d-phase-badge');
-      if (badge) badge.textContent = res.phaseLabel;
-      const bar = document.getElementById('ex3d-progress-bar');
-      if (bar) bar.style.width = `${Math.round(phase * 100)}%`;
+      const rearRigs = new Set(['lat_pulldown', 'seated_row', 'bent_row', 'rdl', 'deadlift', 'pullup', 'face_pull', 'hip_thrust', 'leg_curl', 'calf_raise']);
+      const defaultRotY = rearRigs.has(rigId) ? Math.PI - 0.56 : 0.62;
+      viewerState = {
+        scene,
+        renderer,
+        camera,
+        envRT,
+        textures,
+        rafId: null,
+        playing: true,
+        speed: 1,
+        zoomMult: 1,
+        rotY: defaultRotY,
+        rotX: 0.15
+      };
 
-      const camX = Math.sin(viewerState.rotY) * Math.cos(viewerState.rotX) * baseDist;
-      const camY = targetY + Math.sin(viewerState.rotX) * baseDist + 0.16;
-      const camZ = Math.cos(viewerState.rotY) * Math.cos(viewerState.rotX) * baseDist;
-      camera.position.set(camX, camY, camZ);
-      camera.lookAt(0, targetY, 0);
+      let lastTs = performance.now();
+      let phase = 0;
+      const tick = (now) => {
+        if (!viewerState || seq !== cachedMountSeq) return;
+        const dt = Math.min(0.08, (now - lastTs) / 1000);
+        lastTs = now;
+        if (viewerState.playing) phase = (phase + dt * 0.34 * viewerState.speed) % 1;
 
-      renderer.render(scene, camera);
+        const res = applyPose(athlete, equip, rigId, phase);
+        const badge = document.getElementById('ex3d-phase-badge');
+        if (badge) badge.textContent = res.phaseLabel;
+        const bar = document.getElementById('ex3d-progress-bar');
+        if (bar) bar.style.width = `${Math.round(phase * 100)}%`;
+
+        const dist = fitDist * (viewerState.zoomMult || 1);
+        camera.position.set(
+          boxCenter.x + Math.sin(viewerState.rotY) * Math.cos(viewerState.rotX) * dist,
+          boxCenter.y + Math.sin(viewerState.rotX) * dist,
+          boxCenter.z + Math.cos(viewerState.rotY) * Math.cos(viewerState.rotX) * dist
+        );
+        camera.lookAt(boxCenter);
+        renderer.render(scene, camera);
+        viewerState.rafId = requestAnimationFrame(tick);
+      };
       viewerState.rafId = requestAnimationFrame(tick);
-    };
-    viewerState.rafId = requestAnimationFrame(tick);
-    return true;
-  } catch (err) {
-    return false;
-  }
+    })
+    .catch(() => {
+      const loadEl = containerEl.querySelector('#ex3d-loading');
+      if (loadEl) loadEl.textContent = '3D-Modell konnte nicht geladen werden.';
+    });
+
+  return true;
 }

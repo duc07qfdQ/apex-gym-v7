@@ -17,10 +17,10 @@ export const DEFAULT_THEME_SETTINGS = {
 };
 
 export const DEFAULT_FOCUS_MODULES = {
-  musicWidget: true,
-  ghostRace: true,
-  tempoCoach: true,
-  voiceBtn: true,
+  musicWidget: false,
+  ghostRace: false,
+  tempoCoach: false,
+  voiceBtn: false,
   progression: true,
   liveKcal: true,
   audioDuckOnRest: true,
@@ -447,6 +447,13 @@ export function migrateStateShape() {
     if (!VALID_LANGS.includes(state.settings.lang)) state.settings.lang = 'de';
     state.settings.theme = normalizeThemeSettings(state.settings.theme);
     state.settings.focusModules = normalizeFocusModules(state.settings.focusModules);
+    if (!state.settings.focusLayoutV17) {
+      state.settings.focusModules.musicWidget = false;
+      state.settings.focusModules.ghostRace = false;
+      state.settings.focusModules.tempoCoach = false;
+      state.settings.focusModules.voiceBtn = false;
+      state.settings.focusLayoutV17 = true;
+    }
     if (typeof state.settings.lockScreenWidget !== 'boolean') state.settings.lockScreenWidget = true;
     if (!state.settings.health || typeof state.settings.health !== 'object') {
       state.settings.health = { maxHr: 190, showHrInFocus: true };

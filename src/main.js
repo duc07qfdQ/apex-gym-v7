@@ -139,7 +139,8 @@ import {
   toggleVoiceWorkoutLogger,
   updateActiveSetVal,
   updateExerciseNote,
-  updateNwBuilderSet
+  updateNwBuilderSet,
+  zoomEx3D
 } from './modules/training.js';
 import { getStorageVaultStats, restoreStateFromVault } from './utils/storageVault.js';
 import {
@@ -1255,6 +1256,7 @@ Object.assign(window, {
   setEx3DView,
   toggleEx3DPlay,
   cycleEx3DSpeed,
+  zoomEx3D,
   jumpFocusToSet,
   addFocusSet,
   skipFocusSet,

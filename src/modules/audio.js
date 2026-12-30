@@ -1157,10 +1157,15 @@ export function renderMusicWidgets() {
   if (mwpVolVal) mwpVolVal.textContent = `${Math.round(playbackState.volume * 100)}%`;
   updateProgressOnlyDOM();
 
-  // 3) Docked Rounded Widget inside Focus Mode
+  // 3) Docked Rounded Widget inside Focus Mode (nur wenn im Fokus-Menü aktiviert!)
   const fmBox = document.getElementById('fm-music-widget');
   if (fmBox) {
-    if (!playbackState.active && !playbackState.widgetPinned) {
+    const musicModOn = state.settings?.focusModules?.musicWidget === true;
+    if (!musicModOn) {
+      fmBox.classList.add('hidden');
+      fmBox.innerHTML = '';
+    } else if (!playbackState.active && !playbackState.widgetPinned) {
+      fmBox.classList.remove('hidden');
       fmBox.innerHTML = `<div class="music-widget-glass rounded-[24px] p-2.5 flex items-center justify-between gap-2">
         <button type="button" onclick="playFocusBeat('pr_pulse')" class="flex items-center gap-2 min-w-0 text-left flex-1">
           <span class="w-8 h-8 rounded-full accent-bg flex items-center justify-center text-sm shrink-0">🎵</span>

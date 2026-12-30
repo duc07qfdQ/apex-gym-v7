@@ -1479,16 +1479,10 @@
                 </div>
                 <div id="fm-wo-title" class="text-sm font-black truncate">Workout</div>
             </div>
-            <div class="flex gap-1 shrink-0">
-                <button type="button" id="fm-lockscreen-btn" onclick="toggleFocusLockScreenWidget()" aria-label="Sperrbildschirm-Widget umschalten" title="Sperrbildschirm-Widget" class="w-7 h-7 rounded-full bg-cyan-500/25 border border-cyan-400/45 text-cyan-200 text-[11px] font-bold flex items-center justify-center">🔒</button>
-                <button type="button" onclick="toggleFocusCustomizePopup()" aria-label="Fokus-Modus anpassen" title="Fokus-Modus anpassen" class="w-7 h-7 rounded-full bg-white/15 border border-white/15 text-[11px] font-bold flex items-center justify-center">🎛️</button>
-                <button type="button" onclick="openPoseCoachModal()" aria-label="Kamera Form-Coach" title="Auto-Rep Form-Coach" class="w-7 h-7 rounded-full bg-white/10 text-[11px] font-bold flex items-center justify-center">📹</button>
-                <button type="button" onclick="openJointGuardModal()" aria-label="Gelenk-Schutz" title="Gelenk zwickt?" class="w-7 h-7 rounded-full bg-white/10 text-[11px] font-bold flex items-center justify-center">🩹</button>
-                <button type="button" id="fm-voice-btn" onclick="toggleVoiceWorkoutLogger()" aria-label="Spracheingabe" title="Sprach-Logger" class="w-7 h-7 rounded-full bg-white/10 text-[11px] font-bold flex items-center justify-center">🎙️</button>
-                <button type="button" onclick="openExerciseInfoModal()" aria-label="Technik-Tipps" class="w-7 h-7 rounded-full bg-white/10 text-[11px] font-bold flex items-center justify-center" title="Technik">ℹ️</button>
-                <button type="button" onclick="openPlateModalFromFocus()" aria-label="Hantelscheiben-Rechner" class="w-7 h-7 rounded-full bg-white/10 text-[11px] font-bold flex items-center justify-center" title="Scheiben">🏋️</button>
-                <button type="button" onclick="swapCurrentExercise()" aria-label="Übung tauschen" class="w-7 h-7 rounded-full bg-white/10 text-[11px] font-bold flex items-center justify-center">🔄</button>
-                <button type="button" onclick="closeFocusMode()" data-i18n="focus.list" class="px-2.5 h-7 rounded-full bg-white/10 text-[10px] font-bold whitespace-nowrap">Liste</button>
+            <div id="fm-header-icons" class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="openExerciseInfoModal()" aria-label="3D-Übungs-Demo und Technik" title="3D-Demo & Technik" class="w-8 h-8 rounded-full bg-white/15 border border-white/15 text-xs font-bold flex items-center justify-center active:scale-95 transition">ℹ️</button>
+                <button type="button" onclick="toggleFocusCustomizePopup()" aria-label="Tools und Optionen" title="Tools & Optionen" class="w-8 h-8 rounded-full bg-white/15 border border-white/15 text-xs font-bold flex items-center justify-center active:scale-95 transition">🎛️</button>
+                <button type="button" onclick="closeFocusMode()" data-i18n="focus.list" class="px-3 h-8 rounded-full bg-white/10 text-[11px] font-bold whitespace-nowrap active:scale-95 transition">Liste</button>
             </div>
         </div>
         <div class="max-w-md w-full mx-auto text-center space-y-2.5 my-auto py-2">
@@ -1528,7 +1522,7 @@
                     </div>
                 </div>
             </div>
-            <div id="fm-ghost-bar" class="bg-white/5 border border-white/10 rounded-2xl px-3 py-2 text-[10px] space-y-1 text-left"></div>
+            <div id="fm-ghost-bar" class="hidden bg-white/5 border border-white/10 rounded-2xl px-3 py-2 text-[10px] space-y-1 text-left"></div>
             <div class="bg-purple-500/10 border border-purple-500/35 rounded-[24px] p-3 space-y-1">
                 <div class="flex items-center justify-center gap-1 text-[10px] font-bold uppercase tracking-wider text-purple-300 flex-wrap">
                     <span id="fm-rest-status" data-i18n="focus.restReady">Pausen-Stoppuhr bereit</span>
@@ -1540,14 +1534,14 @@
                 </div>
                 <div id="fm-rest-clock" class="font-mono text-4xl font-black tabular-nums">00:00</div>
             </div>
-            <div id="fm-tempo-card" class="bg-white/5 border border-white/10 rounded-2xl px-3 py-2 flex items-center justify-between gap-2">
+            <div id="fm-tempo-card" class="hidden bg-white/5 border border-white/10 rounded-2xl px-3 py-2 flex items-center justify-between gap-2">
                 <div class="flex items-center gap-1.5 min-w-0">
                     <button type="button" id="fm-tempo-btn" onclick="toggleTempoCoach()" class="px-2.5 py-1 rounded-full bg-white/10 text-[10px] font-extrabold shrink-0">🎵 Tempo</button>
                     <button type="button" id="fm-tempo-preset-btn" onclick="cycleTempoPreset()" class="px-2 py-1 rounded-full bg-white/10 font-mono text-[10px] font-bold text-purple-200 shrink-0">3-1-1-0</button>
                 </div>
                 <div id="fm-tempo-phase" class="text-[10px] font-bold text-cyan-200 truncate">Bereit (Hypertrophie)</div>
             </div>
-            <div id="fm-music-widget" class="text-left"></div>
+            <div id="fm-music-widget" class="hidden text-left"></div>
             <button type="button" onclick="completeFocusSet()" data-i18n="focus.completeSet" class="w-full py-3.5 rounded-full accent-bg text-sm font-black shadow-xl">✓ Satz beenden & Pause starten</button>
             <div class="grid grid-cols-2 gap-2">
                 <button type="button" onclick="skipFocusSet()" class="py-2 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-200 text-[11px] font-extrabold active:scale-95 transition">⏭️ Satz überspringen</button>
@@ -1559,17 +1553,28 @@
             <button type="button" onclick="finishActiveWorkout()" data-i18n="focus.finishWo" class="py-2.5 rounded-full bg-white/15 text-xs font-bold">Workout beenden</button>
         </div>
 
-        <!-- ROUNDED FOCUS CUSTOMIZE POP-UP -->
-        <div id="focus-customize-popup" role="dialog" aria-label="Fokus-Modus anpassen" class="hidden fixed inset-x-4 bottom-6 max-w-sm mx-auto z-[109] widget-pop surface-card rounded-[30px] border p-4 shadow-2xl space-y-2.5 text-left">
+        <!-- ROUNDED FOCUS CUSTOMIZE & TOOLS POP-UP -->
+        <div id="focus-customize-popup" role="dialog" aria-label="Fokus-Modus anpassen" class="hidden fixed inset-x-4 bottom-6 max-w-sm mx-auto z-[109] widget-pop surface-card rounded-[30px] border p-4 shadow-2xl space-y-3 text-left max-h-[82vh] overflow-y-auto">
             <div class="flex items-center justify-between">
-                <h4 data-i18n="focus.customizeTitle" class="text-xs font-black">🎛️ Fokus-Modus anpassen</h4>
+                <h4 data-i18n="focus.customizeTitle" class="text-xs font-black">🎛️ Tools & Fokus-Optionen</h4>
                 <button type="button" onclick="toggleFocusCustomizePopup(false)" aria-label="Schließen" class="w-7 h-7 rounded-full surface-soft text-xs font-bold">✕</button>
             </div>
-            <div class="grid grid-cols-2 gap-1.5 text-[11px] font-bold">
+            <div class="space-y-1.5">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-muted">⚡ Schnell-Tools</div>
+                <div class="grid grid-cols-3 gap-1.5 text-[10px] font-extrabold">
+                    <button type="button" onclick="toggleFocusCustomizePopup(false);openPoseCoachModal()" class="py-2 rounded-2xl surface-soft border text-center">📹 Form</button>
+                    <button type="button" id="fm-voice-btn" onclick="toggleFocusCustomizePopup(false);toggleVoiceWorkoutLogger()" class="py-2 rounded-2xl surface-soft border text-center">🎙️ Sprache</button>
+                    <button type="button" onclick="toggleFocusCustomizePopup(false);openPlateModalFromFocus()" class="py-2 rounded-2xl surface-soft border text-center">🏋️ Scheiben</button>
+                    <button type="button" onclick="toggleFocusCustomizePopup(false);swapCurrentExercise()" class="py-2 rounded-2xl surface-soft border text-center">🔄 Tauschen</button>
+                    <button type="button" onclick="toggleFocusCustomizePopup(false);openJointGuardModal()" class="py-2 rounded-2xl surface-soft border text-center">🩹 Gelenk</button>
+                    <button type="button" id="fm-lockscreen-btn" onclick="toggleFocusLockScreenWidget()" class="py-2 rounded-2xl bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-center">🔒 Sperrbild</button>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5 text-[11px] font-bold pt-2 border-t border-white/10">
                 <label class="flex items-center justify-between gap-2 surface-soft px-2.5 py-2 rounded-2xl"><span>🎵 Musik-Widget</span><input type="checkbox" id="fmod-musicWidget" onchange="toggleFocusModule('musicWidget', this.checked)" class="accent-indigo-500 w-4 h-4"></label>
                 <label class="flex items-center justify-between gap-2 surface-soft px-2.5 py-2 rounded-2xl"><span>👻 Ghost-PR</span><input type="checkbox" id="fmod-ghostRace" onchange="toggleFocusModule('ghostRace', this.checked)" class="accent-indigo-500 w-4 h-4"></label>
                 <label class="flex items-center justify-between gap-2 surface-soft px-2.5 py-2 rounded-2xl"><span>🎼 Tempo-Coach</span><input type="checkbox" id="fmod-tempoCoach" onchange="toggleFocusModule('tempoCoach', this.checked)" class="accent-indigo-500 w-4 h-4"></label>
-                <label class="flex items-center justify-between gap-2 surface-soft px-2.5 py-2 rounded-2xl"><span>🎙️ Voice-Button</span><input type="checkbox" id="fmod-voiceBtn" onchange="toggleFocusModule('voiceBtn', this.checked)" class="accent-indigo-500 w-4 h-4"></label>
+                <label class="flex items-center justify-between gap-2 surface-soft px-2.5 py-2 rounded-2xl"><span>🎙️ Voice-Hint</span><input type="checkbox" id="fmod-voiceBtn" onchange="toggleFocusModule('voiceBtn', this.checked)" class="accent-indigo-500 w-4 h-4"></label>
                 <label class="flex items-center justify-between gap-2 surface-soft px-2.5 py-2 rounded-2xl"><span>📈 Progression</span><input type="checkbox" id="fmod-progression" onchange="toggleFocusModule('progression', this.checked)" class="accent-indigo-500 w-4 h-4"></label>
                 <label class="flex items-center justify-between gap-2 surface-soft px-2.5 py-2 rounded-2xl"><span>🔥 Live-kcal</span><input type="checkbox" id="fmod-liveKcal" onchange="toggleFocusModule('liveKcal', this.checked)" class="accent-indigo-500 w-4 h-4"></label>
                 <label class="flex items-center justify-between gap-2 surface-soft px-2.5 py-2 rounded-2xl"><span>🔉 Auto-Ducking</span><input type="checkbox" id="fmod-audioDuckOnRest" onchange="toggleFocusModule('audioDuckOnRest', this.checked)" class="accent-indigo-500 w-4 h-4"></label>
@@ -1688,7 +1693,7 @@
                 </div>
                 <button type="button" onclick="closeExerciseInfoModal()" aria-label="Schließen" class="w-7 h-7 rounded-full surface-soft text-xs font-bold shrink-0">✕</button>
             </div>
-            <div id="ex-info-anim-box" class="rounded-2xl overflow-hidden border border-slate-700/40 bg-slate-100 min-h-[258px] flex items-center justify-center"></div>
+            <div id="ex-info-anim-box" class="rounded-2xl overflow-hidden border border-slate-700/40 bg-slate-100 min-h-[320px] flex items-center justify-center"></div>
             <div id="ex-info-2d-heatmap"></div>
             <div id="ex-info-breath-box" class="grid grid-cols-2 gap-2 text-[10px]"></div>
             <div class="grid grid-cols-2 gap-2 text-[10px]">

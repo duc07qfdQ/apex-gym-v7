@@ -93,10 +93,10 @@ export function setHistoryFilter(f = 'all') {
 }
 
 const DEFAULT_FMODS = {
-  musicWidget: true,
-  ghostRace: true,
-  tempoCoach: true,
-  voiceBtn: true,
+  musicWidget: false,
+  ghostRace: false,
+  tempoCoach: false,
+  voiceBtn: false,
   progression: true,
   liveKcal: true,
   audioDuckOnRest: true,
@@ -113,7 +113,6 @@ export function applyFocusModuleVisibility() {
   document.getElementById('fm-music-widget')?.classList.toggle('hidden', !mods.musicWidget);
   document.getElementById('fm-ghost-bar')?.classList.toggle('hidden', !mods.ghostRace);
   document.getElementById('fm-tempo-card')?.classList.toggle('hidden', !mods.tempoCoach);
-  document.getElementById('fm-voice-btn')?.classList.toggle('hidden', !mods.voiceBtn);
   document.getElementById('fm-kcal-pill')?.classList.toggle('hidden', !mods.liveKcal);
   if (!mods.progression) {
     document.getElementById('fm-progression-btn')?.classList.add('hidden');
@@ -1115,6 +1114,10 @@ export function toggleEx3DPlay() {
 
 export function cycleEx3DSpeed() {
   getEx3dMod().then((m) => m.cycleEx3DSpeed()).catch(() => {});
+}
+
+export function zoomEx3D(delta = 0) {
+  getEx3dMod().then((m) => m.zoomEx3D(delta)).catch(() => {});
 }
 
 export function openExerciseInfoModal(exName = '', group = '') {

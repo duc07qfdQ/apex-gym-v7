@@ -222,6 +222,17 @@ export function getCachedGlbBuffer() {
   return cachedGlbBuffer;
 }
 
+export async function fetchAnatomyGlbBuffer(url = './models/muscles.glb') {
+  if (cachedGlbBuffer && url === './models/muscles.glb') {
+    return cachedGlbBuffer;
+  }
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`GLB HTTP ${res.status}`);
+  const buf = await res.arrayBuffer();
+  if (url === './models/muscles.glb') cachedGlbBuffer = buf;
+  return buf;
+}
+
 /**
  * Lädt und normalisiert das echte BodyParts3D-Anatomiemodell (177 Muskeln & Sehnen,
  * meshopt-komprimiert) für Three.js und mappt alle Meshes auf die 15 APEX-GYM-Gruppen.
